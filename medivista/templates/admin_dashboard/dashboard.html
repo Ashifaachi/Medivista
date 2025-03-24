@@ -1,0 +1,134 @@
+{% extends 'admin_dashboard/base.html' %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Statistics Cards -->
+    <div class="col-md-3 mb-4">
+        <div class="card card-stats bg-primary text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h5 class="card-title">Today's Patients</h5>
+                        <h2 class="mb-0">{{ stats.total_patients }}</h2>
+                    </div>
+                    <div>
+                        <i class="fas fa-users fa-3x opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 mb-4">
+        <div class="card card-stats bg-success text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h5 class="card-title">Available Doctors</h5>
+                        <h2 class="mb-0">{{ stats.total_doctors }}</h2>
+                    </div>
+                    <div>
+                        <i class="fas fa-user-md fa-3x opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 mb-4">
+        <div class="card card-stats bg-info text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h5 class="card-title">Available Rooms</h5>
+                        <h2 class="mb-0">{{ stats.available_rooms }}</h2>
+                    </div>
+                    <div>
+                        <i class="fas fa-bed fa-3x opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 mb-4">
+        <div class="card card-stats bg-warning text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h5 class="card-title">Active Staff</h5>
+                        <h2 class="mb-0">{{ stats.total_staff }}</h2>
+                    </div>
+                    <div>
+                        <i class="fas fa-user-nurse fa-3x opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Department Statistics -->
+    <div class="col-md-6 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Department-wise Patients Today</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Department</th>
+                                <th>Patient Count</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for dept in dept_stats %}
+                            <tr>
+                                <td>{{ dept.department__name }}</td>
+                                <td>{{ dept.count }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Financial Summary -->
+    <div class="col-md-6 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Today's Financial Summary</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="text-center p-3">
+                            <h6>Total Income</h6>
+                            <h3 class="text-success">₹{{ financial.today_income }}</h3>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="text-center p-3">
+                            <h6>Total Expenses</h6>
+                            <h3 class="text-danger">₹{{ financial.today_expense }}</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="text-center p-3 border-top">
+                    <h6>Net Balance</h6>
+                    <h3 class="{% if financial.today_income > financial.today_expense %}text-success{% else %}text-danger{% endif %}">
+                        ₹{{ financial.today_income|subtract:financial.today_expense }}
+                    </h3>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

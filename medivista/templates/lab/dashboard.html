@@ -1,0 +1,219 @@
+{% extends 'lab/base.html' %}
+
+{% block title %}Laboratory Dashboard{% endblock %}
+{% block page_title %}Laboratory Dashboard Overview{% endblock %}
+
+{% block content %}
+<!-- Summary Cards -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card bg-warning text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title mb-0">Pending Tests</h6>
+                        <h3 class="mb-0">{{ pending_count }}</h3>
+                        <small>Awaiting processing</small>
+                    </div>
+                    <i class="fas fa-hourglass-half fa-2x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-info text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title mb-0">In Progress</h6>
+                        <h3 class="mb-0">{{ in_progress_count }}</h3>
+                        <small>Currently processing</small>
+                    </div>
+                    <i class="fas fa-vial fa-2x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-success text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title mb-0">Completed</h6>
+                        <h3 class="mb-0">{{ completed_count }}</h3>
+                        <small>Today's completed</small>
+                    </div>
+                    <i class="fas fa-check-circle fa-2x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-danger text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title mb-0">Urgent Tests</h6>
+                        <h3 class="mb-0">{{ urgent_count|default:"0" }}</h3>
+                        <small>Need attention</small>
+                    </div>
+                    <i class="fas fa-exclamation-circle fa-2x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Pending Tests and Recent Results -->
+<div class="row">
+    <!-- Pending Tests -->
+    <div class="col-md-8">
+        <div class="card mb-4">
+            <div class="card-header">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <i class="fas fa-list me-2"></i>Pending Tests
+                    </h5>
+                    <a href="{% url 'lab:test_list' %}?status=PENDING" class="btn btn-sm btn-outline-primary">
+                        View All
+                    </a>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Patient</th>
+                                <th>Test</th>
+                                <th>Requested</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for test in pending_tests %}
+                            <tr>
+                                <td>
+                                    <div>{{ test.patient.name }}</div>
+                                    <small class="text-muted">ID: {{ test.patient.patient_id }}</small>
+                                </td>
+                                <td>{{ test.test_name }}</td>
+                                <td>
+                                    <div>{{ test.test_date|date:"d M Y" }}</div>
+                                    <small class="text-muted">{{ test.test_date|time:"H:i" }}</small>
+                                </td>
+                                <td>
+                                    <span class="badge bg-warning">Pending</span>
+                                </td>
+                                <td>
+                                    <div class="btn-group">
+                                        <a href="{% url 'lab:test_detail' test.id %}" 
+                                           class="btn btn-sm btn-outline-primary">
+                                            <i class="fas fa-eye"></i>
+                                        </a>
+                                        <a href="{% url 'lab:add_result' test.id %}" 
+                                           class="btn btn-sm btn-outline-success">
+                                            <i class="fas fa-plus"></i>
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="5" class="text-center">No pending tests</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Results -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-clipboard-check me-2"></i>Recent Results
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="timeline">
+                    {% for test in recent_completed %}
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="badge bg-success">{{ test.test_date|time:"H:i" }}</span>
+                            <small class="text-muted">{{ test.test_date|date:"d M Y" }}</small>
+                        </div>
+                        <div class="card bg-light">
+                            <div class="card-body py-2">
+                                <div class="d-flex justify-content-between">
+                                    <div>
+                                        <strong>{{ test.test_name }}</strong>
+                                        <div class="small">{{ test.patient.name }}</div>
+                                    </div>
+                                    <a href="{% url 'lab:test_detail' test.id %}" 
+                                       class="btn btn-sm btn-outline-primary">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <p class="text-center text-muted">No recent results</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="row mt-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-bolt me-2"></i>Quick Actions
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <a href="{% url 'lab:new_test' %}" class="btn btn-outline-primary w-100">
+                            <i class="fas fa-plus-circle me-2"></i>New Test
+                        </a>
+                    </div>
+                    <div class="col-md-3">
+                        <a href="{% url 'lab:test_list' %}" class="btn btn-outline-info w-100">
+                            <i class="fas fa-list me-2"></i>All Tests
+                        </a>
+                    </div>
+                    <div class="col-md-3">
+                        <a href="{% url 'lab:daily_report' %}" class="btn btn-outline-success w-100">
+                            <i class="fas fa-chart-bar me-2"></i>Daily Report
+                        </a>
+                    </div>
+                    <div class="col-md-3">
+                        <a href="{% url 'lab:sample_list' %}" class="btn btn-outline-warning w-100">
+                            <i class="fas fa-vial me-2"></i>Sample Management
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Auto-refresh dashboard every 2 minutes
+    setTimeout(function() {
+        location.reload();
+    }, 120000);
+</script>
+{% endblock %}

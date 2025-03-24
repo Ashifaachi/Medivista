@@ -1,0 +1,256 @@
+{% extends 'accounts/base.html' %}
+
+{% block title %}Purchase Entry{% endblock %}
+{% block page_title %}New Purchase Entry{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-body">
+        <form method="post" class="needs-validation" novalidate>
+            {% csrf_token %}
+            
+            <!-- Purchase Header -->
+            <div class="row mb-4">
+                <div class="col-md-3">
+                    <label for="vendor" class="form-label">Vendor</label>
+                    <select class="form-select" id="vendor" name="vendor" required>
+                        <option value="">Select Vendor</option>
+                        {% for vendor in vendors %}
+                        <option value="{{ vendor.id }}">{{ vendor.name }}</option>
+                        {% endfor %}
+                    </select>
+                    <div class="invalid-feedback">
+                        Please select a vendor.
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <label for="invoice_number" class="form-label">Invoice Number</label>
+                    <input type="text" class="form-control" id="invoice_number" 
+                           name="invoice_number" required maxlength="50">
+                    <div class="invalid-feedback">
+                        Please enter invoice number.
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <label for="invoice_date" class="form-label">Invoice Date</label>
+                    <input type="date" class="form-control" id="invoice_date" 
+                           name="invoice_date" required>
+                    <div class="invalid-feedback">
+                        Please select invoice date.
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <label for="payment_type" class="form-label">Payment Type</label>
+                    <select class="form-select" id="payment_type" name="payment_type" required>
+                        <option value="CASH">Cash</option>
+                        <option value="CREDIT">Credit</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Items Table -->
+            <div class="table-responsive mb-4">
+                <table class="table table-bordered" id="purchaseItemsTable">
+                    <thead>
+                        <tr>
+                            <th>Medicine</th>
+                            <th>Batch No</th>
+                            <th>Expiry Date</th>
+                            <th>Quantity</th>
+                            <th>Purchase Price</th>
+                            <th>MRP</th>
+                            <th>GST %</th>
+                            <th>Total</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr class="item-row">
+                            <td>
+                                <select class="form-select medicine-select" name="medicine[]" required>
+                                    <option value="">Select Medicine</option>
+                                    {% for medicine in medicines %}
+                                    <option value="{{ medicine.id }}">{{ medicine.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </td>
+                            <td>
+                                <input type="text" class="form-control" name="batch_number[]" required>
+                            </td>
+                            <td>
+                                <input type="date" class="form-control" name="expiry_date[]" required>
+                            </td>
+                            <td>
+                                <input type="number" class="form-control quantity" name="quantity[]" 
+                                       min="1" required>
+                            </td>
+                            <td>
+                                <input type="number" class="form-control price" name="purchase_price[]" 
+                                       step="0.01" min="0" required>
+                            </td>
+                            <td>
+                                <input type="number" class="form-control" name="mrp[]" 
+                                       step="0.01" min="0" required>
+                            </td>
+                            <td>
+                                <input type="number" class="form-control gst" name="gst_percentage[]" 
+                                       step="0.01" min="0" value="0">
+                            </td>
+                            <td class="item-total">₹0.00</td>
+                            <td>
+                                <button type="button" class="btn btn-sm btn-danger remove-row">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="9">
+                                <button type="button" class="btn btn-success" id="addRow">
+                                    <i class="fas fa-plus me-1"></i> Add Item
+                                </button>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td colspan="7" class="text-end"><strong>Sub Total:</strong></td>
+                            <td colspan="2">
+                                <strong class="sub-total">₹0.00</strong>
+                                <input type="hidden" name="sub_total" id="subTotalInput">
+                            </td>
+                        </tr>
+                        <tr>
+                            <td colspan="7" class="text-end"><strong>GST Amount:</strong></td>
+                            <td colspan="2">
+                                <strong class="gst-amount">₹0.00</strong>
+                                <input type="hidden" name="gst_amount" id="gstAmountInput">
+                            </td>
+                        </tr>
+                        <tr>
+                            <td colspan="7" class="text-end"><strong>Total Amount:</strong></td>
+                            <td colspan="2">
+                                <strong class="total-amount">₹0.00</strong>
+                                <input type="hidden" name="total_amount" id="totalAmountInput">
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <!-- Additional Details -->
+            <div class="row mb-4">
+                <div class="col-md-6">
+                    <label for="description" class="form-label">Description</label>
+                    <textarea class="form-control" id="description" name="description" 
+                              rows="3" placeholder="Enter any additional notes"></textarea>
+                </div>
+                <div class="col-md-6">
+                    <label for="paid_amount" class="form-label">Paid Amount</label>
+                    <div class="input-group">
+                        <span class="input-group-text">₹</span>
+                        <input type="number" class="form-control" id="paid_amount" 
+                               name="paid_amount" step="0.01" min="0" value="0">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Submit Buttons -->
+            <div class="d-flex justify-content-end gap-2">
+                <a href="{% url 'accounts:purchase_list' %}" class="btn btn-secondary">
+                    <i class="fas fa-times me-1"></i> Cancel
+                </a>
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-save me-1"></i> Save Purchase
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Form validation
+    (function () {
+        'use strict'
+        var forms = document.querySelectorAll('.needs-validation')
+        Array.prototype.slice.call(forms)
+            .forEach(function (form) {
+                form.addEventListener('submit', function (event) {
+                    if (!form.checkValidity()) {
+                        event.preventDefault()
+                        event.stopPropagation()
+                    }
+                    form.classList.add('was-validated')
+                }, false)
+            })
+    })()
+
+    // Add new row
+    document.getElementById('addRow').addEventListener('click', function() {
+        const tbody = document.querySelector('#purchaseItemsTable tbody')
+        const firstRow = tbody.querySelector('tr')
+        const newRow = firstRow.cloneNode(true)
+        
+        // Clear input values
+        newRow.querySelectorAll('input, select').forEach(input => {
+            input.value = ''
+            input.classList.remove('is-valid', 'is-invalid')
+        })
+        newRow.querySelector('.item-total').textContent = '₹0.00'
+        
+        tbody.appendChild(newRow)
+        attachRowEvents(newRow)
+    })
+
+    // Remove row
+    function attachRowEvents(row) {
+        row.querySelector('.remove-row').addEventListener('click', function() {
+            if (document.querySelectorAll('.item-row').length > 1) {
+                row.remove()
+                calculateTotals()
+            }
+        })
+
+        row.querySelectorAll('.quantity, .price, .gst').forEach(input => {
+            input.addEventListener('input', calculateTotals)
+        })
+    }
+
+    // Calculate totals
+    function calculateTotals() {
+        let subTotal = 0
+        let gstTotal = 0
+
+        document.querySelectorAll('.item-row').forEach(row => {
+            const quantity = parseFloat(row.querySelector('.quantity').value) || 0
+            const price = parseFloat(row.querySelector('.price').value) || 0
+            const gst = parseFloat(row.querySelector('.gst').value) || 0
+            
+            const itemTotal = quantity * price
+            const itemGst = (itemTotal * gst) / 100
+            
+            subTotal += itemTotal
+            gstTotal += itemGst
+            
+            row.querySelector('.item-total').textContent = '₹' + itemTotal.toFixed(2)
+        })
+
+        const total = subTotal + gstTotal
+
+        document.querySelector('.sub-total').textContent = '₹' + subTotal.toFixed(2)
+        document.querySelector('.gst-amount').textContent = '₹' + gstTotal.toFixed(2)
+        document.querySelector('.total-amount').textContent = '₹' + total.toFixed(2)
+
+        document.getElementById('subTotalInput').value = subTotal
+        document.getElementById('gstAmountInput').value = gstTotal
+        document.getElementById('totalAmountInput').value = total
+    }
+
+    // Initialize row events
+    document.querySelectorAll('.item-row').forEach(attachRowEvents)
+
+    // Set today's date as default
+    document.getElementById('invoice_date').valueAsDate = new Date()
+</script>
+{% endblock %}

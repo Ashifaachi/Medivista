@@ -1,0 +1,242 @@
+{% extends 'accounts/base.html' %}
+
+{% block title %}Transactions{% endblock %}
+{% block page_title %}Transaction History{% endblock %}
+
+{% block content %}
+<!-- Filters -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label">Date Range</label>
+                <div class="input-group">
+                    <input type="date" class="form-control" name="start_date" 
+                           value="{{ start_date|default:'' }}">
+                    <span class="input-group-text">to</span>
+                    <input type="date" class="form-control" name="end_date" 
+                           value="{{ end_date|default:'' }}">
+                </div>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Ledger</label>
+                <select class="form-select" name="ledger">
+                    <option value="">All Ledgers</option>
+                    {% for ledger in ledgers %}
+                    <option value="{{ ledger.id }}" 
+                            {% if ledger.id|stringformat:"s" == selected_ledger %}selected{% endif %}>
+                        {{ ledger.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Type</label>
+                <select class="form-select" name="type">
+                    <option value="">All Types</option>
+                    <option value="credit" {% if selected_type == 'credit' %}selected{% endif %}>Credit</option>
+                    <option value="debit" {% if selected_type == 'debit' %}selected{% endif %}>Debit</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="fas fa-filter me-1"></i> Filter
+                </button>
+            </div>
+            <div class="col-md-1">
+                <a href="{% url 'accounts:transaction_list' %}" class="btn btn-outline-secondary w-100">
+                    <i class="fas fa-redo"></i>
+                </a>
+            </div>
+            <div class="col-md-2">
+                <a href="{% url 'accounts:add_transaction' %}" class="btn btn-success w-100">
+                    <i class="fas fa-plus-circle me-1"></i> New
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card bg-success text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title mb-0">Total Credits</h6>
+                        <h3 class="mb-0">₹{{ transactions.aggregate.total_credit|default:0|floatformat:2 }}</h3>
+                    </div>
+                    <i class="fas fa-arrow-up fa-2x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card bg-danger text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title mb-0">Total Debits</h6>
+                        <h3 class="mb-0">₹{{ transactions.aggregate.total_debit|default:0|floatformat:2 }}</h3>
+                    </div>
+                    <i class="fas fa-arrow-down fa-2x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card bg-info text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title mb-0">Net Balance</h6>
+                        <h3 class="mb-0">₹{{ net_balance|floatformat:2 }}</h3>
+                    </div>
+                    <i class="fas fa-balance-scale fa-2x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Transaction List -->
+<div class="card">
+    <div class="card-header">
+        <div class="d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Transaction Records</h5>
+            <div class="input-group" style="width: 300px;">
+                <input type="text" class="form-control" id="searchTransaction" 
+                       placeholder="Search transactions...">
+                <span class="input-group-text">
+                    <i class="fas fa-search"></i>
+                </span>
+            </div>
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover" id="transactionTable">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Reference</th>
+                        <th>Description</th>
+                        <th>Ledger</th>
+                        <th class="text-end">Credit</th>
+                        <th class="text-end">Debit</th>
+                        <th>Created By</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for transaction in transactions %}
+                    <tr>
+                        <td>{{ transaction.date|date:"d M Y" }}</td>
+                        <td>{{ transaction.reference_no }}</td>
+                        <td>{{ transaction.description }}</td>
+                        <td>
+                            <span class="badge bg-info">
+                                {{ transaction.ledger.name }}
+                            </span>
+                        </td>
+                        <td class="text-end text-success">
+                            {% if transaction.credit %}₹{{ transaction.credit|floatformat:2 }}{% endif %}
+                        </td>
+                        <td class="text-end text-danger">
+                            {% if transaction.debit %}₹{{ transaction.debit|floatformat:2 }}{% endif %}
+                        </td>
+                        <td>{{ transaction.created_by.get_full_name }}</td>
+                        <td>
+                            <button type="button" class="btn btn-sm btn-outline-primary" 
+                                    data-bs-toggle="modal" data-bs-target="#viewTransaction{{ transaction.id }}">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                        </td>
+                    </tr>
+
+                    <!-- View Transaction Modal -->
+                    <div class="modal fade" id="viewTransaction{{ transaction.id }}" tabindex="-1">
+                        <div class="modal-dialog">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title">Transaction Details</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="mb-3">
+                                        <label class="text-muted">Reference Number</label>
+                                        <p class="h5">{{ transaction.reference_no }}</p>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="text-muted">Date & Time</label>
+                                        <p class="h5">{{ transaction.date|date:"d M Y H:i" }}</p>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="text-muted">Ledger Account</label>
+                                        <p class="h5">{{ transaction.ledger.name }}</p>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="text-muted">Description</label>
+                                        <p class="h5">{{ transaction.description }}</p>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="text-muted">Amount</label>
+                                        <p class="h5 {% if transaction.credit %}text-success{% else %}text-danger{% endif %}">
+                                            {% if transaction.credit %}
+                                                Credit: ₹{{ transaction.credit|floatformat:2 }}
+                                            {% else %}
+                                                Debit: ₹{{ transaction.debit|floatformat:2 }}
+                                            {% endif %}
+                                        </p>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="text-muted">Created By</label>
+                                        <p class="h5">{{ transaction.created_by.get_full_name }}</p>
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <tr>
+                        <td colspan="8" class="text-center">No transactions found</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Search functionality
+    document.getElementById('searchTransaction').addEventListener('keyup', function() {
+        const searchText = this.value.toLowerCase()
+        const table = document.getElementById('transactionTable')
+        const rows = table.getElementsByTagName('tr')
+
+        for (let i = 1; i < rows.length; i++) {
+            const row = rows[i]
+            const reference = row.cells[1].textContent.toLowerCase()
+            const description = row.cells[2].textContent.toLowerCase()
+            const ledger = row.cells[3].textContent.toLowerCase()
+            const createdBy = row.cells[6].textContent.toLowerCase()
+            
+            if (reference.includes(searchText) || 
+                description.includes(searchText) || 
+                ledger.includes(searchText) || 
+                createdBy.includes(searchText)) {
+                row.style.display = ''
+            } else {
+                row.style.display = 'none'
+            }
+        }
+    })
+</script>
+{% endblock %}

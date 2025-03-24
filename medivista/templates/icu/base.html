@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MediVista - {% block title %}ICU{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .sidebar {
+            min-height: 100vh;
+            background-color: #dc3545;
+            color: white;
+        }
+        .sidebar .nav-link {
+            color: white;
+            padding: 0.5rem 1rem;
+            margin: 0.2rem 0;
+        }
+        .sidebar .nav-link:hover {
+            background-color: rgba(255,255,255,0.1);
+        }
+        .sidebar .nav-link.active {
+            background-color: rgba(255,255,255,0.2);
+        }
+        .main-content {
+            padding: 20px;
+        }
+        .vital-signs {
+            font-size: 0.9rem;
+        }
+        .critical {
+            animation: pulse 2s infinite;
+            color: #dc3545;
+        }
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        .patient-card {
+            transition: transform 0.2s;
+        }
+        .patient-card:hover {
+            transform: translateY(-5px);
+        }
+        .status-badge {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row">
+            <!-- Sidebar -->
+            <div class="col-md-2 sidebar p-0">
+                <div class="d-flex flex-column">
+                    <div class="p-3 text-center">
+                        <h4>MediVista</h4>
+                        <p class="small">ICU Management</p>
+                    </div>
+                    <nav class="nav flex-column">
+                        <a href="{% url 'icu:dashboard' %}" 
+                           class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+                            <i class="fas fa-home me-2"></i> Dashboard
+                        </a>
+                        
+                        <a href="{% url 'icu:admission_list' %}" 
+                           class="nav-link {% if request.resolver_match.url_name == 'admission_list' %}active{% endif %}">
+                            <i class="fas fa-procedures me-2"></i> Current Patients
+                            {% if critical_count %}
+                            <span class="badge bg-warning float-end">{{ critical_count }}</span>
+                            {% endif %}
+                        </a>
+                        
+                        <a href="{% url 'icu:new_admission' %}" 
+                           class="nav-link {% if request.resolver_match.url_name == 'new_admission' %}active{% endif %}">
+                            <i class="fas fa-plus-circle me-2"></i> New Admission
+                        </a>
+                        
+                        <a href="{% url 'icu:patient_history' %}" 
+                           class="nav-link {% if request.resolver_match.url_name == 'patient_history' %}active{% endif %}">
+                            <i class="fas fa-history me-2"></i> Patient History
+                        </a>
+                        
+                        <div class="nav-item">
+                            <a class="nav-link {% if 'reports' in request.path %}active{% endif %}" 
+                               data-bs-toggle="collapse" href="#reportsMenu">
+                                <i class="fas fa-chart-line me-2"></i> Reports
+                                <i class="fas fa-chevron-down float-end"></i>
+                            </a>
+                            <div class="collapse {% if 'reports' in request.path %}show{% endif %}" id="reportsMenu">
+                                <a href="#" class="nav-link ps-4">
+                                    <i class="fas fa-chart-bar me-2"></i> Occupancy
+                                </a>
+                                <a href="#" class="nav-link ps-4">
+                                    <i class="fas fa-chart-pie me-2"></i> Statistics
+                                </a>
+                            </div>
+                        </div>
+                    </nav>
+                </div>
+            </div>
+
+            <!-- Main Content -->
+            <div class="col-md-10 main-content">
+                <!-- Top Navigation -->
+                <nav class="navbar navbar-expand-lg navbar-light bg-light mb-4">
+                    <div class="container-fluid">
+                        <span class="navbar-brand">{% block page_title %}ICU Dashboard{% endblock %}</span>
+                        <div class="ms-auto d-flex align-items-center">
+                            <!-- Bed Status -->
+                            <div class="me-4">
+                                <span class="badge bg-success me-2">
+                                    <i class="fas fa-bed me-1"></i> {{ available_beds }} Available
+                                </span>
+                                <span class="badge bg-danger">
+                                    <i class="fas fa-procedures me-1"></i> {{ occupied_beds }} Occupied
+                                </span>
+                            </div>
+
+                            <!-- User Menu -->
+                            <div class="dropdown">
+                                <button class="btn btn-outline-danger dropdown-toggle" type="button" 
+                                        data-bs-toggle="dropdown">
+                                    <i class="fas fa-user-nurse me-2"></i>{{ request.user.get_full_name }}
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    <li><a class="dropdown-item" href="#"><i class="fas fa-user-cog me-2"></i>Profile</a></li>
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li><a class="dropdown-item" href="{% url 'logout' %}"><i class="fas fa-sign-out-alt me-2"></i>Logout</a></li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </nav>
+
+                <!-- Messages -->
+                {% if messages %}
+                    {% for message in messages %}
+                        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+
+                <!-- Main Content Block -->
+                {% block content %}
+                {% endblock %}
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    {% block extra_scripts %}{% endblock %}
+
+    <script>
+        // Auto-hide alerts after 5 seconds
+        setTimeout(function() {
+            const alerts = document.querySelectorAll('.alert');
+            alerts.forEach(function(alert) {
+                const bsAlert = new bootstrap.Alert(alert);
+                bsAlert.close();
+            });
+        }, 5000);
+    </script>
+</body>
+</html>

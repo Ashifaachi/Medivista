@@ -1,0 +1,172 @@
+{% extends 'lab/base.html' %}
+
+{% block title %}Add Test Results{% endblock %}
+{% block page_title %}Add Laboratory Test Results{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <!-- Test Results Form -->
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-flask me-2"></i>Test Results Entry
+                </h5>
+            </div>
+            <div class="card-body">
+                <form method="post" class="needs-validation" novalidate>
+                    {% csrf_token %}
+                    
+                    <!-- Test Information -->
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <label class="form-label">Test Name</label>
+                            <p class="h5">{{ test.test_name }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Normal Range</label>
+                            <p class="h5">{{ test.normal_range }}</p>
+                        </div>
+                    </div>
+
+                    <!-- Result Value -->
+                    <div class="mb-4">
+                        <label for="result_value" class="form-label">Result Value</label>
+                        <div class="input-group">
+                            <input type="number" class="form-control" id="result_value" name="result_value" 
+                                   step="0.01" required>
+                            <span class="input-group-text">units</span>
+                        </div>
+                        <div class="form-text">
+                            Normal range: {{ test.normal_range }}
+                        </div>
+                        <div class="invalid-feedback">
+                            Please enter the test result value.
+                        </div>
+                    </div>
+
+                    <!-- Detailed Results -->
+                    <div class="mb-4">
+                        <label for="result" class="form-label">Detailed Results</label>
+                        <textarea class="form-control" id="result" name="result" rows="4" required></textarea>
+                        <div class="invalid-feedback">
+                            Please provide detailed test results.
+                        </div>
+                    </div>
+
+                    <!-- Additional Notes -->
+                    <div class="mb-4">
+                        <label for="notes" class="form-label">Additional Notes</label>
+                        <textarea class="form-control" id="notes" name="notes" rows="3"></textarea>
+                    </div>
+
+                    <!-- Submit Buttons -->
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="{% url 'lab:test_detail' test.id %}" class="btn btn-secondary">
+                            <i class="fas fa-times me-1"></i> Cancel
+                        </a>
+                        <button type="submit" class="btn btn-success">
+                            <i class="fas fa-save me-1"></i> Save Results
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Patient Info and Test Details -->
+    <div class="col-md-4">
+        <!-- Patient Info -->
+        <div class="card mb-4">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-user me-2"></i>Patient Information
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="text-muted">Patient Name</label>
+                    <p class="h5">{{ test.patient.name }}</p>
+                </div>
+                <div class="mb-3">
+                    <label class="text-muted">Patient ID</label>
+                    <p class="h5">{{ test.patient.patient_id }}</p>
+                </div>
+                <div class="mb-3">
+                    <label class="text-muted">Age/Gender</label>
+                    <p class="h5">{{ test.patient.age }} / {{ test.patient.get_gender_display }}</p>
+                </div>
+                {% if test.patient.blood_group %}
+                <div>
+                    <label class="text-muted">Blood Group</label>
+                    <p class="h5">{{ test.patient.blood_group }}</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Previous Test History -->
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-history me-2"></i>Previous Test History
+                </h5>
+            </div>
+            <div class="card-body">
+                {% for prev_test in previous_tests %}
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="badge bg-primary">{{ prev_test.test_date|date:"d M Y" }}</span>
+                        <small class="text-muted">{{ prev_test.test_name }}</small>
+                    </div>
+                    <div class="card bg-light">
+                        <div class="card-body py-2">
+                            <p class="mb-1">Result: {{ prev_test.result }}</p>
+                            <small class="text-muted">Normal Range: {{ prev_test.normal_range }}</small>
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <p class="text-center text-muted">No previous test history</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Form validation
+    (function () {
+        'use strict'
+        var forms = document.querySelectorAll('.needs-validation')
+        Array.prototype.slice.call(forms)
+            .forEach(function (form) {
+                form.addEventListener('submit', function (event) {
+                    if (!form.checkValidity()) {
+                        event.preventDefault()
+                        event.stopPropagation()
+                    }
+                    form.classList.add('was-validated')
+                }, false)
+            })
+    })()
+
+    // Check if result is within normal range
+    document.getElementById('result_value').addEventListener('input', function() {
+        const value = parseFloat(this.value)
+        const range = "{{ test.normal_range }}".split('-')
+        const min = parseFloat(range[0])
+        const max = parseFloat(range[1])
+
+        if (value < min || value > max) {
+            this.classList.add('is-invalid')
+            this.parentElement.classList.add('has-warning')
+        } else {
+            this.classList.remove('is-invalid')
+            this.parentElement.classList.remove('has-warning')
+        }
+    })
+</script>
+{% endblock %}

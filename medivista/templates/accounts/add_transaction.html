@@ -1,0 +1,158 @@
+{% extends 'accounts/base.html' %}
+
+{% block title %}Add Transaction{% endblock %}
+{% block page_title %}Add New Transaction{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-body">
+                <form method="post" class="needs-validation" novalidate>
+                    {% csrf_token %}
+                    
+                    <!-- Transaction Type Selection -->
+                    <div class="mb-4">
+                        <label class="form-label">Transaction Type</label>
+                        <div class="btn-group w-100" role="group">
+                            <input type="radio" class="btn-check" name="type" id="typeCredit" value="credit" checked>
+                            <label class="btn btn-outline-success" for="typeCredit">
+                                <i class="fas fa-plus-circle me-2"></i>Credit (Income)
+                            </label>
+                            
+                            <input type="radio" class="btn-check" name="type" id="typeDebit" value="debit">
+                            <label class="btn btn-outline-danger" for="typeDebit">
+                                <i class="fas fa-minus-circle me-2"></i>Debit (Expense)
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Ledger Account -->
+                    <div class="mb-3">
+                        <label for="ledger" class="form-label">Ledger Account</label>
+                        <select class="form-select" id="ledger" name="ledger" required>
+                            <option value="">Select Ledger Account</option>
+                            {% for ledger in ledgers %}
+                            <option value="{{ ledger.id }}" data-type="{{ ledger.account_type }}">
+                                {{ ledger.name }} ({{ ledger.get_account_type_display }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <div class="invalid-feedback">
+                            Please select a ledger account.
+                        </div>
+                    </div>
+
+                    <!-- Amount -->
+                    <div class="mb-3">
+                        <label for="amount" class="form-label">Amount (₹)</label>
+                        <div class="input-group">
+                            <span class="input-group-text">₹</span>
+                            <input type="number" class="form-control" id="amount" name="amount" 
+                                   step="0.01" min="0" required placeholder="0.00">
+                            <div class="invalid-feedback">
+                                Please enter a valid amount.
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Reference Number -->
+                    <div class="mb-3">
+                        <label for="reference_no" class="form-label">Reference Number</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="fas fa-hashtag"></i></span>
+                            <input type="text" class="form-control" id="reference_no" name="reference_no" 
+                                   required maxlength="50" placeholder="Enter reference number">
+                            <div class="invalid-feedback">
+                                Please provide a reference number.
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Description -->
+                    <div class="mb-4">
+                        <label for="description" class="form-label">Description</label>
+                        <textarea class="form-control" id="description" name="description" 
+                                  rows="3" required placeholder="Enter transaction description"></textarea>
+                        <div class="invalid-feedback">
+                            Please provide a description.
+                        </div>
+                    </div>
+
+                    <!-- Submit Buttons -->
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="{% url 'accounts:transaction_list' %}" class="btn btn-secondary">
+                            <i class="fas fa-times me-1"></i> Cancel
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-1"></i> Save Transaction
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Form validation
+    (function () {
+        'use strict'
+        var forms = document.querySelectorAll('.needs-validation')
+        Array.prototype.slice.call(forms)
+            .forEach(function (form) {
+                form.addEventListener('submit', function (event) {
+                    if (!form.checkValidity()) {
+                        event.preventDefault()
+                        event.stopPropagation()
+                    }
+                    form.classList.add('was-validated')
+                }, false)
+            })
+    })()
+
+    // Filter ledger options based on transaction type
+    document.querySelectorAll('input[name="type"]').forEach(function(radio) {
+        radio.addEventListener('change', filterLedgerOptions)
+    })
+
+    function filterLedgerOptions() {
+        const transactionType = document.querySelector('input[name="type"]:checked').value
+        const ledgerSelect = document.getElementById('ledger')
+        const options = ledgerSelect.querySelectorAll('option')
+
+        options.forEach(function(option) {
+            if (option.value === '') return // Skip placeholder option
+
+            const ledgerType = option.dataset.type
+            if (transactionType === 'credit' && (ledgerType === 'INCOME' || ledgerType === 'LIABILITY')) {
+                option.style.display = ''
+            } else if (transactionType === 'debit' && (ledgerType === 'EXPENSE' || ledgerType === 'ASSET')) {
+                option.style.display = ''
+            } else {
+                option.style.display = 'none'
+            }
+        })
+
+        // Reset selection if current selection is hidden
+        if (ledgerSelect.selectedOptions[0].style.display === 'none') {
+            ledgerSelect.value = ''
+        }
+    }
+
+    // Generate reference number
+    document.addEventListener('DOMContentLoaded', function() {
+        const today = new Date()
+        const dateString = today.getFullYear().toString().substr(-2) + 
+                          (today.getMonth() + 1).toString().padStart(2, '0') + 
+                          today.getDate().toString().padStart(2, '0')
+        const randomNum = Math.floor(Math.random() * 1000).toString().padStart(3, '0')
+        document.getElementById('reference_no').value = `TRN${dateString}${randomNum}`
+    })
+
+    // Initialize ledger filtering
+    filterLedgerOptions()
+</script>
+{% endblock %}

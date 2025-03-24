@@ -1,0 +1,187 @@
+{% extends 'icu/base.html' %}
+
+{% block title %}Treatment Notes{% endblock %}
+{% block page_title %}ICU Treatment Notes{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <!-- Add Treatment Notes Form -->
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-notes-medical me-2"></i>Add Treatment Notes
+                </h5>
+            </div>
+            <div class="card-body">
+                <form method="post" class="needs-validation" novalidate>
+                    {% csrf_token %}
+                    
+                    <!-- Treatment Plan -->
+                    <div class="mb-4">
+                        <label for="treatment_plan" class="form-label">Treatment Plan</label>
+                        <textarea class="form-control" id="treatment_plan" name="treatment_plan" 
+                                rows="4" required></textarea>
+                        <div class="invalid-feedback">
+                            Please provide treatment plan details.
+                        </div>
+                    </div>
+
+                    <!-- Instructions -->
+                    <div class="mb-4">
+                        <label for="instructions" class="form-label">Instructions</label>
+                        <textarea class="form-control" id="instructions" name="instructions" 
+                                rows="3" required></textarea>
+                        <div class="invalid-feedback">
+                            Please provide treatment instructions.
+                        </div>
+                    </div>
+
+                    <!-- Medications -->
+                    <div class="mb-4">
+                        <label class="form-label">Medications</label>
+                        <div id="medicationsList">
+                            <div class="medication-entry row mb-2">
+                                <div class="col-md-4">
+                                    <input type="text" class="form-control" name="medications[]" 
+                                           placeholder="Medication name">
+                                </div>
+                                <div class="col-md-3">
+                                    <input type="text" class="form-control" name="dosages[]" 
+                                           placeholder="Dosage">
+                                </div>
+                                <div class="col-md-3">
+                                    <input type="text" class="form-control" name="frequencies[]" 
+                                           placeholder="Frequency">
+                                </div>
+                                <div class="col-md-2">
+                                    <button type="button" class="btn btn-outline-danger remove-medication">
+                                        <i class="fas fa-times"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn-outline-primary btn-sm" id="addMedication">
+                            <i class="fas fa-plus me-1"></i> Add Medication
+                        </button>
+                    </div>
+
+                    <!-- Submit Buttons -->
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="{% url 'icu:admission_detail' admission.id %}" class="btn btn-secondary">
+                            <i class="fas fa-times me-1"></i> Cancel
+                        </a>
+                        <button type="submit" class="btn btn-success">
+                            <i class="fas fa-save me-1"></i> Save Notes
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Patient Info and Previous Notes -->
+    <div class="col-md-4">
+        <!-- Patient Info -->
+        <div class="card mb-4">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-user-injured me-2"></i>Patient Information
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="text-muted">Patient Name</label>
+                    <p class="h5">{{ admission.patient.name }}</p>
+                </div>
+                <div class="mb-3">
+                    <label class="text-muted">Room Number</label>
+                    <p class="h5">{{ admission.room_number }}</p>
+                </div>
+                <div class="mb-3">
+                    <label class="text-muted">Admission Date</label>
+                    <p class="h5">{{ admission.admission_date|date:"d M Y" }}</p>
+                </div>
+                <div>
+                    <label class="text-muted">Attending Doctor</label>
+                    <p class="h5">Dr. {{ admission.doctor.user.get_full_name }}</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Previous Treatment Notes -->
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-history me-2"></i>Previous Notes
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="timeline">
+                    {% for treatment in previous_treatments %}
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="badge bg-primary">{{ treatment.created_at|time:"H:i" }}</span>
+                            <small class="text-muted">{{ treatment.created_at|date:"d M Y" }}</small>
+                        </div>
+                        <div class="card bg-light">
+                            <div class="card-body py-2">
+                                <p class="mb-1"><strong>Plan:</strong> {{ treatment.treatment_plan }}</p>
+                                {% if treatment.instructions %}
+                                <p class="mb-0 small text-muted">
+                                    <strong>Instructions:</strong> {{ treatment.instructions }}
+                                </p>
+                                {% endif %}
+                                <small class="text-muted">By: {{ treatment.created_by.get_full_name }}</small>
+                            </div>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <p class="text-center text-muted">No previous treatment notes</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Form validation
+    (function () {
+        'use strict'
+        var forms = document.querySelectorAll('.needs-validation')
+        Array.prototype.slice.call(forms)
+            .forEach(function (form) {
+                form.addEventListener('submit', function (event) {
+                    if (!form.checkValidity()) {
+                        event.preventDefault()
+                        event.stopPropagation()
+                    }
+                    form.classList.add('was-validated')
+                }, false)
+            })
+    })()
+
+    // Medication list management
+    document.getElementById('addMedication').addEventListener('click', function() {
+        const template = document.querySelector('.medication-entry').cloneNode(true)
+        template.querySelectorAll('input').forEach(input => input.value = '')
+        document.getElementById('medicationsList').appendChild(template)
+        attachRemoveHandlers()
+    })
+
+    function attachRemoveHandlers() {
+        document.querySelectorAll('.remove-medication').forEach(button => {
+            button.addEventListener('click', function() {
+                if (document.querySelectorAll('.medication-entry').length > 1) {
+                    this.closest('.medication-entry').remove()
+                }
+            })
+        })
+    }
+
+    attachRemoveHandlers()
+</script>
+{% endblock %}

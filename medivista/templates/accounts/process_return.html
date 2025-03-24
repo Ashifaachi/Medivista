@@ -1,0 +1,189 @@
+{% extends 'accounts/base.html' %}
+
+{% block title %}Process Return{% endblock %}
+{% block page_title %}Process Purchase Return{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Purchase Details -->
+    <div class="col-md-4 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Purchase Details</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label text-muted">Invoice Number</label>
+                    <p class="h5">{{ purchase.invoice_number }}</p>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label text-muted">Vendor</label>
+                    <p class="h5">{{ purchase.vendor.name }}</p>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label text-muted">Purchase Date</label>
+                    <p class="h5">{{ purchase.purchase_date|date:"d M Y" }}</p>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label text-muted">Total Amount</label>
+                    <p class="h5">₹{{ purchase.total_amount|floatformat:2 }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Return Form -->
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Return Items</h5>
+            </div>
+            <div class="card-body">
+                <form method="post" class="needs-validation" novalidate>
+                    {% csrf_token %}
+                    
+                    <div class="table-responsive mb-4">
+                        <table class="table table-bordered" id="returnItemsTable">
+                            <thead>
+                                <tr>
+                                    <th>Medicine</th>
+                                    <th>Batch</th>
+                                    <th>Purchased Qty</th>
+                                    <th>Return Qty</th>
+                                    <th>Rate</th>
+                                    <th>Total</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in items %}
+                                <tr>
+                                    <td>
+                                        <input type="hidden" name="medicine" value="{{ item.medicine.id }}">
+                                        {{ item.medicine.name }}
+                                    </td>
+                                    <td>{{ item.batch_number }}</td>
+                                    <td>{{ item.quantity }}</td>
+                                    <td>
+                                        <input type="number" class="form-control return-qty" 
+                                               name="quantity" min="1" max="{{ item.quantity }}"
+                                               data-rate="{{ item.purchase_price }}" required>
+                                        <div class="invalid-feedback">
+                                            Please enter valid quantity.
+                                        </div>
+                                    </td>
+                                    <td>₹{{ item.purchase_price|floatformat:2 }}</td>
+                                    <td class="item-total">₹0.00</td>
+                                    <td>
+                                        <button type="button" class="btn btn-sm btn-danger remove-item">
+                                            <i class="fas fa-times"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                            <tfoot>
+                                <tr>
+                                    <td colspan="5" class="text-end"><strong>Total Return Amount:</strong></td>
+                                    <td colspan="2">
+                                        <strong class="total-amount">₹0.00</strong>
+                                        <input type="hidden" name="total_amount" id="totalAmountInput" value="0">
+                                    </td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="reason" class="form-label">Return Reason</label>
+                        <textarea class="form-control" id="reason" name="reason" 
+                                  rows="3" required placeholder="Enter reason for return"></textarea>
+                        <div class="invalid-feedback">
+                            Please provide a reason for return.
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="{% url 'accounts:purchase_list' %}" class="btn btn-secondary">
+                            <i class="fas fa-times me-1"></i> Cancel
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-1"></i> Process Return
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Form validation
+    (function () {
+        'use strict'
+        var forms = document.querySelectorAll('.needs-validation')
+        Array.prototype.slice.call(forms)
+            .forEach(function (form) {
+                form.addEventListener('submit', function (event) {
+                    if (!form.checkValidity()) {
+                        event.preventDefault()
+                        event.stopPropagation()
+                    }
+                    form.classList.add('was-validated')
+                }, false)
+            })
+    })()
+
+    // Calculate item total
+    function calculateItemTotal(input) {
+        const row = input.closest('tr')
+        const rate = parseFloat(input.dataset.rate)
+        const qty = parseFloat(input.value) || 0
+        const total = rate * qty
+        row.querySelector('.item-total').textContent = '₹' + total.toFixed(2)
+        calculateGrandTotal()
+    }
+
+    // Calculate grand total
+    function calculateGrandTotal() {
+        let total = 0
+        document.querySelectorAll('.item-total').forEach(cell => {
+            total += parseFloat(cell.textContent.replace('₹', '')) || 0
+        })
+        document.querySelector('.total-amount').textContent = '₹' + total.toFixed(2)
+        document.getElementById('totalAmountInput').value = total
+    }
+
+    // Remove item row
+    document.querySelectorAll('.remove-item').forEach(button => {
+        button.addEventListener('click', function() {
+            const row = this.closest('tr')
+            row.remove()
+            calculateGrandTotal()
+        })
+    })
+
+    // Update totals when quantity changes
+    document.querySelectorAll('.return-qty').forEach(input => {
+        input.addEventListener('input', function() {
+            calculateItemTotal(this)
+        })
+    })
+
+    // Validate return quantities
+    document.querySelectorAll('.return-qty').forEach(input => {
+        input.addEventListener('change', function() {
+            const max = parseInt(this.getAttribute('max'))
+            const value = parseInt(this.value) || 0
+            
+            if (value > max) {
+                this.value = max
+                alert('Return quantity cannot exceed purchased quantity')
+            }
+            calculateItemTotal(this)
+        })
+    })
+</script>
+{% endblock %}

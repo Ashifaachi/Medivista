@@ -1,0 +1,184 @@
+{% extends 'admit/base.html' %}
+
+{% block title %}Admissions List{% endblock %}
+{% block page_title %}Patient Admissions{% endblock %}
+
+{% block content %}
+<!-- Filters -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label">Status</label>
+                <select class="form-select" name="status">
+                    <option value="ADMITTED" {% if current_status == 'ADMITTED' %}selected{% endif %}>Currently Admitted</option>
+                    <option value="DISCHARGED" {% if current_status == 'DISCHARGED' %}selected{% endif %}>Discharged</option>
+                    <option value="" {% if not current_status %}selected{% endif %}>All</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Doctor</label>
+                <select class="form-select" name="doctor">
+                    <option value="">All Doctors</option>
+                    {% for doctor in doctors %}
+                    <option value="{{ doctor.id }}" {% if doctor.id|stringformat:"s" == selected_doctor %}selected{% endif %}>
+                        {{ doctor.user.get_full_name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Search</label>
+                <input type="text" class="form-control" name="q" value="{{ request.GET.q }}" 
+                       placeholder="Patient name, ID or Room...">
+            </div>
+            <div class="col-md-3">
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary flex-grow-1">
+                        <i class="fas fa-filter me-1"></i> Filter
+                    </button>
+                    <a href="{% url 'admit:new_admission' %}" class="btn btn-success">
+                        <i class="fas fa-plus-circle me-1"></i> New
+                    </a>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card card-stats bg-primary text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title mb-0">Total Patients</h6>
+                        <h3 class="mb-0">{{ admissions.count }}</h3>
+                    </div>
+                    <i class="fas fa-users fa-2x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card card-stats bg-success text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title mb-0">Currently Admitted</h6>
+                        <h3 class="mb-0">{{ admissions.admitted_count }}</h3>
+                    </div>
+                    <i class="fas fa-bed fa-2x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card card-stats bg-info text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title mb-0">Today's Admissions</h6>
+                        <h3 class="mb-0">{{ admissions.today_count }}</h3>
+                    </div>
+                    <i class="fas fa-calendar-day fa-2x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card card-stats bg-warning text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title mb-0">Today's Discharges</h6>
+                        <h3 class="mb-0">{{ admissions.discharged_today }}</h3>
+                    </div>
+                    <i class="fas fa-sign-out-alt fa-2x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Admissions List -->
+<div class="card">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Patient ID</th>
+                        <th>Name</th>
+                        <th>Room</th>
+                        <th>Doctor</th>
+                        <th>Admission Date</th>
+                        <th>Days</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for admission in admissions %}
+                    <tr>
+                        <td>{{ admission.patient.patient_id }}</td>
+                        <td>{{ admission.patient.name }}</td>
+                        <td>
+                            <span class="badge bg-info">
+                                {{ admission.room_number }}
+                            </span>
+                        </td>
+                        <td>{{ admission.doctor.user.get_full_name }}</td>
+                        <td>{{ admission.admission_date|date:"d M Y H:i" }}</td>
+                        <td>{{ admission.days_admitted }}</td>
+                        <td>
+                            <span class="badge {% if admission.status == 'ADMITTED' %}bg-success{% else %}bg-secondary{% endif %}">
+                                {{ admission.status }}
+                            </span>
+                        </td>
+                        <td>
+                            <div class="btn-group">
+                                <a href="{% url 'admit:admission_detail' admission.id %}" 
+                                   class="btn btn-sm btn-outline-primary">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                                {% if admission.status == 'ADMITTED' %}
+                                <a href="{% url 'admit:update_treatment' admission.id %}" 
+                                   class="btn btn-sm btn-outline-success">
+                                    <i class="fas fa-notes-medical"></i>
+                                </a>
+                                <a href="{% url 'admit:discharge_patient' admission.id %}" 
+                                   class="btn btn-sm btn-outline-warning">
+                                    <i class="fas fa-sign-out-alt"></i>
+                                </a>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="8" class="text-center">No admissions found</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Initialize tooltips
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl)
+    })
+
+    // Auto-refresh every 5 minutes
+    setTimeout(function() {
+        location.reload()
+    }, 300000)
+</script>
+{% endblock %}

@@ -1,0 +1,201 @@
+{% extends 'icu/base.html' %}
+
+{% block title %}ICU Admission Details{% endblock %}
+{% block page_title %}Patient ICU Details{% endblock %}
+
+{% block content %}
+<!-- Action Buttons -->
+<div class="mb-4">
+    <div class="btn-group">
+        <a href="{% url 'icu:update_vitals' admission.id %}" class="btn btn-primary">
+            <i class="fas fa-heartbeat me-1"></i> Update Vitals
+        </a>
+        <a href="{% url 'icu:treatment_notes' admission.id %}" class="btn btn-info">
+            <i class="fas fa-notes-medical me-1"></i> Add Treatment Notes
+        </a>
+        {% if admission.status == 'ADMITTED' %}
+        <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#dischargeModal">
+            <i class="fas fa-hospital-user me-1"></i> Discharge Patient
+        </button>
+        {% endif %}
+        <button type="button" class="btn btn-secondary" onclick="window.print()">
+            <i class="fas fa-print me-1"></i> Print Details
+        </button>
+    </div>
+</div>
+
+<!-- Patient Info Card -->
+<div class="card mb-4">
+    <div class="card-header bg-primary text-white">
+        <h5 class="mb-0">
+            <i class="fas fa-user-injured me-2"></i>Patient Information
+        </h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-3 mb-3">
+                <label class="text-muted">Patient Name</label>
+                <p class="h5">{{ admission.patient.name }}</p>
+            </div>
+            <div class="col-md-3 mb-3">
+                <label class="text-muted">Age/Gender</label>
+                <p class="h5">{{ admission.patient.age }} / {{ admission.patient.get_gender_display }}</p>
+            </div>
+            <div class="col-md-3 mb-3">
+                <label class="text-muted">Room Number</label>
+                <p class="h5">{{ admission.room_number }}</p>
+            </div>
+            <div class="col-md-3 mb-3">
+                <label class="text-muted">Attending Doctor</label>
+                <p class="h5">Dr. {{ admission.doctor.user.get_full_name }}</p>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-md-3 mb-3">
+                <label class="text-muted">Admission Date</label>
+                <p class="h5">{{ admission.admission_date|date:"d M Y H:i" }}</p>
+            </div>
+            <div class="col-md-3 mb-3">
+                <label class="text-muted">Days Admitted</label>
+                <p class="h5">{{ days_admitted }} days</p>
+            </div>
+            <div class="col-md-3 mb-3">
+                <label class="text-muted">Daily Charge</label>
+                <p class="h5">₹{{ admission.daily_charge }}</p>
+            </div>
+            <div class="col-md-3 mb-3">
+                <label class="text-muted">Total Charges</label>
+                <p class="h5">₹{{ total_charge }}</p>
+            </div>
+        </div>
+        <div class="mt-2">
+            <label class="text-muted">Admission Reason</label>
+            <p class="mb-0">{{ admission.reason }}</p>
+        </div>
+    </div>
+</div>
+
+<!-- Vital Signs History -->
+<div class="row mb-4">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-heartbeat me-2"></i>Vital Signs History
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>BP</th>
+                                <th>Pulse</th>
+                                <th>Temp</th>
+                                <th>O2 Sat</th>
+                                <th>Status</th>
+                                <th>Recorded By</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for vital in vital_signs %}
+                            <tr {% if vital.is_critical %}class="table-danger"{% endif %}>
+                                <td>{{ vital.date|time:"H:i" }}</td>
+                                <td>{{ vital.blood_pressure }}</td>
+                                <td>{{ vital.pulse_rate }} bpm</td>
+                                <td>{{ vital.temperature }}°F</td>
+                                <td>{{ vital.oxygen_saturation }}%</td>
+                                <td>
+                                    <span class="badge {% if vital.is_critical %}bg-danger{% else %}bg-success{% endif %}">
+                                        {% if vital.is_critical %}Critical{% else %}Stable{% endif %}
+                                    </span>
+                                </td>
+                                <td>{{ vital.recorded_by.get_full_name }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="7" class="text-center">No vital signs recorded</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Treatment Notes -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-notes-medical me-2"></i>Treatment Notes
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="timeline">
+                    {% for treatment in treatments %}
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="badge bg-primary">{{ treatment.created_at|time:"H:i" }}</span>
+                            <small class="text-muted">{{ treatment.created_at|date:"d M Y" }}</small>
+                        </div>
+                        <div class="card bg-light">
+                            <div class="card-body py-2">
+                                <p class="mb-1"><strong>Plan:</strong> {{ treatment.treatment_plan }}</p>
+                                {% if treatment.instructions %}
+                                <p class="mb-0 small text-muted">
+                                    <strong>Instructions:</strong> {{ treatment.instructions }}
+                                </p>
+                                {% endif %}
+                                <small class="text-muted">By: {{ treatment.created_by.get_full_name }}</small>
+                            </div>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <p class="text-center text-muted">No treatment notes recorded</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Discharge Modal -->
+<div class="modal fade" id="dischargeModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Discharge Patient</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{% url 'icu:discharge_patient' admission.id %}">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <p>Are you sure you want to discharge this patient?</p>
+                    <div class="alert alert-info">
+                        <strong>Total Stay:</strong> {{ days_admitted }} days<br>
+                        <strong>Total Charges:</strong> ₹{{ total_charge }}
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="fas fa-check me-1"></i> Confirm Discharge
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Auto-refresh vital signs every minute
+    setTimeout(function() {
+        location.reload();
+    }, 60000);
+</script>
+{% endblock %}

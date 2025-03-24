@@ -1,0 +1,117 @@
+{% extends 'admin_dashboard/base.html' %}
+
+{% block title %}Add Expense{% endblock %}
+{% block page_title %}Add New Expense{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-body">
+                <form method="post" class="needs-validation" novalidate>
+                    {% csrf_token %}
+                    
+                    <!-- Title -->
+                    <div class="mb-3">
+                        <label for="title" class="form-label">Expense Title</label>
+                        <input type="text" class="form-control" id="title" name="title" 
+                               required maxlength="100" placeholder="Enter expense title">
+                        <div class="invalid-feedback">
+                            Please provide an expense title.
+                        </div>
+                    </div>
+
+                    <!-- Category -->
+                    <div class="mb-3">
+                        <label for="category" class="form-label">Category</label>
+                        <select class="form-select" id="category" name="category" required>
+                            <option value="">Select a category</option>
+                            {% for category_code, category_name in categories %}
+                            <option value="{{ category_code }}">{{ category_name }}</option>
+                            {% endfor %}
+                        </select>
+                        <div class="invalid-feedback">
+                            Please select a category.
+                        </div>
+                    </div>
+
+                    <!-- Amount -->
+                    <div class="mb-3">
+                        <label for="amount" class="form-label">Amount (₹)</label>
+                        <div class="input-group">
+                            <span class="input-group-text">₹</span>
+                            <input type="number" class="form-control" id="amount" name="amount" 
+                                   step="0.01" min="0" required placeholder="0.00">
+                            <div class="invalid-feedback">
+                                Please enter a valid amount.
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Date -->
+                    <div class="mb-3">
+                        <label for="date" class="form-label">Date</label>
+                        <input type="date" class="form-control" id="date" name="date" 
+                               required value="{{ today|date:'Y-m-d' }}">
+                        <div class="invalid-feedback">
+                            Please select a date.
+                        </div>
+                    </div>
+
+                    <!-- Bill Number -->
+                    <div class="mb-3">
+                        <label for="bill_number" class="form-label">Bill Number (Optional)</label>
+                        <input type="text" class="form-control" id="bill_number" name="bill_number" 
+                               maxlength="50" placeholder="Enter bill number if available">
+                    </div>
+
+                    <!-- Description -->
+                    <div class="mb-3">
+                        <label for="description" class="form-label">Description</label>
+                        <textarea class="form-control" id="description" name="description" 
+                                  rows="3" required placeholder="Enter expense description"></textarea>
+                        <div class="invalid-feedback">
+                            Please provide a description.
+                        </div>
+                    </div>
+
+                    <!-- Submit Buttons -->
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="{% url 'admin_dashboard:expense_list' %}" class="btn btn-secondary">
+                            Cancel
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-1"></i> Save Expense
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Form validation script
+    (function () {
+        'use strict'
+
+        // Fetch all forms that need validation
+        var forms = document.querySelectorAll('.needs-validation')
+
+        // Loop over them and prevent submission
+        Array.prototype.slice.call(forms)
+            .forEach(function (form) {
+                form.addEventListener('submit', function (event) {
+                    if (!form.checkValidity()) {
+                        event.preventDefault()
+                        event.stopPropagation()
+                    }
+
+                    form.classList.add('was-validated')
+                }, false)
+            })
+    })()
+</script>
+{% endblock %}

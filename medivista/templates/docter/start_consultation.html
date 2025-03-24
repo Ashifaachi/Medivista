@@ -1,0 +1,192 @@
+{% extends 'docter/base.html' %}
+
+{% block title %}Start Consultation{% endblock %}
+{% block page_title %}New Consultation{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-body">
+                <form method="post" class="needs-validation" novalidate>
+                    {% csrf_token %}
+                    
+                    <!-- Vital Signs -->
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h5 class="mb-0">
+                                <i class="fas fa-heartbeat me-2"></i>Vital Signs
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="blood_pressure" class="form-label">Blood Pressure</label>
+                                    <div class="input-group">
+                                        <input type="text" class="form-control" id="bp_systolic" name="bp_systolic" 
+                                               placeholder="Systolic" required pattern="\d{2,3}">
+                                        <span class="input-group-text">/</span>
+                                        <input type="text" class="form-control" id="bp_diastolic" name="bp_diastolic" 
+                                               placeholder="Diastolic" required pattern="\d{2,3}">
+                                        <span class="input-group-text">mmHg</span>
+                                    </div>
+                                    <div class="invalid-feedback">
+                                        Please enter valid blood pressure readings.
+                                    </div>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="pulse_rate" class="form-label">Pulse Rate</label>
+                                    <div class="input-group">
+                                        <input type="number" class="form-control" id="pulse_rate" name="pulse_rate" 
+                                               required min="40" max="200">
+                                        <span class="input-group-text">bpm</span>
+                                    </div>
+                                    <div class="invalid-feedback">
+                                        Please enter a valid pulse rate (40-200).
+                                    </div>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="temperature" class="form-label">Temperature</label>
+                                    <div class="input-group">
+                                        <input type="number" class="form-control" id="temperature" name="temperature" 
+                                               required min="95" max="105" step="0.1">
+                                        <span class="input-group-text">°F</span>
+                                    </div>
+                                    <div class="invalid-feedback">
+                                        Please enter a valid temperature (95-105°F).
+                                    </div>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="weight" class="form-label">Weight</label>
+                                    <div class="input-group">
+                                        <input type="number" class="form-control" id="weight" name="weight" 
+                                               required min="0" max="200" step="0.1">
+                                        <span class="input-group-text">kg</span>
+                                    </div>
+                                    <div class="invalid-feedback">
+                                        Please enter a valid weight.
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="vital_notes" class="form-label">Notes</label>
+                                <textarea class="form-control" id="vital_notes" name="vital_notes" rows="2"></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Consultation Details -->
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h5 class="mb-0">
+                                <i class="fas fa-stethoscope me-2"></i>Consultation Details
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <label for="symptoms" class="form-label">Symptoms</label>
+                                <textarea class="form-control" id="symptoms" name="symptoms" 
+                                        rows="3" required></textarea>
+                                <div class="invalid-feedback">
+                                    Please describe the symptoms.
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="diagnosis" class="form-label">Diagnosis</label>
+                                <textarea class="form-control" id="diagnosis" name="diagnosis" 
+                                        rows="3" required></textarea>
+                                <div class="invalid-feedback">
+                                    Please provide diagnosis.
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="notes" class="form-label">Additional Notes</label>
+                                <textarea class="form-control" id="notes" name="notes" rows="2"></textarea>
+                            </div>
+                            <div class="mb-3">
+                                <label for="follow_up_date" class="form-label">Follow-up Date</label>
+                                <input type="date" class="form-control" id="follow_up_date" name="follow_up_date">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Submit Buttons -->
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="{% url 'docter:patient_queue' %}" class="btn btn-secondary">
+                            <i class="fas fa-times me-1"></i> Cancel
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-play me-1"></i> Start Consultation
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Patient History -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-history me-2"></i>Patient History
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="consultation-history">
+                    {% for prev_consultation in patient_history %}
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="badge bg-primary">{{ prev_consultation.consultation_date|date:"d M Y" }}</span>
+                            <small class="text-muted">Dr. {{ prev_consultation.doctor.user.get_full_name }}</small>
+                        </div>
+                        <div class="card bg-light">
+                            <div class="card-body py-2">
+                                <h6 class="mb-1">Diagnosis:</h6>
+                                <p class="mb-2">{{ prev_consultation.diagnosis }}</p>
+                                {% if prev_consultation.prescription %}
+                                <h6 class="mb-1">Medications:</h6>
+                                <ul class="mb-0 small">
+                                    {% for medicine in prev_consultation.prescription.medicines.all %}
+                                    <li>{{ medicine.medicine.name }} - {{ medicine.dosage }}</li>
+                                    {% endfor %}
+                                </ul>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <p class="text-center text-muted">No previous consultations found</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Form validation
+    (function () {
+        'use strict'
+        var forms = document.querySelectorAll('.needs-validation')
+        Array.prototype.slice.call(forms)
+            .forEach(function (form) {
+                form.addEventListener('submit', function (event) {
+                    if (!form.checkValidity()) {
+                        event.preventDefault()
+                        event.stopPropagation()
+                    }
+                    form.classList.add('was-validated')
+                }, false)
+            })
+    })()
+
+    // Set minimum follow-up date to tomorrow
+    const followUpDate = document.getElementById('follow_up_date')
+    const tomorrow = new Date()
+    tomorrow.setDate(tomorrow.getDate() + 1)
+    followUpDate.min = tomorrow.toISOString().split('T')[0]
+</script>
+{% endblock %}

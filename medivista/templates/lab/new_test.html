@@ -1,0 +1,189 @@
+{% extends 'lab/base.html' %}
+
+{% block title %}New Laboratory Test{% endblock %}
+{% block page_title %}Register New Test{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <!-- Test Registration Form -->
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-flask me-2"></i>Test Registration Form
+                </h5>
+            </div>
+            <div class="card-body">
+                <form method="post" class="needs-validation" novalidate>
+                    {% csrf_token %}
+                    
+                    <!-- Patient Selection -->
+                    <div class="mb-4">
+                        <label for="patient" class="form-label">Select Patient</label>
+                        <select class="form-select" id="patient" name="patient" required>
+                            <option value="">Choose patient...</option>
+                            {% for patient in patients %}
+                            <option value="{{ patient.id }}" 
+                                    {% if referral and referral.patient.id == patient.id %}selected{% endif %}>
+                                {{ patient.name }} - {{ patient.age }} years, {{ patient.get_gender_display }}
+                                {% if patient.blood_group %} | {{ patient.blood_group }}{% endif %}
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <div class="invalid-feedback">
+                            Please select a patient.
+                        </div>
+                    </div>
+
+                    <!-- Test Details -->
+                    <div class="mb-4">
+                        <label for="test_name" class="form-label">Test Name</label>
+                        <input type="text" class="form-control" id="test_name" name="test_name" 
+                               required {% if referral %}value="{{ referral.test_name }}"{% endif %}>
+                        <div class="invalid-feedback">
+                            Please enter test name.
+                        </div>
+                    </div>
+
+                    <!-- Normal Range -->
+                    <div class="mb-4">
+                        <label for="normal_range" class="form-label">Normal Range</label>
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="normal_range" name="normal_range" 
+                                   placeholder="e.g., 70-140" required pattern="\d+\-\d+">
+                            <span class="input-group-text">units</span>
+                        </div>
+                        <div class="invalid-feedback">
+                            Please enter normal range in format: min-max
+                        </div>
+                    </div>
+
+                    <!-- Test Fee -->
+                    <div class="mb-4">
+                        <label for="fee" class="form-label">Test Fee</label>
+                        <div class="input-group">
+                            <span class="input-group-text">₹</span>
+                            <input type="number" class="form-control" id="fee" name="fee" 
+                                   required min="0" step="0.01">
+                        </div>
+                        <div class="invalid-feedback">
+                            Please enter valid test fee.
+                        </div>
+                    </div>
+
+                    <!-- Additional Notes -->
+                    <div class="mb-4">
+                        <label for="notes" class="form-label">Additional Notes</label>
+                        <textarea class="form-control" id="notes" name="notes" rows="3"></textarea>
+                    </div>
+
+                    <!-- Submit Buttons -->
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="{% url 'lab:test_list' %}" class="btn btn-secondary">
+                            <i class="fas fa-times me-1"></i> Cancel
+                        </a>
+                        <button type="submit" class="btn btn-success">
+                            <i class="fas fa-save me-1"></i> Register Test
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Common Tests and Info -->
+    <div class="col-md-4">
+        <!-- Common Tests -->
+        <div class="card mb-4">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-list-alt me-2"></i>Common Tests
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="list-group">
+                    <button type="button" class="list-group-item list-group-item-action" 
+                            onclick="fillTestDetails('Complete Blood Count', '4000-11000', 500)">
+                        <div>Complete Blood Count (CBC)</div>
+                        <small class="text-muted">Normal Range: 4000-11000 cells/µL</small>
+                    </button>
+                    <button type="button" class="list-group-item list-group-item-action" 
+                            onclick="fillTestDetails('Blood Glucose Fasting', '70-100', 300)">
+                        <div>Blood Glucose Fasting</div>
+                        <small class="text-muted">Normal Range: 70-100 mg/dL</small>
+                    </button>
+                    <button type="button" class="list-group-item list-group-item-action" 
+                            onclick="fillTestDetails('Lipid Profile', '150-200', 800)">
+                        <div>Lipid Profile</div>
+                        <small class="text-muted">Normal Range: 150-200 mg/dL</small>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Instructions -->
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-info-circle me-2"></i>Instructions
+                </h5>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled mb-0">
+                    <li class="mb-2">
+                        <i class="fas fa-check-circle text-success me-2"></i>
+                        Verify patient details before registration
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-check-circle text-success me-2"></i>
+                        Ensure correct normal range values
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-check-circle text-success me-2"></i>
+                        Double-check test fees
+                    </li>
+                    <li>
+                        <i class="fas fa-check-circle text-success me-2"></i>
+                        Add relevant notes if needed
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Form validation
+    (function () {
+        'use strict'
+        var forms = document.querySelectorAll('.needs-validation')
+        Array.prototype.slice.call(forms)
+            .forEach(function (form) {
+                form.addEventListener('submit', function (event) {
+                    if (!form.checkValidity()) {
+                        event.preventDefault()
+                        event.stopPropagation()
+                    }
+                    form.classList.add('was-validated')
+                }, false)
+            })
+    })()
+
+    // Fill test details from common tests
+    function fillTestDetails(testName, range, fee) {
+        document.getElementById('test_name').value = testName
+        document.getElementById('normal_range').value = range
+        document.getElementById('fee').value = fee
+    }
+
+    // Initialize select2 for better dropdowns (if available)
+    if (typeof $.fn.select2 !== 'undefined') {
+        $('#patient').select2({
+            theme: 'bootstrap-5',
+            width: '100%'
+        })
+    }
+</script>
+{% endblock %}

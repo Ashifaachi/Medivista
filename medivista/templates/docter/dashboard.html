@@ -1,0 +1,224 @@
+{% extends 'docter/base.html' %}
+
+{% block title %}Doctor Dashboard{% endblock %}
+{% block page_title %}Welcome, Dr. {{ doctor.user.get_full_name }}{% endblock %}
+
+{% block content %}
+<!-- Summary Cards -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card card-stats bg-primary text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title mb-0">Today's Patients</h6>
+                        <h3 class="mb-0">{{ waiting_count + completed_count }}</h3>
+                        <small>{{ waiting_count }} waiting</small>
+                    </div>
+                    <i class="fas fa-users fa-2x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card card-stats bg-success text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title mb-0">Completed</h6>
+                        <h3 class="mb-0">{{ completed_count }}</h3>
+                        <small>Today's consultations</small>
+                    </div>
+                    <i class="fas fa-check-circle fa-2x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card card-stats bg-warning text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title mb-0">Waiting</h6>
+                        <h3 class="mb-0">{{ waiting_count }}</h3>
+                        <small>In queue</small>
+                    </div>
+                    <i class="fas fa-clock fa-2x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card card-stats bg-info text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title mb-0">Consultation Fee</h6>
+                        <h3 class="mb-0">₹{{ doctor.consultation_fee }}</h3>
+                        <small>Per patient</small>
+                    </div>
+                    <i class="fas fa-money-bill fa-2x opacity-50"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Current Queue -->
+<div class="row mb-4">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="fas fa-list-alt me-2"></i>Current Queue
+                </h5>
+                <a href="{% url 'docter:patient_queue' %}" class="btn btn-sm btn-primary">
+                    View All
+                </a>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Token</th>
+                                <th>Patient</th>
+                                <th>Time</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for token in waiting_tokens %}
+                            <tr>
+                                <td>
+                                    <span class="badge bg-primary token-badge">{{ token.token_number }}</span>
+                                </td>
+                                <td>
+                                    <div>{{ token.patient.name }}</div>
+                                    <small class="text-muted">
+                                        {{ token.patient.age }} years, {{ token.patient.get_gender_display }}
+                                    </small>
+                                </td>
+                                <td>{{ token.created_at|time:"H:i" }}</td>
+                                <td>
+                                    <span class="badge bg-warning">Waiting</span>
+                                </td>
+                                <td>
+                                    <a href="{% url 'docter:start_consultation' token.id %}" 
+                                       class="btn btn-sm btn-success">
+                                        <i class="fas fa-play me-1"></i> Start
+                                    </a>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="5" class="text-center">No patients in queue</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Today's Consultations -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-calendar-day me-2"></i>Today's Consultations
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="consultation-history">
+                    {% for consultation in consultations %}
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="badge bg-primary">Token #{{ consultation.token_number }}</span>
+                            <span class="badge bg-{{ consultation.status|lower }}">
+                                {{ consultation.get_status_display }}
+                            </span>
+                        </div>
+                        <div class="card bg-light">
+                            <div class="card-body py-2">
+                                <div class="d-flex justify-content-between">
+                                    <div>
+                                        <strong>{{ consultation.patient.name }}</strong>
+                                        <br>
+                                        <small class="text-muted">
+                                            {{ consultation.consultation_date|time:"H:i" }}
+                                        </small>
+                                    </div>
+                                    <a href="{% url 'docter:consultation_detail' consultation.id %}" 
+                                       class="btn btn-sm btn-outline-primary">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                </div>
+                                {% if consultation.vital_signs %}
+                                <div class="mt-2 vital-signs">
+                                    <i class="fas fa-heartbeat me-1"></i>
+                                    {{ consultation.vital_signs.blood_pressure }} | 
+                                    {{ consultation.vital_signs.pulse_rate }} bpm | 
+                                    {{ consultation.vital_signs.temperature }}°F
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <p class="text-center text-muted">No consultations today</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-bolt me-2"></i>Quick Actions
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <a href="{% url 'docter:patient_queue' %}" class="btn btn-outline-primary w-100">
+                            <i class="fas fa-list-ol me-2"></i>Manage Queue
+                        </a>
+                    </div>
+                    <div class="col-md-3">
+                        <a href="#" class="btn btn-outline-success w-100">
+                            <i class="fas fa-calendar-alt me-2"></i>View Schedule
+                        </a>
+                    </div>
+                    <div class="col-md-3">
+                        <a href="#" class="btn btn-outline-info w-100">
+                            <i class="fas fa-chart-line me-2"></i>View Reports
+                        </a>
+                    </div>
+                    <div class="col-md-3">
+                        <a href="#" class="btn btn-outline-warning w-100">
+                            <i class="fas fa-cog me-2"></i>Settings
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Auto-refresh dashboard every 2 minutes
+    setTimeout(function() {
+        location.reload()
+    }, 120000)
+</script>
+{% endblock %}

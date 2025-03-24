@@ -1,0 +1,208 @@
+{% extends 'lab/base.html' %}
+
+{% block title %}Patient Lab History{% endblock %}
+{% block page_title %}Patient Laboratory History{% endblock %}
+
+{% block content %}
+<!-- Patient Information -->
+<div class="card mb-4">
+    <div class="card-header bg-primary text-white">
+        <div class="d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">
+                <i class="fas fa-user me-2"></i>Patient Information
+            </h5>
+            <a href="{% url 'lab:new_test' %}" class="btn btn-light btn-sm">
+                <i class="fas fa-plus me-1"></i>New Test
+            </a>
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-3 mb-3">
+                <label class="text-muted">Patient Name</label>
+                <p class="h5">{{ patient.name }}</p>
+            </div>
+            <div class="col-md-3 mb-3">
+                <label class="text-muted">Patient ID</label>
+                <p class="h5">{{ patient.patient_id }}</p>
+            </div>
+            <div class="col-md-3 mb-3">
+                <label class="text-muted">Age/Gender</label>
+                <p class="h5">{{ patient.age }} / {{ patient.get_gender_display }}</p>
+            </div>
+            <div class="col-md-3 mb-3">
+                <label class="text-muted">Blood Group</label>
+                <p class="h5">{{ patient.blood_group|default:"Not Available" }}</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Test History -->
+<div class="card">
+    <div class="card-header">
+        <div class="d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">
+                <i class="fas fa-history me-2"></i>Test History
+            </h5>
+            <div class="btn-group">
+                <button type="button" class="btn btn-outline-primary" onclick="window.print()">
+                    <i class="fas fa-print me-1"></i>Print History
+                </button>
+                <a href="?export=pdf" class="btn btn-outline-danger">
+                    <i class="fas fa-file-pdf me-1"></i>Export PDF
+                </a>
+            </div>
+        </div>
+    </div>
+    <div class="card-body">
+        <!-- Filters -->
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <label class="form-label">Date Range</label>
+                <div class="input-group">
+                    <input type="date" class="form-control" name="start_date" 
+                           value="{{ start_date|default:'' }}">
+                    <span class="input-group-text">to</span>
+                    <input type="date" class="form-control" name="end_date" 
+                           value="{{ end_date|default:'' }}">
+                </div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Test Type</label>
+                <select class="form-select" name="test_type">
+                    <option value="">All Tests</option>
+                    {% for test_type in test_types %}
+                    <option value="{{ test_type }}" {% if selected_type == test_type %}selected{% endif %}>
+                        {{ test_type }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">&nbsp;</label>
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="fas fa-filter me-1"></i>Apply Filters
+                </button>
+            </div>
+        </div>
+
+        <!-- Test Results Table -->
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Test Name</th>
+                        <th>Result</th>
+                        <th>Normal Range</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for test in tests %}
+                    <tr>
+                        <td>
+                            <div>{{ test.test_date|date:"d M Y" }}</div>
+                            <small class="text-muted">{{ test.test_date|time:"H:i" }}</small>
+                        </td>
+                        <td>{{ test.test_name }}</td>
+                        <td>
+                            {% if test.result %}
+                            <div>{{ test.result }}</div>
+                            {% else %}
+                            <span class="badge bg-warning">Pending</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div>{{ test.normal_range }}</div>
+                            {% if test.is_abnormal %}
+                            <small class="text-danger">Outside normal range</small>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if test.status == 'COMPLETED' %}
+                            <span class="badge bg-success">Completed</span>
+                            {% elif test.status == 'IN_PROGRESS' %}
+                            <span class="badge bg-info">In Progress</span>
+                            {% else %}
+                            <span class="badge bg-warning">Pending</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="btn-group">
+                                <a href="{% url 'lab:test_detail' test.id %}" 
+                                   class="btn btn-sm btn-outline-primary">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                                <a href="{% url 'lab:print_report' test.id %}" 
+                                   class="btn btn-sm btn-outline-secondary">
+                                    <i class="fas fa-print"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center">No test history found</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Test Trends Chart -->
+<div class="card mt-4">
+    <div class="card-header">
+        <h5 class="mb-0">
+            <i class="fas fa-chart-line me-2"></i>Test Result Trends
+        </h5>
+    </div>
+    <div class="card-body">
+        <canvas id="testTrendsChart"></canvas>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    // Date range validation
+    const startDate = document.querySelector('input[name="start_date"]')
+    const endDate = document.querySelector('input[name="end_date"]')
+
+    startDate.addEventListener('change', function() {
+        endDate.min = this.value
+    })
+
+    endDate.addEventListener('change', function() {
+        startDate.max = this.value
+    })
+
+    // Test trends chart
+    const ctx = document.getElementById('testTrendsChart').getContext('2d')
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: {{ dates|safe }},
+            datasets: [{
+                label: 'Test Results',
+                data: {{ values|safe }},
+                borderColor: 'rgb(75, 192, 192)',
+                tension: 0.1
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    beginAtZero: true
+                }
+            }
+        }
+    })
+</script>
+{% endblock %}

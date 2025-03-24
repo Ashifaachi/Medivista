@@ -1,0 +1,190 @@
+{% extends 'lab/base.html' %}
+
+{% block title %}Laboratory Tests{% endblock %}
+{% block page_title %}Laboratory Tests List{% endblock %}
+
+{% block content %}
+<!-- Filters -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label">Status</label>
+                <select class="form-select" name="status">
+                    <option value="">All Status</option>
+                    <option value="PENDING" {% if current_status == 'PENDING' %}selected{% endif %}>Pending</option>
+                    <option value="IN_PROGRESS" {% if current_status == 'IN_PROGRESS' %}selected{% endif %}>In Progress</option>
+                    <option value="COMPLETED" {% if current_status == 'COMPLETED' %}selected{% endif %}>Completed</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Date</label>
+                <input type="date" class="form-control" name="date" 
+                       value="{{ selected_date|date:'Y-m-d' }}">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Search</label>
+                <input type="text" class="form-control" name="q" value="{{ request.GET.q }}" 
+                       placeholder="Patient name, ID or test name...">
+            </div>
+            <div class="col-md-2">
+                <div class="d-grid">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-search me-1"></i> Search
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Tests List -->
+<div class="card">
+    <div class="card-header">
+        <div class="d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">
+                <i class="fas fa-flask me-2"></i>Laboratory Tests
+            </h5>
+            <div class="btn-group">
+                <a href="{% url 'lab:new_test' %}" class="btn btn-success btn-sm">
+                    <i class="fas fa-plus me-1"></i>New Test
+                </a>
+                <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">
+                    <i class="fas fa-print me-1"></i>Print List
+                </button>
+                <a href="?{{ request.GET.urlencode }}&export=csv" class="btn btn-info btn-sm">
+                    <i class="fas fa-file-csv me-1"></i>Export CSV
+                </a>
+            </div>
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Patient</th>
+                        <th>Test</th>
+                        <th>Date</th>
+                        <th>Status</th>
+                        <th>Result</th>
+                        <th>Fee</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for test in tests %}
+                    <tr>
+                        <td>
+                            <div>{{ test.patient.name }}</div>
+                            <small class="text-muted">ID: {{ test.patient.patient_id }}</small>
+                        </td>
+                        <td>{{ test.test_name }}</td>
+                        <td>
+                            <div>{{ test.test_date|date:"d M Y" }}</div>
+                            <small class="text-muted">{{ test.test_date|time:"H:i" }}</small>
+                        </td>
+                        <td>
+                            {% if test.status == 'COMPLETED' %}
+                            <span class="badge bg-success">Completed</span>
+                            {% elif test.status == 'IN_PROGRESS' %}
+                            <span class="badge bg-info">In Progress</span>
+                            {% else %}
+                            <span class="badge bg-warning">Pending</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if test.result %}
+                            <div class="{% if test.is_abnormal %}text-danger{% endif %}">
+                                {{ test.result }}
+                                {% if test.is_abnormal %}
+                                <i class="fas fa-exclamation-circle text-danger" 
+                                   title="Outside normal range"></i>
+                                {% endif %}
+                            </div>
+                            {% else %}
+                            <span class="text-muted">Not available</span>
+                            {% endif %}
+                        </td>
+                        <td>₹{{ test.fee }}</td>
+                        <td>
+                            <div class="btn-group">
+                                <a href="{% url 'lab:test_detail' test.id %}" 
+                                   class="btn btn-sm btn-outline-primary">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                                {% if test.status != 'COMPLETED' %}
+                                <a href="{% url 'lab:add_result' test.id %}" 
+                                   class="btn btn-sm btn-outline-success">
+                                    <i class="fas fa-plus"></i>
+                                </a>
+                                {% endif %}
+                                <a href="{% url 'lab:print_report' test.id %}" 
+                                   class="btn btn-sm btn-outline-info">
+                                    <i class="fas fa-print"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="text-center">No tests found</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="row mt-4">
+    <div class="col-md-3">
+        <div class="card bg-primary text-white">
+            <div class="card-body">
+                <h6 class="card-title">Total Tests</h6>
+                <h3 class="mb-0">{{ tests.count }}</h3>
+                <small>In selected period</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-warning text-white">
+            <div class="card-body">
+                <h6 class="card-title">Pending</h6>
+                <h3 class="mb-0">{{ pending_count }}</h3>
+                <small>Awaiting results</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-success text-white">
+            <div class="card-body">
+                <h6 class="card-title">Completed</h6>
+                <h3 class="mb-0">{{ completed_count }}</h3>
+                <small>With results</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-danger text-white">
+            <div class="card-body">
+                <h6 class="card-title">Abnormal</h6>
+                <h3 class="mb-0">{{ abnormal_count }}</h3>
+                <small>Outside range</small>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Auto-refresh list every 2 minutes if there are pending tests
+    {% if pending_count > 0 %}
+    setTimeout(function() {
+        location.reload();
+    }, 120000);
+    {% endif %}
+</script>
+{% endblock %}

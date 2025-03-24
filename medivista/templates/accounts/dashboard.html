@@ -1,0 +1,175 @@
+{% extends 'accounts/base.html' %}
+
+{% block title %}Financial Dashboard{% endblock %}
+{% block page_title %}Financial Overview{% endblock %}
+
+{% block content %}
+<!-- Date Range Filter -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3 align-items-center">
+            <div class="col-md-4">
+                <label class="form-label">Date Range</label>
+                <div class="input-group">
+                    <input type="date" class="form-control" name="start_date" 
+                           value="{{ start_date|date:'Y-m-d' }}">
+                    <span class="input-group-text">to</span>
+                    <input type="date" class="form-control" name="end_date" 
+                           value="{{ end_date|date:'Y-m-d' }}">
+                </div>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">&nbsp;</label>
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="fas fa-filter me-1"></i> Filter
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card card-stats bg-success text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title mb-0">Total Income</h6>
+                        <h3 class="mb-0">₹{{ total_income|floatformat:2 }}</h3>
+                        <small>{{ start_date|date:"d M" }} - {{ end_date|date:"d M Y" }}</small>
+                    </div>
+                    <div>
+                        <i class="fas fa-arrow-up fa-3x opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card card-stats bg-danger text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title mb-0">Total Expense</h6>
+                        <h3 class="mb-0">₹{{ total_expense|floatformat:2 }}</h3>
+                        <small>{{ start_date|date:"d M" }} - {{ end_date|date:"d M Y" }}</small>
+                    </div>
+                    <div>
+                        <i class="fas fa-arrow-down fa-3x opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card card-stats {% if profit >= 0 %}bg-info{% else %}bg-warning{% endif %} text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title mb-0">Net Profit/Loss</h6>
+                        <h3 class="mb-0">₹{{ profit|floatformat:2 }}</h3>
+                        <small>{{ start_date|date:"d M" }} - {{ end_date|date:"d M Y" }}</small>
+                    </div>
+                    <div>
+                        <i class="fas {% if profit >= 0 %}fa-chart-line{% else %}fa-chart-line-down{% endif %} fa-3x opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Transactions -->
+<div class="card">
+    <div class="card-header">
+        <div class="d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Recent Transactions</h5>
+            <div class="input-group" style="width: 300px;">
+                <input type="text" class="form-control" id="searchTransaction" 
+                       placeholder="Search transactions...">
+                <span class="input-group-text">
+                    <i class="fas fa-search"></i>
+                </span>
+            </div>
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover" id="transactionTable">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Reference</th>
+                        <th>Description</th>
+                        <th>Ledger</th>
+                        <th class="text-end">Credit</th>
+                        <th class="text-end">Debit</th>
+                        <th>Created By</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for transaction in recent_transactions %}
+                    <tr>
+                        <td>{{ transaction.date|date:"d M Y" }}</td>
+                        <td>{{ transaction.reference_no }}</td>
+                        <td>{{ transaction.description }}</td>
+                        <td>
+                            <span class="badge bg-info">
+                                {{ transaction.ledger.name }}
+                            </span>
+                        </td>
+                        <td class="text-end text-success">
+                            {% if transaction.credit %}₹{{ transaction.credit|floatformat:2 }}{% endif %}
+                        </td>
+                        <td class="text-end text-danger">
+                            {% if transaction.debit %}₹{{ transaction.debit|floatformat:2 }}{% endif %}
+                        </td>
+                        <td>{{ transaction.created_by.get_full_name }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="text-center">No transactions found</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Search functionality
+    document.getElementById('searchTransaction').addEventListener('keyup', function() {
+        const searchText = this.value.toLowerCase()
+        const table = document.getElementById('transactionTable')
+        const rows = table.getElementsByTagName('tr')
+
+        for (let i = 1; i < rows.length; i++) {
+            const row = rows[i]
+            const reference = row.cells[1].textContent.toLowerCase()
+            const description = row.cells[2].textContent.toLowerCase()
+            const ledger = row.cells[3].textContent.toLowerCase()
+            const createdBy = row.cells[6].textContent.toLowerCase()
+            
+            if (reference.includes(searchText) || 
+                description.includes(searchText) || 
+                ledger.includes(searchText) || 
+                createdBy.includes(searchText)) {
+                row.style.display = ''
+            } else {
+                row.style.display = 'none'
+            }
+        }
+    })
+
+    // Auto-refresh dashboard every 5 minutes
+    setInterval(function() {
+        location.reload()
+    }, 300000)
+</script>
+{% endblock %} 

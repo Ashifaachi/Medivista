@@ -1,0 +1,168 @@
+{% extends 'admit/base.html' %}
+
+{% block title %}Update Treatment{% endblock %}
+{% block page_title %}Update Patient Treatment{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Treatment Form -->
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-body">
+                <form method="post" class="needs-validation" novalidate>
+                    {% csrf_token %}
+                    
+                    <!-- Treatment Plan -->
+                    <div class="mb-4">
+                        <label for="treatment_plan" class="form-label">Treatment Plan</label>
+                        <textarea class="form-control" id="treatment_plan" name="treatment_plan" 
+                                rows="4" required></textarea>
+                        <div class="invalid-feedback">
+                            Please provide treatment plan.
+                        </div>
+                        <div class="form-text">
+                            Describe the current treatment plan including medications and procedures.
+                        </div>
+                    </div>
+
+                    <!-- Instructions -->
+                    <div class="mb-4">
+                        <label for="instructions" class="form-label">Instructions</label>
+                        <textarea class="form-control" id="instructions" name="instructions" 
+                                rows="3" required></textarea>
+                        <div class="invalid-feedback">
+                            Please provide treatment instructions.
+                        </div>
+                        <div class="form-text">
+                            Include nursing instructions, dietary restrictions, and monitoring requirements.
+                        </div>
+                    </div>
+
+                    <!-- Vital Signs -->
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h6 class="mb-0">Vital Signs</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-3 mb-3">
+                                    <label for="temperature" class="form-label">Temperature (°F)</label>
+                                    <input type="number" class="form-control" id="temperature" 
+                                           name="temperature" step="0.1" min="95" max="105">
+                                </div>
+                                <div class="col-md-3 mb-3">
+                                    <label for="pulse" class="form-label">Pulse (bpm)</label>
+                                    <input type="number" class="form-control" id="pulse" 
+                                           name="pulse" min="40" max="200">
+                                </div>
+                                <div class="col-md-3 mb-3">
+                                    <label for="bp_systolic" class="form-label">BP Systolic</label>
+                                    <input type="number" class="form-control" id="bp_systolic" 
+                                           name="bp_systolic" min="70" max="200">
+                                </div>
+                                <div class="col-md-3 mb-3">
+                                    <label for="bp_diastolic" class="form-label">BP Diastolic</label>
+                                    <input type="number" class="form-control" id="bp_diastolic" 
+                                           name="bp_diastolic" min="40" max="130">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Submit Buttons -->
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="{% url 'admit:admission_detail' admission.id %}" class="btn btn-secondary">
+                            <i class="fas fa-times me-1"></i> Cancel
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-1"></i> Update Treatment
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Treatment History -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-history me-2"></i>Treatment History
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="timeline">
+                    {% for treatment in admission.treatments.all %}
+                    <div class="timeline-item mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="badge bg-primary">
+                                {{ treatment.created_at|date:"d M Y H:i" }}
+                            </span>
+                            <small class="text-muted">
+                                By: {{ treatment.created_by.get_full_name }}
+                            </small>
+                        </div>
+                        <div class="card bg-light">
+                            <div class="card-body py-2">
+                                <h6 class="mb-1">Treatment Plan:</h6>
+                                <p class="mb-2">{{ treatment.treatment_plan }}</p>
+                                <h6 class="mb-1">Instructions:</h6>
+                                <p class="mb-0">{{ treatment.instructions }}</p>
+                            </div>
+                        </div>
+                        {% if treatment.vitals %}
+                        <div class="mt-2 small">
+                            <strong>Vitals:</strong> 
+                            Temp: {{ treatment.vitals.temperature }}°F, 
+                            Pulse: {{ treatment.vitals.pulse }} bpm,
+                            BP: {{ treatment.vitals.bp_systolic }}/{{ treatment.vitals.bp_diastolic }}
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% empty %}
+                    <p class="text-center text-muted">No previous treatments recorded</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Form validation
+    (function () {
+        'use strict'
+        var forms = document.querySelectorAll('.needs-validation')
+        Array.prototype.slice.call(forms)
+            .forEach(function (form) {
+                form.addEventListener('submit', function (event) {
+                    if (!form.checkValidity()) {
+                        event.preventDefault()
+                        event.stopPropagation()
+                    }
+                    form.classList.add('was-validated')
+                }, false)
+            })
+    })()
+
+    // Vital signs validation
+    document.querySelectorAll('input[type="number"]').forEach(input => {
+        input.addEventListener('input', function() {
+            const value = parseFloat(this.value)
+            const min = parseFloat(this.min)
+            const max = parseFloat(this.max)
+            
+            if (value < min || value > max) {
+                this.classList.add('is-invalid')
+                this.setCustomValidity('Value out of range')
+            } else {
+                this.classList.remove('is-invalid')
+                this.setCustomValidity('')
+            }
+        })
+    })
+</script>
+{% endblock %}
