@@ -1,134 +1,91 @@
-{% extends 'admin_dashboard/base.html' %}
-
-{% block title %}Dashboard{% endblock %}
-
-{% block content %}
-<div class="row">
-    <!-- Statistics Cards -->
-    <div class="col-md-3 mb-4">
-        <div class="card card-stats bg-primary text-white">
-            <div class="card-body">
-                <div class="d-flex justify-content-between">
-                    <div>
-                        <h5 class="card-title">Today's Patients</h5>
-                        <h2 class="mb-0">{{ stats.total_patients }}</h2>
-                    </div>
-                    <div>
-                        <i class="fas fa-users fa-3x opacity-50"></i>
-                    </div>
-                </div>
+{% extends 'core/report.html' %}
+{% load core_tags %}
+{% block report_body %}
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between">
+                <span><i class="fas fa-ticket me-2"></i>Today's OP by department</span>
+                <a href="{% url 'reception:token_list' %}" class="small">All tokens</a>
             </div>
+            <table class="table table-sm mb-0">
+                <thead><tr><th>Department</th><th>Total</th><th>Waiting</th><th>Completed</th></tr></thead>
+                <tbody>
+                {% for row in tokens_by_department %}
+                    <tr><td>{{ row.department__name }}</td><td>{{ row.total }}</td><td>{{ row.waiting }}</td><td>{{ row.done }}</td></tr>
+                {% empty %}
+                    <tr><td colspan="4" class="text-center text-muted py-3">No tokens issued today.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header"><i class="fas fa-indian-rupee-sign me-2"></i>Today's income</div>
+            <ul class="list-group list-group-flush">
+                {% for source, amount in today_income %}
+                    <li class="list-group-item d-flex justify-content-between"><span>{{ source }}</span><strong>{{ amount|money }}</strong></li>
+                {% endfor %}
+            </ul>
         </div>
     </div>
 
-    <div class="col-md-3 mb-4">
-        <div class="card card-stats bg-success text-white">
-            <div class="card-body">
-                <div class="d-flex justify-content-between">
-                    <div>
-                        <h5 class="card-title">Available Doctors</h5>
-                        <h2 class="mb-0">{{ stats.total_doctors }}</h2>
-                    </div>
-                    <div>
-                        <i class="fas fa-user-md fa-3x opacity-50"></i>
-                    </div>
-                </div>
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between">
+                <span><i class="fas fa-user-plus me-2"></i>Recent patients</span>
+                <a href="{% url 'reception:patient_list' %}" class="small">All</a>
             </div>
+            <ul class="list-group list-group-flush">
+                {% for p in recent_patients %}
+                    <a class="list-group-item list-group-item-action d-flex justify-content-between" href="{% url 'reception:patient_detail' p.pk %}">
+                        <span>{{ p.name }}<br><small class="text-muted">{{ p.patient_id }}</small></span>
+                        <small class="text-muted">{{ p.registration_date|date:"d M" }}</small>
+                    </a>
+                {% empty %}<li class="list-group-item text-muted">No patients yet.</li>{% endfor %}
+            </ul>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between">
+                <span><i class="fas fa-receipt me-2"></i>Recent pharmacy sales</span>
+                <a href="{% url 'pharmacy:sale_list' %}" class="small">All</a>
+            </div>
+            <ul class="list-group list-group-flush">
+                {% for s in recent_sales %}
+                    <a class="list-group-item list-group-item-action d-flex justify-content-between" href="{% url 'pharmacy:sale_detail' s.pk %}">
+                        <span>{{ s.bill_number }}<br><small class="text-muted">{{ s.buyer }}</small></span>
+                        <strong>{{ s.net_amount|money }}</strong>
+                    </a>
+                {% empty %}<li class="list-group-item text-muted">No sales yet.</li>{% endfor %}
+            </ul>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between">
+                <span><i class="fas fa-triangle-exclamation me-2 text-warning"></i>Low stock</span>
+                <a href="{% url 'pharmacy:low_stock' %}" class="small">All</a>
+            </div>
+            <ul class="list-group list-group-flush">
+                {% for m in low_stock %}
+                    <li class="list-group-item d-flex justify-content-between"><span>{{ m.name }} {{ m.strength }}</span><span class="badge bg-warning text-dark">{{ m.total_stock }} left</span></li>
+                {% empty %}<li class="list-group-item text-muted">All medicines are above reorder level.</li>{% endfor %}
+            </ul>
         </div>
     </div>
 
-    <div class="col-md-3 mb-4">
-        <div class="card card-stats bg-info text-white">
-            <div class="card-body">
-                <div class="d-flex justify-content-between">
-                    <div>
-                        <h5 class="card-title">Available Rooms</h5>
-                        <h2 class="mb-0">{{ stats.available_rooms }}</h2>
-                    </div>
-                    <div>
-                        <i class="fas fa-bed fa-3x opacity-50"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-3 mb-4">
-        <div class="card card-stats bg-warning text-white">
-            <div class="card-body">
-                <div class="d-flex justify-content-between">
-                    <div>
-                        <h5 class="card-title">Active Staff</h5>
-                        <h2 class="mb-0">{{ stats.total_staff }}</h2>
-                    </div>
-                    <div>
-                        <i class="fas fa-user-nurse fa-3x opacity-50"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<div class="row">
-    <!-- Department Statistics -->
-    <div class="col-md-6 mb-4">
-        <div class="card">
-            <div class="card-header">
-                <h5 class="card-title mb-0">Department-wise Patients Today</h5>
-            </div>
-            <div class="card-body">
-                <div class="table-responsive">
-                    <table class="table">
-                        <thead>
-                            <tr>
-                                <th>Department</th>
-                                <th>Patient Count</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for dept in dept_stats %}
-                            <tr>
-                                <td>{{ dept.department__name }}</td>
-                                <td>{{ dept.count }}</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Financial Summary -->
-    <div class="col-md-6 mb-4">
-        <div class="card">
-            <div class="card-header">
-                <h5 class="card-title mb-0">Today's Financial Summary</h5>
-            </div>
-            <div class="card-body">
-                <div class="row">
-                    <div class="col-md-6">
-                        <div class="text-center p-3">
-                            <h6>Total Income</h6>
-                            <h3 class="text-success">₹{{ financial.today_income }}</h3>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="text-center p-3">
-                            <h6>Total Expenses</h6>
-                            <h3 class="text-danger">₹{{ financial.today_expense }}</h3>
-                        </div>
-                    </div>
-                </div>
-                <div class="text-center p-3 border-top">
-                    <h6>Net Balance</h6>
-                    <h3 class="{% if financial.today_income > financial.today_expense %}text-success{% else %}text-danger{% endif %}">
-                        ₹{{ financial.today_income|subtract:financial.today_expense }}
-                    </h3>
-                </div>
-            </div>
-        </div>
+    <div class="col-12">
+        <div class="card"><div class="card-body d-flex flex-wrap gap-2">
+            <a class="btn btn-outline-dark btn-sm" href="{% url 'admin_dashboard:department_list' %}"><i class="fas fa-building me-1"></i>{{ counts.departments }} Departments</a>
+            <a class="btn btn-outline-dark btn-sm" href="{% url 'admin_dashboard:doctor_list' %}"><i class="fas fa-user-doctor me-1"></i>{{ counts.doctors }} Doctors</a>
+            <a class="btn btn-outline-dark btn-sm" href="{% url 'admin_dashboard:staff_list' %}"><i class="fas fa-people-group me-1"></i>{{ counts.staff }} Staff</a>
+            <a class="btn btn-outline-dark btn-sm" href="{% url 'admin_dashboard:room_list' %}"><i class="fas fa-door-open me-1"></i>Rooms</a>
+            <a class="btn btn-outline-dark btn-sm" href="{% url 'admin_dashboard:report_dashboard' %}"><i class="fas fa-chart-pie me-1"></i>Reports</a>
+            <a class="btn btn-outline-dark btn-sm" href="/admin/"><i class="fas fa-screwdriver-wrench me-1"></i>Django Admin</a>
+        </div></div>
     </div>
 </div>
 {% endblock %}

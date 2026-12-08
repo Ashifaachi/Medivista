@@ -1,45 +1,42 @@
 from django.urls import path
+
 from . import views
 
 app_name = 'accounts'
 
 urlpatterns = [
-    # Dashboard
     path('', views.dashboard, name='dashboard'),
-    
-    # Vendor Management
-    path('vendors/', views.vendor_list, name='vendor_list'),
-    path('vendors/add/', views.add_vendor, name='add_vendor'),
-    
-    # Purchase Management
-    path('purchase/entry/', views.purchase_entry, name='purchase_entry'),
-    path('purchase/list/', views.purchase_list, name='purchase_list'),
+
+    # Purchases
+    path('purchases/', views.PurchaseList.as_view(), name='purchase_list'),
+    path('purchase/new/', views.purchase_entry, name='purchase_entry'),
+    path('purchase/<int:purchase_id>/', views.purchase_detail, name='purchase_detail'),
+    path('purchase/<int:purchase_id>/pay/', views.record_payment, name='record_payment'),
     path('purchase/<int:purchase_id>/return/', views.process_return, name='process_return'),
-    
-    # Transaction Management
-    path('transactions/', views.transaction_list, name='transaction_list'),
-    path('transactions/add/', views.add_transaction, name='add_transaction'),
-    
-    # Reports
-    path('reports/sales/', views.sales_report, name='sales_report'),
+    path('purchase-returns/', views.PurchaseReturnList.as_view(), name='purchase_return_list'),
+
+    # Vendors
+    path('vendors/', views.VendorList.as_view(), name='vendor_list'),
+    path('vendor/add/', views.AddVendor.as_view(), name='add_vendor'),
+    path('vendor/<int:pk>/edit/', views.EditVendor.as_view(), name='edit_vendor'),
+
+    # Ledgers & transactions
+    path('ledgers/', views.LedgerList.as_view(), name='ledger_list'),
+    path('ledger/add/', views.AddLedger.as_view(), name='add_ledger'),
+    path('ledger/<int:pk>/edit/', views.EditLedger.as_view(), name='edit_ledger'),
+    path('ledger/<int:ledger_id>/', views.ledger_detail, name='ledger_detail'),
+    path('transactions/', views.TransactionList.as_view(), name='transaction_list'),
+    path('transaction/add/', views.AddTransaction.as_view(), name='add_transaction'),
+    path('transactions/export/', views.export_transactions, name='export_transactions'),
+
+    # Expenses
+    path('expenses/', views.ExpenseList.as_view(), name='expense_list'),
+    path('expense/add/', views.AddExpense.as_view(), name='add_expense'),
+
+    # Statements & reports
+    path('reports/income-statement/', views.income_statement, name='income_statement'),
+    path('reports/cash-flow/', views.cash_flow, name='cash_flow'),
+    path('reports/balances/', views.balance_sheet, name='balance_sheet'),
     path('reports/purchases/', views.purchase_report, name='purchase_report'),
-    path('reports/expenses/', views.expense_report, name='expense_report'),
-    
-    # Financial Statements
-    path('statements/income/', views.income_statement, name='income_statement'),
-    path('statements/balance/', views.balance_sheet, name='balance_sheet'),
-    path('statements/cashflow/', views.cash_flow, name='cash_flow'),
-    
-    # Ledger Management
-    path('ledgers/', views.ledger_list, name='ledger_list'),
-    path('ledgers/add/', views.add_ledger, name='add_ledger'),
-    path('ledgers/<int:ledger_id>/', views.ledger_detail, name='ledger_detail'),
-    
-    # Expense Management
-    path('expenses/', views.expense_list, name='expense_list'),
-    path('expenses/add/', views.add_expense, name='add_expense'),
-    
-    # Print/Export
-    path('print/bill/<int:bill_id>/', views.print_bill, name='print_bill'),
-    path('export/transactions/', views.export_transactions, name='export_transactions'),
+    path('reports/sales/', views.sales_report, name='sales_report'),
 ]

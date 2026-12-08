@@ -1,201 +1,241 @@
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
+import json
+from decimal import Decimal, InvalidOperation
+
 from django.contrib import messages
-from django.db.models import Q
+from django.contrib.auth.decorators import login_required
+from django.db.models import Count, Q, Sum
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from .models import LabTest
+
+from core.reports import money, parse_date, selected_date, selected_month
 from reception.models import Patient
-from docter.models import Doctor, ReferralOrder
+
+from .models import LabTest
+
+ACTIVE = ['PENDING', 'SAMPLE_COLLECTED', 'IN_PROGRESS']
+
+
+def outside_range(value, normal_range):
+    """True when a numeric value is outside a 'min-max' normal range."""
+    try:
+        low, high = (Decimal(x.strip()) for x in normal_range.split('-', 1))
+        return not (low <= Decimal(value) <= high)
+    except (InvalidOperation, ValueError, AttributeError, TypeError):
+        return False
+
 
 @login_required
-def lab_dashboard(request):
-    """Dashboard view for laboratory"""
-    today = timezone.now().date()
-    
-    # Get today's tests
-    pending_tests = LabTest.objects.filter(
-        test_date__date=today,
-        status='PENDING'
-    ).select_related('patient')
-    
-    in_progress_tests = LabTest.objects.filter(
-        test_date__date=today,
-        status='IN_PROGRESS'
-    ).select_related('patient')
-    
-    completed_tests = LabTest.objects.filter(
-        test_date__date=today,
-        status='COMPLETED'
-    ).select_related('patient')
-    
-    context = {
-        'pending_count': pending_tests.count(),
-        'in_progress_count': in_progress_tests.count(),
-        'completed_count': completed_tests.count(),
-        'pending_tests': pending_tests[:10],
-        'recent_completed': completed_tests[:5]
-    }
-    return render(request, 'lab/dashboard.html', context)
+def dashboard(request):
+    today = timezone.localdate()
+    active = LabTest.objects.filter(status__in=ACTIVE).select_related('patient')
+    return render(request, 'lab/dashboard.html', {
+        'page_title': 'Laboratory Dashboard',
+        'pending_tests': active[:12],
+        'recent_completed': LabTest.objects.filter(status='COMPLETED').select_related('patient').order_by('-completed_at')[:8],
+        'pending_count': active.filter(status__in=['PENDING', 'SAMPLE_COLLECTED']).count(),
+        'in_progress_count': active.filter(status='IN_PROGRESS').count(),
+        'completed_count': LabTest.objects.filter(status='COMPLETED', completed_at__date=today).count(),
+        'urgent_count': active.filter(is_urgent=True).count(),
+    })
+
 
 @login_required
 def test_list(request):
-    """View for listing lab tests"""
-    status = request.GET.get('status', 'PENDING')
-    date = request.GET.get('date', timezone.now().date())
-    query = request.GET.get('q')
-    
     tests = LabTest.objects.select_related('patient')
-    
-    if status:
-        tests = tests.filter(status=status)
-    if date:
-        tests = tests.filter(test_date__date=date)
-    if query:
-        tests = tests.filter(
-            Q(patient__name__icontains=query) |
-            Q(patient__patient_id__icontains=query) |
-            Q(test_name__icontains=query)
-        )
-    
-    context = {
-        'tests': tests,
-        'current_status': status,
-        'selected_date': date
-    }
-    return render(request, 'lab/test_list.html', context)
+    day = parse_date(request.GET.get('date'))
+    if day:
+        tests = tests.filter(test_date__date=day)
+    if request.GET.get('status'):
+        tests = tests.filter(status=request.GET['status'])
+    q = request.GET.get('q', '').strip()
+    if q:
+        tests = tests.filter(Q(test_name__icontains=q) | Q(patient__first_name__icontains=q) |
+                             Q(patient__last_name__icontains=q) | Q(patient__patient_id__icontains=q))
+    return render(request, 'lab/test_list.html', {
+        'page_title': 'Laboratory Tests', 'tests': tests[:200], 'selected_date': day,
+        'current_status': request.GET.get('status', ''),
+        'pending_count': tests.filter(status__in=ACTIVE).count(),
+        'completed_count': tests.filter(status='COMPLETED').count(),
+        'abnormal_count': tests.filter(is_abnormal=True).count(),
+    })
+
 
 @login_required
-def new_test(request, referral_id=None):
-    """View for registering new lab test"""
-    referral = None
-    if referral_id:
-        referral = get_object_or_404(ReferralOrder, id=referral_id)
-    
+def new_test(request):
     if request.method == 'POST':
-        try:
-            test = LabTest(
-                patient_id=request.POST.get('patient'),
-                consultation_id=referral.consultation.id if referral else None,
-                test_name=request.POST.get('test_name'),
-                normal_range=request.POST.get('normal_range'),
-                fee=request.POST.get('fee'),
-                status='PENDING'
+        patient = Patient.objects.filter(pk=request.POST.get('patient')).first()
+        name = request.POST.get('test_name', '').strip()
+        if not patient or not name:
+            messages.error(request, 'Choose a patient and enter the test name.')
+        else:
+            try:
+                fee = Decimal(request.POST.get('fee') or 0)
+            except InvalidOperation:
+                fee = Decimal(0)
+            test = LabTest.objects.create(
+                patient=patient, test_name=name, normal_range=request.POST.get('normal_range', ''),
+                fee=fee, notes=request.POST.get('notes', ''), is_urgent=bool(request.POST.get('is_urgent')),
+                created_by=request.user,
             )
-            test.save()
-            
-            messages.success(request, 'Lab test registered successfully')
-            return redirect('lab:test_detail', test_id=test.id)
-            
-        except Exception as e:
-            messages.error(request, f'Error registering test: {str(e)}')
-    
-    context = {
-        'referral': referral,
-        'patients': Patient.objects.filter(is_active=True)
-    }
-    return render(request, 'lab/new_test.html', context)
+            messages.success(request, f'Lab test "{test.test_name}" booked for {patient.name}.')
+            return redirect('lab:test_detail', test_id=test.pk)
+    return render(request, 'lab/new_test.html', {
+        'page_title': 'New Lab Test', 'patients': Patient.objects.filter(is_active=True), 'referral': None,
+    })
+
+
+def status_history(test):
+    rows = [{'status': 'PENDING', 'date': test.test_date, 'notes': 'Test ordered'}]
+    if test.sample_collected_at:
+        rows.append({'status': 'SAMPLE_COLLECTED', 'date': test.sample_collected_at, 'notes': f'{test.get_sample_type_display()} sample collected'})
+    if test.completed_at:
+        rows.append({'status': 'COMPLETED', 'date': test.completed_at, 'notes': 'Result entered'})
+    return rows
+
 
 @login_required
 def test_detail(request, test_id):
-    """View for test details and results"""
-    test = get_object_or_404(LabTest, id=test_id)
-    
-    context = {
-        'test': test,
-        'patient_history': LabTest.objects.filter(
-            patient=test.patient
-        ).exclude(id=test_id).order_by('-test_date')
-    }
-    return render(request, 'lab/test_detail.html', context)
+    test = get_object_or_404(LabTest.objects.select_related('patient', 'ordered_by__user'), pk=test_id)
+    return render(request, 'lab/test_detail.html', {
+        'page_title': f'Lab Test — {test.test_name}', 'test': test,
+        'patient_history': LabTest.objects.filter(patient=test.patient, status='COMPLETED').exclude(pk=test.pk)[:10],
+    })
+
 
 @login_required
 def add_result(request, test_id):
-    """View for adding test results"""
-    test = get_object_or_404(LabTest, id=test_id)
-    
+    test = get_object_or_404(LabTest.objects.select_related('patient'), pk=test_id)
     if request.method == 'POST':
-        try:
-            test.result = request.POST.get('result')
-            test.status = 'COMPLETED'
-            test.completed_date = timezone.now()
-            
-            # Check if result is outside normal range
-            result_value = float(request.POST.get('result_value', 0))
-            normal_min, normal_max = map(float, test.normal_range.split('-'))
-            
-            if result_value < normal_min or result_value > normal_max:
-                test.is_abnormal = True
-                messages.warning(request, 'Test result is outside normal range!')
-            
-            test.save()
-            
-            # Update referral if exists
-            if test.consultation:
-                referral = test.consultation.referralorder_set.filter(
-                    referral_type='LAB'
-                ).first()
-                if referral:
-                    referral.is_completed = True
-                    referral.completed_date = timezone.now()
-                    referral.save()
-            
-            messages.success(request, 'Test results added successfully')
-            return redirect('lab:test_detail', test_id=test.id)
-            
-        except Exception as e:
-            messages.error(request, f'Error adding test results: {str(e)}')
-    
-    return render(request, 'lab/add_result.html', {'test': test})
+        value = request.POST.get('result_value', '').strip()
+        detail = request.POST.get('result', '').strip()
+        if not value and not detail:
+            messages.error(request, 'Enter a result value or detailed results.')
+        else:
+            test.result = f"{value}\n{detail}".strip() if value else detail
+            test.is_abnormal = bool(request.POST.get('is_abnormal')) or (bool(value) and outside_range(value, test.normal_range))
+            if request.POST.get('notes'):
+                test.notes = request.POST['notes']
+            test.set_status('COMPLETED')
+            messages.success(request, f'Result saved for {test.test_name}.')
+            return redirect('lab:test_detail', test_id=test.pk)
+    return render(request, 'lab/add_result.html', {
+        'page_title': f'Enter Result — {test.test_name}', 'test': test,
+        'previous_tests': LabTest.objects.filter(patient=test.patient, test_name__iexact=test.test_name,
+                                                 status='COMPLETED').exclude(pk=test.pk)[:5],
+    })
+
 
 @login_required
-def update_test_status(request, test_id):
-    """View for updating test status"""
-    test = get_object_or_404(LabTest, id=test_id)
-    
+def update_status(request, test_id):
+    test = get_object_or_404(LabTest.objects.select_related('patient'), pk=test_id)
     if request.method == 'POST':
-        try:
-            new_status = request.POST.get('status')
-            test.status = new_status
-            
-            if new_status == 'IN_PROGRESS':
-                messages.info(request, 'Test marked as in progress')
-            elif new_status == 'COMPLETED':
-                test.completed_date = timezone.now()
-                messages.success(request, 'Test marked as completed')
-            
-            test.save()
-            return redirect('lab:test_detail', test_id=test.id)
-            
-        except Exception as e:
-            messages.error(request, f'Error updating test status: {str(e)}')
-    
-    return render(request, 'lab/update_status.html', {'test': test})
+        status = request.POST.get('status')
+        if status not in dict(LabTest.STATUS_CHOICES):
+            messages.error(request, 'Unknown status.')
+        elif status == 'COMPLETED' and not test.result:
+            messages.warning(request, 'Enter the result to complete this test.')
+            return redirect('lab:add_result', test_id=test.pk)
+        else:
+            if request.POST.get('notes'):
+                test.notes = (test.notes + '\n' + request.POST['notes']).strip()
+            test.set_status(status)
+            messages.success(request, f'Status changed to {test.get_status_display()}.')
+            return redirect('lab:test_detail', test_id=test.pk)
+    return render(request, 'lab/update_status.html', {
+        'page_title': 'Update Test Status', 'test': test, 'status_history': status_history(test),
+    })
+
 
 @login_required
 def print_report(request, test_id):
-    """View for printing test report"""
-    test = get_object_or_404(LabTest, id=test_id)
-    
-    if test.status != 'COMPLETED':
-        messages.error(request, 'Cannot print report for incomplete test')
-        return redirect('lab:test_detail', test_id=test.id)
-    
-    context = {
-        'test': test,
-        'hospital_name': 'Your Hospital Name',
-        'hospital_address': 'Hospital Address',
-        'print_date': timezone.now()
-    }
-    return render(request, 'lab/print_report.html', context)
+    test = get_object_or_404(LabTest.objects.select_related('patient'), pk=test_id)
+    return render(request, 'lab/print_report.html', {
+        'test': test, 'print_date': timezone.now(), 'hospital_address': 'Main Road, Kerala, India',
+    })
+
 
 @login_required
 def patient_history(request, patient_id):
-    """View for patient's lab test history"""
-    patient = get_object_or_404(Patient, id=patient_id)
-    tests = LabTest.objects.filter(patient=patient).order_by('-test_date')
-    
-    context = {
-        'patient': patient,
-        'tests': tests
+    patient = get_object_or_404(Patient, pk=patient_id)
+    tests = LabTest.objects.filter(patient=patient)
+    start, end = parse_date(request.GET.get('start_date')), parse_date(request.GET.get('end_date'))
+    if start:
+        tests = tests.filter(test_date__date__gte=start)
+    if end:
+        tests = tests.filter(test_date__date__lte=end)
+    selected_type = request.GET.get('test_type', '')
+    if selected_type:
+        tests = tests.filter(test_name=selected_type)
+    # Chart data: numeric first line of each completed result, for the selected test type
+    dates, values = [], []
+    if selected_type:
+        for t in tests.filter(status='COMPLETED').order_by('test_date'):
+            try:
+                values.append(float(t.result.split('\n')[0]))
+                dates.append(timezone.localtime(t.test_date).strftime('%d %b %Y'))
+            except ValueError:
+                pass
+    return render(request, 'lab/patient_history.html', {
+        'page_title': f'Lab History — {patient.name}', 'patient': patient, 'tests': tests,
+        'test_types': LabTest.objects.filter(patient=patient).values_list('test_name', flat=True).distinct(),
+        'selected_type': selected_type, 'start_date': request.GET.get('start_date', ''),
+        'end_date': request.GET.get('end_date', ''), 'dates': json.dumps(dates), 'values': json.dumps(values),
+    })
+
+
+@login_required
+def sample_list(request):
+    return render(request, 'lab/sample_list.html', {
+        'page_title': 'Sample Collection',
+        'to_collect': LabTest.objects.filter(status='PENDING').select_related('patient'),
+        'collected': LabTest.objects.filter(status__in=['SAMPLE_COLLECTED', 'IN_PROGRESS']).select_related('patient'),
+    })
+
+
+@login_required
+def collect_sample(request, test_id):
+    test = get_object_or_404(LabTest, pk=test_id)
+    if request.method == 'POST':
+        if request.POST.get('sample_type') in dict(LabTest.SAMPLE_TYPES):
+            test.sample_type = request.POST['sample_type']
+        next_status = request.POST.get('status', 'SAMPLE_COLLECTED')
+        test.set_status(next_status if next_status in ('SAMPLE_COLLECTED', 'IN_PROGRESS') else 'SAMPLE_COLLECTED')
+        messages.success(request, f'{test.test_name} for {test.patient.name}: {test.get_status_display()}.')
+    return redirect('lab:sample_list')
+
+
+def _report(request, start, end, title, filter_kind, extra):
+    tests = LabTest.objects.filter(test_date__date__range=(start, end)).exclude(status='CANCELLED')
+    by_test = tests.values('test_name').annotate(n=Count('id'), fees=Sum('fee'),
+                                                abnormal=Count('id', filter=Q(is_abnormal=True))).order_by('-n')
+    ctx = {
+        'page_title': title, 'filter': filter_kind,
+        'cards': [
+            ('Tests', tests.count(), 'fa-vials'),
+            ('Completed', tests.filter(status='COMPLETED').count(), 'fa-check-circle'),
+            ('Abnormal results', tests.filter(is_abnormal=True).count(), 'fa-triangle-exclamation'),
+            ('Revenue', money(tests.aggregate(s=Sum('fee'))['s']), 'fa-indian-rupee-sign'),
+        ],
+        'tables': [
+            {'title': 'By test', 'headers': ['Test', 'Count', 'Abnormal', 'Fees'],
+             'rows': [(r['test_name'], r['n'], r['abnormal'], money(r['fees'])) for r in by_test]},
+        ],
     }
-    return render(request, 'lab/patient_history.html', context)
+    ctx.update(extra)
+    if filter_kind == 'date':
+        ctx['tables'].append({'title': 'All tests', 'headers': ['Time', 'Patient', 'Test', 'Status', 'Result'],
+                              'rows': [(timezone.localtime(t.test_date).strftime('%H:%M'), t.patient.name, t.test_name,
+                                        t.get_status_display(), t.result[:40]) for t in tests.select_related('patient')]})
+    return render(request, 'core/report.html', ctx)
+
+
+@login_required
+def daily_report(request):
+    day = selected_date(request)
+    return _report(request, day, day, f'Lab Daily Report — {day:%d %b %Y}', 'date', {'selected_date': day})
+
+
+@login_required
+def monthly_report(request):
+    first, last, month = selected_month(request)
+    return _report(request, first, last, f'Lab Monthly Report — {first:%B %Y}', 'month', {'selected_month': month})

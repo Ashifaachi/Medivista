@@ -1,233 +1,46 @@
-{% extends 'icu/base.html' %}
-
-{% block title %}ICU Dashboard{% endblock %}
-{% block page_title %}ICU Dashboard Overview{% endblock %}
-
-{% block content %}
-<!-- Summary Cards -->
-<div class="row mb-4">
-    <div class="col-md-3">
-        <div class="card bg-primary text-white">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center">
-                    <div>
-                        <h6 class="card-title mb-0">Total Beds</h6>
-                        <h3 class="mb-0">{{ total_beds }}</h3>
-                        <small>ICU Capacity</small>
-                    </div>
-                    <i class="fas fa-procedures fa-2x opacity-50"></i>
-                </div>
-            </div>
+{% extends 'core/report.html' %}
+{% load core_tags %}
+{% block report_body %}
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between"><span>Patients in ICU</span><a href="{% url 'icu:new_admission' %}" class="btn btn-sm btn-module"><i class="fas fa-plus me-1"></i>Admit</a></div>
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead><tr><th>Bed</th><th>Patient</th><th>Severity</th><th>Ventilator</th><th>Latest vitals</th><th></th></tr></thead>
+                <tbody>
+                {% for a in current %}
+                    <tr>
+                        <td><strong>{{ a.room.room_number }}</strong></td>
+                        <td>{{ a.patient.name }}<br><small class="text-muted">{{ a.patient.age }}/{{ a.patient.gender }} · day {{ a.days_admitted }}</small></td>
+                        <td>{{ a.severity_level|status_badge:a.get_severity_level_display }}</td>
+                        <td class="small">{{ a.get_ventilator_status_display }}</td>
+                        <td class="small">{% with v=a.latest_vitals %}{% if v %}BP {{ v.blood_pressure }} · HR {{ v.heart_rate }} · SpO₂ <span class="{% if v.oxygen_saturation < 90 %}text-danger fw-bold{% endif %}">{{ v.oxygen_saturation }}%</span><br><span class="text-muted">{{ v.timestamp|timesince }} ago</span>{% else %}<span class="text-danger">none yet</span>{% endif %}{% endwith %}</td>
+                        <td class="text-end text-nowrap">
+                            <a href="{% url 'icu:update_vitals' a.pk %}" class="btn btn-sm btn-outline-danger" title="Vitals"><i class="fas fa-heart-pulse"></i></a>
+                            <a href="{% url 'icu:admission_detail' a.pk %}" class="btn btn-sm btn-outline-primary"><i class="fas fa-folder-open"></i></a>
+                        </td>
+                    </tr>
+                {% empty %}<tr><td colspan="6" class="text-center text-muted py-3">ICU is empty.</td></tr>{% endfor %}
+                </tbody>
+            </table>
         </div>
     </div>
-    <div class="col-md-3">
-        <div class="card bg-success text-white">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center">
-                    <div>
-                        <h6 class="card-title mb-0">Available</h6>
-                        <h3 class="mb-0">{{ available_beds }}</h3>
-                        <small>Ready for admission</small>
-                    </div>
-                    <i class="fas fa-bed fa-2x opacity-50"></i>
-                </div>
-            </div>
+    <div class="col-lg-4">
+        <div class="card mb-3">
+            <div class="card-header">ICU requests from doctors</div>
+            <ul class="list-group list-group-flush">
+                {% for r in referrals %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center"><span>{{ r.consultation.patient.name }}<br><small class="text-muted">{{ r.consultation.doctor.name }}</small></span><a href="{% url 'icu:new_admission' %}?referral={{ r.pk }}" class="btn btn-sm btn-module">Admit</a></li>
+                {% empty %}<li class="list-group-item text-muted">No pending requests.</li>{% endfor %}
+            </ul>
         </div>
-    </div>
-    <div class="col-md-3">
-        <div class="card bg-danger text-white">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center">
-                    <div>
-                        <h6 class="card-title mb-0">Critical</h6>
-                        <h3 class="mb-0">{{ critical_patients }}</h3>
-                        <small>Need attention</small>
-                    </div>
-                    <i class="fas fa-heartbeat fa-2x opacity-50"></i>
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-3">
-        <div class="card bg-info text-white">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center">
-                    <div>
-                        <h6 class="card-title mb-0">Occupancy</h6>
-                        <h3 class="mb-0">{{ occupancy_rate }}%</h3>
-                        <small>Current rate</small>
-                    </div>
-                    <i class="fas fa-chart-line fa-2x opacity-50"></i>
-                </div>
-            </div>
+        <div class="card">
+            <div class="card-header">Latest readings</div>
+            <ul class="list-group list-group-flush">
+                {% for v in recent_vitals %}<li class="list-group-item small"><strong>{{ v.icu_admission.patient.name }}</strong> · {{ v.timestamp|date:"H:i" }}<br>BP {{ v.blood_pressure }}, HR {{ v.heart_rate }}, SpO₂ {{ v.oxygen_saturation }}%, GCS {{ v.gcs_score }}</li>
+                {% empty %}<li class="list-group-item text-muted">No readings yet.</li>{% endfor %}
+            </ul>
         </div>
     </div>
 </div>
-
-<!-- Current Patients -->
-<div class="row mb-4">
-    <div class="col-md-8">
-        <div class="card">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <h5 class="mb-0">
-                    <i class="fas fa-user-injured me-2"></i>Current Patients
-                </h5>
-                <a href="{% url 'icu:admission_list' %}" class="btn btn-sm btn-primary">
-                    View All
-                </a>
-            </div>
-            <div class="card-body">
-                <div class="table-responsive">
-                    <table class="table table-hover">
-                        <thead>
-                            <tr>
-                                <th>Patient</th>
-                                <th>Room</th>
-                                <th>Doctor</th>
-                                <th>Vital Signs</th>
-                                <th>Status</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for admission in current_admissions %}
-                            <tr {% if admission.patient.vitalsigns_set.last.is_critical %}class="table-danger"{% endif %}>
-                                <td>
-                                    <div>{{ admission.patient.name }}</div>
-                                    <small class="text-muted">
-                                        {{ admission.patient.age }} years, {{ admission.patient.get_gender_display }}
-                                    </small>
-                                </td>
-                                <td>
-                                    <span class="badge bg-primary">Room {{ admission.room_number }}</span>
-                                </td>
-                                <td>Dr. {{ admission.doctor.user.get_full_name }}</td>
-                                <td>
-                                    {% with vitals=admission.patient.vitalsigns_set.last %}
-                                    {% if vitals %}
-                                    <div class="vital-signs {% if vitals.is_critical %}critical{% endif %}">
-                                        <div><i class="fas fa-heartbeat me-1"></i>BP: {{ vitals.blood_pressure }}</div>
-                                        <div><i class="fas fa-wave-square me-1"></i>{{ vitals.pulse_rate }} bpm</div>
-                                        <div><i class="fas fa-thermometer-half me-1"></i>{{ vitals.temperature }}°F</div>
-                                    </div>
-                                    {% else %}
-                                    <span class="text-muted">No vitals recorded</span>
-                                    {% endif %}
-                                    {% endwith %}
-                                </td>
-                                <td>
-                                    {% if admission.patient.vitalsigns_set.last.is_critical %}
-                                    <span class="badge bg-danger">Critical</span>
-                                    {% else %}
-                                    <span class="badge bg-success">Stable</span>
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    <div class="btn-group">
-                                        <a href="{% url 'icu:admission_detail' admission.id %}" 
-                                           class="btn btn-sm btn-outline-primary">
-                                            <i class="fas fa-eye"></i>
-                                        </a>
-                                        <a href="{% url 'icu:update_vitals' admission.id %}" 
-                                           class="btn btn-sm btn-outline-info">
-                                            <i class="fas fa-heartbeat"></i>
-                                        </a>
-                                    </div>
-                                </td>
-                            </tr>
-                            {% empty %}
-                            <tr>
-                                <td colspan="6" class="text-center">No patients currently admitted</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Recent Activities -->
-    <div class="col-md-4">
-        <div class="card">
-            <div class="card-header">
-                <h5 class="mb-0">
-                    <i class="fas fa-history me-2"></i>Recent Activities
-                </h5>
-            </div>
-            <div class="card-body">
-                <div class="timeline">
-                    {% for activity in recent_activities %}
-                    <div class="mb-3">
-                        <div class="d-flex justify-content-between align-items-center mb-1">
-                            <span class="badge bg-primary">{{ activity.timestamp|time:"H:i" }}</span>
-                            <small class="text-muted">{{ activity.timestamp|date:"d M Y" }}</small>
-                        </div>
-                        <div class="card bg-light">
-                            <div class="card-body py-2">
-                                <div class="d-flex align-items-center">
-                                    <i class="fas {{ activity.icon }} me-2"></i>
-                                    <div>
-                                        <strong>{{ activity.title }}</strong>
-                                        <br>
-                                        <small class="text-muted">{{ activity.description }}</small>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    {% empty %}
-                    <p class="text-center text-muted">No recent activities</p>
-                    {% endfor %}
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Quick Actions -->
-<div class="row">
-    <div class="col-md-12">
-        <div class="card">
-            <div class="card-header">
-                <h5 class="mb-0">
-                    <i class="fas fa-bolt me-2"></i>Quick Actions
-                </h5>
-            </div>
-            <div class="card-body">
-                <div class="row g-3">
-                    <div class="col-md-3">
-                        <a href="{% url 'icu:new_admission' %}" class="btn btn-outline-primary w-100">
-                            <i class="fas fa-plus-circle me-2"></i>New Admission
-                        </a>
-                    </div>
-                    <div class="col-md-3">
-                        <a href="{% url 'icu:patient_history' %}" class="btn btn-outline-info w-100">
-                            <i class="fas fa-history me-2"></i>Patient History
-                        </a>
-                    </div>
-                    <div class="col-md-3">
-                        <a href="#" class="btn btn-outline-success w-100">
-                            <i class="fas fa-chart-bar me-2"></i>View Reports
-                        </a>
-                    </div>
-                    <div class="col-md-3">
-                        <a href="#" class="btn btn-outline-warning w-100">
-                            <i class="fas fa-cog me-2"></i>Settings
-                        </a>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-{% endblock %}
-
-{% block extra_scripts %}
-<script>
-    // Auto-refresh dashboard every 2 minutes
-    setTimeout(function() {
-        location.reload();
-    }, 120000);
-</script>
 {% endblock %}

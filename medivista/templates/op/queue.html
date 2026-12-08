@@ -1,0 +1,43 @@
+{% extends 'core/layout.html' %}
+{% load core_tags %}
+{% block content %}
+<form method="get" class="card card-body mb-3">
+    <div class="row g-2">
+        <div class="col-auto"><input type="date" name="date" value="{{ selected_date|date:'Y-m-d' }}" class="form-control form-control-sm"></div>
+        <div class="col-auto"><select name="department" class="form-select form-select-sm"><option value="">All departments</option>{% for d in departments %}<option value="{{ d.pk }}" {% if current.department == d.pk|stringformat:"s" %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select></div>
+        <div class="col-auto"><select name="doctor" class="form-select form-select-sm"><option value="">All doctors</option>{% for d in doctors %}<option value="{{ d.pk }}" {% if current.doctor == d.pk|stringformat:"s" %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select></div>
+        <div class="col-auto"><select name="status" class="form-select form-select-sm">
+            <option value="active" {% if current.status == 'active' %}selected{% endif %}>Active (not finished)</option>
+            <option value="" {% if not current.status %}selected{% endif %}>All</option>
+            {% for value, label in statuses %}<option value="{{ value }}" {% if current.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select></div>
+        <div class="col-auto"><button class="btn btn-sm btn-module">Filter</button></div>
+    </div>
+</form>
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead><tr><th>Token</th><th>Patient</th><th>Age/Sex</th><th>Department</th><th>Doctor</th><th>Priority</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+            <tbody>
+            {% for t in tokens %}
+                <tr>
+                    <td><span class="fs-5 fw-bold">{{ t.token_number }}</span></td>
+                    <td>{{ t.patient.name }}<br><small class="text-muted">{{ t.patient.patient_id }}</small></td>
+                    <td>{{ t.patient.age }} / {{ t.patient.gender }}</td>
+                    <td>{{ t.department }}</td>
+                    <td>{{ t.doctor.name }}</td>
+                    <td>{% if t.priority %}<span class="badge bg-danger">{{ t.get_priority_display }}</span>{% else %}Normal{% endif %}</td>
+                    <td>{{ t.status|status_badge:t.get_status_display }}</td>
+                    <td class="text-end text-nowrap">
+                        {% if t.status == 'WAITING' or t.status == 'VITALS' %}<a href="{% url 'op:record_vitals' t.pk %}" class="btn btn-sm btn-module" title="Record vitals"><i class="fas fa-heart-pulse"></i></a>{% endif %}
+                        <a href="{% url 'op:vitals_history' t.patient_id %}" class="btn btn-sm btn-outline-secondary" title="Vitals history"><i class="fas fa-chart-line"></i></a>
+                        <a href="{% url 'op:patient_history' t.patient_id %}" class="btn btn-sm btn-outline-secondary" title="OP history"><i class="fas fa-clock-rotate-left"></i></a>
+                        {% if t.consultation %}<a href="{% url 'op:view_consultation' t.consultation.pk %}" class="btn btn-sm btn-outline-primary" title="Consultation"><i class="fas fa-notes-medical"></i></a>{% endif %}
+                    </td>
+                </tr>
+            {% empty %}<tr><td colspan="8" class="text-center text-muted py-4">No tokens match.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

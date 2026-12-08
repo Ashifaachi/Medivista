@@ -1,0 +1,33 @@
+{% extends 'core/report.html' %}
+{% load core_tags %}
+{% block report_body %}
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between"><span>Current in-patients</span><a href="{% url 'admit:new_admission' %}" class="btn btn-sm btn-module"><i class="fas fa-plus me-1"></i>Admit</a></div>
+            <table class="table table-sm table-hover mb-0">
+                <thead><tr><th>Room</th><th>Patient</th><th>Doctor</th><th>Since</th><th>Days</th><th>Bill so far</th><th></th></tr></thead>
+                <tbody>
+                {% for a in current %}
+                    <tr><td><strong>{{ a.room.room_number }}</strong></td><td>{{ a.patient.name }}<br><small class="text-muted">{{ a.patient.patient_id }}</small></td><td>{{ a.doctor.name }}</td><td>{{ a.admission_date|date:"d M" }}</td><td>{{ a.days_admitted }}</td><td>{{ a.total_bill|money }}</td>
+                        <td class="text-end"><a href="{% url 'admit:admission_detail' a.pk %}" class="btn btn-sm btn-outline-primary"><i class="fas fa-folder-open"></i></a></td></tr>
+                {% empty %}<tr><td colspan="7" class="text-center text-muted py-3">No in-patients.</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header">Admission requests from doctors</div>
+            <ul class="list-group list-group-flush">
+                {% for r in referrals %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>{{ r.consultation.patient.name }}<br><small class="text-muted">{{ r.consultation.doctor.name }} · {{ r.ordered_date|date:"d M H:i" }}</small>{% if r.is_urgent %} <span class="badge bg-danger">Urgent</span>{% endif %}</span>
+                        <a href="{% url 'admit:new_admission' %}?referral={{ r.pk }}" class="btn btn-sm btn-module">Admit</a>
+                    </li>
+                {% empty %}<li class="list-group-item text-muted">No pending requests.</li>{% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}

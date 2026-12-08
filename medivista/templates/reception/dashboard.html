@@ -1,0 +1,58 @@
+{% extends 'core/report.html' %}
+{% load core_tags %}
+{% block report_body %}
+<div class="d-flex flex-wrap gap-2 mb-3">
+    <a href="{% url 'reception:register_patient' %}" class="btn btn-module"><i class="fas fa-user-plus me-1"></i>Register Patient</a>
+    <a href="{% url 'reception:generate_token' %}" class="btn btn-outline-primary"><i class="fas fa-ticket me-1"></i>Generate Token</a>
+    <a href="{% url 'reception:new_appointment' %}" class="btn btn-outline-primary"><i class="fas fa-calendar-plus me-1"></i>New Appointment</a>
+    <form action="{% url 'reception:patient_list' %}" class="ms-auto d-flex gap-2">
+        <input name="q" class="form-control" placeholder="Find patient by name, ID or phone">
+        <button class="btn btn-outline-secondary"><i class="fas fa-search"></i></button>
+    </form>
+</div>
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between"><span>Latest tokens today</span><a class="small" href="{% url 'reception:token_list' %}">All tokens</a></div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover mb-0">
+                    <thead><tr><th>#</th><th>Patient</th><th>Department</th><th>Doctor</th><th>Status</th><th></th></tr></thead>
+                    <tbody>
+                    {% for t in recent_tokens %}
+                        <tr>
+                            <td><strong>{{ t.token_number }}</strong></td>
+                            <td><a href="{% url 'reception:patient_detail' t.patient_id %}">{{ t.patient.name }}</a></td>
+                            <td>{{ t.department }}</td><td>{{ t.doctor.name }}</td>
+                            <td>{{ t.status|status_badge:t.get_status_display }}</td>
+                            <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{% url 'reception:print_token' t.pk %}"><i class="fas fa-print"></i></a></td>
+                        </tr>
+                    {% empty %}<tr><td colspan="6" class="text-center text-muted py-3">No tokens yet today.</td></tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card mb-3">
+            <div class="card-header">Today's appointments</div>
+            <ul class="list-group list-group-flush">
+                {% for a in upcoming_appointments %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <span><strong>{{ a.appointment_time|time:"h:i A" }}</strong> {{ a.patient.name }}<br><small class="text-muted">{{ a.doctor.name }}</small></span>
+                        <a href="{% url 'reception:appointment_checkin' a.pk %}" class="btn btn-sm btn-outline-success" title="Check in"><i class="fas fa-ticket"></i></a>
+                    </li>
+                {% empty %}<li class="list-group-item text-muted">No pending appointments today.</li>{% endfor %}
+            </ul>
+        </div>
+        <div class="card">
+            <div class="card-header">Tokens by department</div>
+            <ul class="list-group list-group-flush">
+                {% for d in department_counts %}
+                    <li class="list-group-item d-flex justify-content-between"><span>{{ d.department__name }}</span><span class="badge bg-primary">{{ d.n }}</span></li>
+                {% empty %}<li class="list-group-item text-muted">—</li>{% endfor %}
+                <li class="list-group-item d-flex justify-content-between"><span>New registrations today</span><span class="badge bg-success">{{ new_patients }}</span></li>
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}

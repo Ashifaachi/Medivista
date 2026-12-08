@@ -1,0 +1,29 @@
+{% extends 'core/print_base.html' %}
+{% block title %}Prescription{% endblock %}
+{% block subtitle %}Out-Patient Prescription{% endblock %}
+{% block content %}
+{% with p=consultation.patient d=consultation.doctor %}
+<div class="d-flex justify-content-between mb-3">
+    <div>
+        <strong>{{ d }}</strong><br>
+        <small>{{ d.qualification }} · {{ d.department }}</small>
+    </div>
+    <div class="text-end small">
+        Date: {{ prescription.date|date:"d M Y" }}<br>Rx #{{ prescription.pk }}
+    </div>
+</div>
+<table class="table table-sm table-bordered small">
+    <tr><th>Patient</th><td>{{ p.name }}</td><th>ID</th><td>{{ p.patient_id }}</td></tr>
+    <tr><th>Age / Sex</th><td>{{ p.age }} / {{ p.get_gender_display }}</td><th>Allergies</th><td>{{ p.allergies|default:"None" }}</td></tr>
+    <tr><th>Diagnosis</th><td colspan="3">{{ consultation.diagnosis|default:"—" }}</td></tr>
+</table>
+<h3 class="fst-italic">℞</h3>
+<table class="table table-sm">
+    <thead><tr><th>#</th><th>Medicine</th><th>Dosage</th><th>When</th><th>Duration</th><th>Qty</th><th>Instructions</th></tr></thead>
+    <tbody>{% for m in medicines %}<tr><td>{{ forloop.counter }}</td><td><strong>{{ m.medicine.name }}</strong> {{ m.medicine.strength }}</td><td>{{ m.dosage }}</td><td>{{ m.frequency }} <small class="text-muted">({{ m.get_frequency_display }})</small></td><td>{{ m.duration }}</td><td>{{ m.quantity }}</td><td>{{ m.instructions }}</td></tr>{% endfor %}</tbody>
+</table>
+{% if prescription.instructions %}<p><strong>Advice:</strong> {{ prescription.instructions }}</p>{% endif %}
+{% if consultation.follow_up_date %}<p><strong>Review on:</strong> {{ consultation.follow_up_date|date:"d M Y" }}</p>{% endif %}
+<div class="text-end mt-5 pt-4"><div class="border-top d-inline-block px-5 pt-1 small">Doctor's signature</div></div>
+{% endwith %}
+{% endblock %}

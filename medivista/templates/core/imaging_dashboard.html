@@ -1,0 +1,40 @@
+{% extends 'core/report.html' %}
+{% load core_tags %}
+{% block report_body %}
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between"><span>Worklist</span></div>
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead><tr><th>Patient</th><th>Test</th><th>Ordered by</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                {% for t, label in worklist %}
+                    <tr {% if t.is_urgent %}class="table-danger"{% endif %}>
+                        <td>{{ t.patient.name }}<br><small class="text-muted">{{ t.patient.patient_id }}</small></td>
+                        <td>{{ label }}{% if t.is_urgent %} <span class="badge bg-danger">Urgent</span>{% endif %}</td>
+                        <td class="small">{{ t.ordered_by.name|default:"Walk-in" }}</td>
+                        <td>{{ t.status|status_badge:t.get_status_display }}</td>
+                        <td class="text-end">
+                            {% if cfg.ns == 'x_ray' %}<a href="{% url 'x_ray:xray_detail' t.pk %}" class="btn btn-sm btn-module">Open</a>
+                            {% else %}<a href="{% url 'scaning:scan_detail' t.pk %}" class="btn btn-sm btn-module">Open</a>{% endif %}
+                        </td>
+                    </tr>
+                {% empty %}<tr><td colspan="5" class="text-center text-muted py-3">Worklist is empty.</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header">Recently reported</div>
+            <ul class="list-group list-group-flush">
+                {% for t, label in recent %}
+                    <a class="list-group-item list-group-item-action" href="{% if cfg.ns == 'x_ray' %}{% url 'x_ray:xray_detail' t.pk %}{% else %}{% url 'scaning:scan_detail' t.pk %}{% endif %}">
+                        {{ t.patient.name }}<br><small class="text-muted">{{ label }} · {{ t.completed_at|date:"d M H:i" }}</small>
+                    </a>
+                {% empty %}<li class="list-group-item text-muted">No reports yet.</li>{% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends 'core/layout.html' %}
+{% load core_tags %}
+{% block content %}
+<div class="card mb-3"><div class="card-body d-flex flex-wrap gap-4">
+    <div><div class="small text-muted">Patient</div><strong>{{ prescription.patient.name }}</strong> ({{ prescription.patient.patient_id }})</div>
+    <div><div class="small text-muted">Doctor</div>{{ prescription.doctor }}</div>
+    <div><div class="small text-muted">Date</div>{{ prescription.date|date:"d M Y, h:i A" }}</div>
+    {% if prescription.patient.allergies %}<div class="text-danger"><div class="small">Allergies</div><strong>{{ prescription.patient.allergies }}</strong></div>{% endif %}
+</div></div>
+<form method="post" class="card">
+    {% csrf_token %}
+    <div class="card-header">Items — adjust quantities if the patient takes fewer (set 0 to skip)</div>
+    <table class="table align-middle mb-0">
+        <thead><tr><th>Medicine</th><th>Dosage / frequency / duration</th><th>Prescribed</th><th>In stock</th><th>MRP</th><th style="width:110px">Dispense</th><th class="text-end">Amount</th></tr></thead>
+        <tbody>
+        {% for line in lines %}
+            <tr class="{% if line.stock < line.item.quantity %}table-warning{% endif %}" data-price="{{ line.price|default:0 }}">
+                <td><input type="hidden" name="medicine" value="{{ line.item.medicine_id }}">{{ line.item.medicine }}</td>
+                <td class="small">{{ line.item.dosage }} · {{ line.item.get_frequency_display }} · {{ line.item.duration }}{% if line.item.instructions %}<br>{{ line.item.instructions }}{% endif %}</td>
+                <td>{{ line.item.quantity }}</td>
+                <td>{% if line.stock %}{{ line.stock }}{% else %}<span class="badge bg-danger">Out of stock</span>{% endif %}</td>
+                <td>{{ line.price|money }}</td>
+                <td><input type="number" name="quantity" min="0" max="{{ line.stock }}" value="{% if line.stock < line.item.quantity %}{{ line.stock }}{% else %}{{ line.item.quantity }}{% endif %}" class="form-control form-control-sm qty"></td>
+                <td class="text-end amount">—</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    <div class="card-body border-top">{% include 'pharmacy/_payment_fields.html' %}</div>
+    <div class="card-footer bg-white d-flex gap-2">
+        <button class="btn btn-module"><i class="fas fa-check me-1"></i>Dispense &amp; bill</button>
+        <a href="{% url 'pharmacy:cancel_prescription' prescription.pk %}" class="btn btn-outline-danger">Not dispensed</a>
+        <a href="{% url 'pharmacy:prescription_list' %}" class="btn btn-outline-secondary ms-auto">Back</a>
+    </div>
+</form>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+function recalc() {
+    let total = 0;
+    document.querySelectorAll('tbody tr').forEach(function (tr) {
+        const q = parseInt(tr.querySelector('.qty').value || 0), p = parseFloat(tr.dataset.price || 0);
+        tr.querySelector('.amount').textContent = '₹' + (q * p).toFixed(2); total += q * p;
+    });
+    const d = parseFloat(document.getElementById('discount').value || 0);
+    document.getElementById('net').textContent = '₹' + Math.max(0, total - d).toFixed(2);
+}
+document.addEventListener('input', recalc); recalc();
+</script>
+{% endblock %}

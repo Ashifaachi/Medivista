@@ -1,150 +1,29 @@
-{% extends 'docter/base.html' %}
-
-{% block title %}Patient Queue{% endblock %}
-{% block page_title %}Patient Queue Management{% endblock %}
-
+{% extends 'core/layout.html' %}
+{% load core_tags %}
 {% block content %}
-<!-- Status Filter -->
-<div class="card mb-4">
-    <div class="card-body">
-        <div class="row align-items-center">
-            <div class="col-md-8">
-                <div class="btn-group">
-                    <a href="{% url 'docter:patient_queue' %}?status=WAITING" 
-                       class="btn btn-{% if current_status == 'WAITING' %}primary{% else %}outline-primary{% endif %}">
-                        <i class="fas fa-clock me-1"></i> Waiting
-                    </a>
-                    <a href="{% url 'docter:patient_queue' %}?status=IN_PROGRESS" 
-                       class="btn btn-{% if current_status == 'IN_PROGRESS' %}info{% else %}outline-info{% endif %}">
-                        <i class="fas fa-spinner me-1"></i> In Progress
-                    </a>
-                    <a href="{% url 'docter:patient_queue' %}?status=COMPLETED" 
-                       class="btn btn-{% if current_status == 'COMPLETED' %}success{% else %}outline-success{% endif %}">
-                        <i class="fas fa-check me-1"></i> Completed
-                    </a>
-                    <a href="{% url 'docter:patient_queue' %}" 
-                       class="btn btn-{% if not current_status %}secondary{% else %}outline-secondary{% endif %}">
-                        <i class="fas fa-list me-1"></i> All
-                    </a>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="input-group">
-                    <input type="text" class="form-control" id="searchInput" 
-                           placeholder="Search patient...">
-                    <span class="input-group-text">
-                        <i class="fas fa-search"></i>
-                    </span>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Queue Table -->
+{% include 'docter/_doctor_picker.html' %}
 <div class="card">
-    <div class="card-body">
-        <div class="table-responsive">
-            <table class="table table-hover" id="queueTable">
-                <thead>
-                    <tr>
-                        <th>Token</th>
-                        <th>Patient</th>
-                        <th>Time</th>
-                        <th>Vital Signs</th>
-                        <th>Status</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for token in tokens %}
-                    <tr>
-                        <td>
-                            <span class="badge bg-primary token-badge">{{ token.token_number }}</span>
-                        </td>
-                        <td>
-                            <div>{{ token.patient.name }}</div>
-                            <small class="text-muted">
-                                {{ token.patient.age }} years, {{ token.patient.get_gender_display }}
-                                {% if token.patient.blood_group %}
-                                | {{ token.patient.blood_group }}
-                                {% endif %}
-                            </small>
-                        </td>
-                        <td>
-                            <div>{{ token.created_at|time:"H:i" }}</div>
-                            <small class="text-muted">
-                                Wait: {{ token.wait_time }}
-                            </small>
-                        </td>
-                        <td>
-                            {% if token.vital_signs %}
-                            <div class="vital-signs">
-                                <div><i class="fas fa-heartbeat me-1"></i>BP: {{ token.vital_signs.blood_pressure }}</div>
-                                <div><i class="fas fa-wave-square me-1"></i>Pulse: {{ token.vital_signs.pulse_rate }} bpm</div>
-                                <div><i class="fas fa-thermometer-half me-1"></i>Temp: {{ token.vital_signs.temperature }}°F</div>
-                            </div>
-                            {% else %}
-                            <span class="text-muted">Not recorded</span>
-                            {% endif %}
-                        </td>
-                        <td>
-                            <span class="badge bg-{{ token.status|lower }}">
-                                {{ token.get_status_display }}
-                            </span>
-                        </td>
-                        <td>
-                            {% if token.status == 'WAITING' %}
-                            <a href="{% url 'docter:start_consultation' token.id %}" 
-                               class="btn btn-sm btn-success">
-                                <i class="fas fa-play me-1"></i> Start
-                            </a>
-                            {% elif token.status == 'IN_PROGRESS' %}
-                            <a href="{% url 'docter:consultation_detail' token.consultation.id %}" 
-                               class="btn btn-sm btn-info">
-                                <i class="fas fa-stethoscope me-1"></i> Continue
-                            </a>
-                            {% else %}
-                            <a href="{% url 'docter:consultation_detail' token.consultation.id %}" 
-                               class="btn btn-sm btn-outline-primary">
-                                <i class="fas fa-eye me-1"></i> View
-                            </a>
-                            {% endif %}
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="6" class="text-center">No patients found</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead><tr><th>Token</th><th>Patient</th><th>Age/Sex</th>{% if not doctor %}<th>Doctor</th>{% endif %}<th>Vitals</th><th>Allergies</th><th>Status</th><th class="text-end">Action</th></tr></thead>
+            <tbody>
+            {% for t in tokens %}
+                <tr>
+                    <td><span class="fs-5 fw-bold">{{ t.token_number }}</span>{% if t.priority %} <span class="badge bg-danger">{{ t.get_priority_display }}</span>{% endif %}</td>
+                    <td>{{ t.patient.name }}<br><small class="text-muted">{{ t.patient.patient_id }}{% if t.is_followup %} · follow-up{% endif %}</small></td>
+                    <td>{{ t.patient.age }} / {{ t.patient.gender }}</td>
+                    {% if not doctor %}<td>{{ t.doctor.name }}</td>{% endif %}
+                    <td class="small">{% with v=t.latest_vitals %}{% if v %}BP {{ v.blood_pressure }} · P {{ v.pulse_rate }} · T {{ v.temperature }}°F{% else %}<span class="text-muted">not recorded</span>{% endif %}{% endwith %}</td>
+                    <td class="small text-danger">{{ t.patient.allergies|truncatechars:30 }}</td>
+                    <td>{{ t.status|status_badge:t.get_status_display }}</td>
+                    <td class="text-end text-nowrap">
+                        <a href="{% url 'docter:patient_history' t.patient_id %}" class="btn btn-sm btn-outline-secondary" title="History"><i class="fas fa-clock-rotate-left"></i></a>
+                        <a href="{% url 'docter:start_consultation' t.pk %}" class="btn btn-sm btn-module"><i class="fas fa-stethoscope me-1"></i>{% if t.status == 'IN_PROGRESS' %}Continue{% else %}Consult{% endif %}</a>
+                    </td>
+                </tr>
+            {% empty %}<tr><td colspan="8" class="text-center text-muted py-4">No patients in the queue.</td></tr>{% endfor %}
+            </tbody>
+        </table>
     </div>
 </div>
-{% endblock %}
-
-{% block extra_scripts %}
-<script>
-    // Search functionality
-    document.getElementById('searchInput').addEventListener('keyup', function() {
-        const searchText = this.value.toLowerCase()
-        const table = document.getElementById('queueTable')
-        const rows = table.getElementsByTagName('tr')
-
-        for (let i = 1; i < rows.length; i++) {
-            const patientName = rows[i].getElementsByTagName('td')[1]?.textContent || ''
-            if (patientName.toLowerCase().includes(searchText)) {
-                rows[i].style.display = ''
-            } else {
-                rows[i].style.display = 'none'
-            }
-        }
-    })
-
-    // Auto-refresh queue every minute
-    setTimeout(function() {
-        location.reload()
-    }, 60000)
-</script>
 {% endblock %}

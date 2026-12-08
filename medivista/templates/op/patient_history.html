@@ -1,0 +1,25 @@
+{% extends 'core/layout.html' %}
+{% load core_tags %}
+{% block content %}
+<p class="text-muted">{{ patient.patient_id }} · {{ patient.age }} yrs · {{ patient.get_gender_display }} · Blood {{ patient.get_blood_group_display }}{% if patient.allergies %} · <span class="text-danger">Allergies: {{ patient.allergies }}</span>{% endif %}</p>
+{% for c in consultations %}
+<div class="card mb-3">
+    <div class="card-header d-flex justify-content-between">
+        <span>{{ c.consultation_date|date:"d M Y, h:i A" }} — {{ c.doctor.name }}</span>
+        <span>{{ c.status|status_badge:c.get_status_display }} <a href="{% url 'op:view_consultation' c.pk %}" class="btn btn-sm btn-outline-primary ms-2">Open</a></span>
+    </div>
+    <div class="card-body row small">
+        <div class="col-md-4"><strong>Symptoms</strong><p>{{ c.symptoms|default:"—"|linebreaksbr }}</p></div>
+        <div class="col-md-4"><strong>Diagnosis</strong><p>{{ c.diagnosis|default:"—"|linebreaksbr }}</p></div>
+        <div class="col-md-4"><strong>Vitals</strong><p>{% if c.vital_signs %}BP {{ c.vital_signs.blood_pressure }}, Pulse {{ c.vital_signs.pulse_rate }}, Temp {{ c.vital_signs.temperature }}°F{% else %}—{% endif %}</p></div>
+        {% if c.prescription %}
+        <div class="col-12"><strong>Prescription</strong>
+            <ul class="mb-0">{% for m in c.prescription.medicines.all %}<li>{{ m.medicine }} — {{ m.dosage }}, {{ m.get_frequency_display }}, {{ m.duration }}</li>{% endfor %}</ul>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% empty %}
+<div class="card card-body text-muted">No consultations recorded for this patient.</div>
+{% endfor %}
+{% endblock %}

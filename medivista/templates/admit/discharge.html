@@ -1,0 +1,10 @@
+{% extends 'core/form.html' %}
+{% load core_tags %}
+{% block before_form %}
+<div class="card mb-3"><div class="card-body d-flex flex-wrap gap-4">
+    <div><div class="small text-muted">Stay</div>{{ admission.days_admitted }} day{{ admission.days_admitted|pluralize }} in {{ admission.room.room_number }}</div>
+    <div><div class="small text-muted">Total bill (as of now)</div><strong>{{ admission.total_bill|money }}</strong></div>
+    <div><div class="small text-muted">Paid so far</div>{{ admission.advance_paid|money }}</div>
+    <div class="text-danger"><div class="small">Balance</div><strong>{{ admission.balance_due|money }}</strong></div>
+</div></div>
+{% endblock %}

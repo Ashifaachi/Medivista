@@ -1,0 +1,61 @@
+{% extends 'core/layout.html' %}
+{% load core_tags %}
+{% block content %}
+<div class="card">
+    <div class="card-header d-flex flex-wrap align-items-center gap-2">
+        <form method="get" class="d-flex flex-wrap gap-2 me-auto">
+            {% if searchable %}
+                <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search..." style="min-width: 220px">
+            {% endif %}
+            {% if filter_choices %}
+                <select name="status" class="form-select form-select-sm" style="width: auto" onchange="this.form.submit()">
+                    <option value="">All</option>
+                    {% for value, label in filter_choices %}
+                        <option value="{{ value }}" {% if current_status == value|stringformat:"s" %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            {% endif %}
+            {% if searchable or filter_choices %}<button class="btn btn-sm btn-outline-secondary"><i class="fas fa-search"></i></button>{% endif %}
+            {% block list_filters %}{% endblock %}
+        </form>
+        {% for label, url_name, icon in header_actions %}
+            <a href="{% url url_name %}" class="btn btn-sm btn-module"><i class="fas {{ icon }} me-1"></i>{{ label }}</a>
+        {% endfor %}
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+            <tr>
+                {% for label, path in columns %}<th>{{ label }}</th>{% endfor %}
+                {% if row_actions %}<th class="text-end">Actions</th>{% endif %}
+            </tr>
+            </thead>
+            <tbody>
+            {% for obj in object_list %}
+                <tr>
+                    {% for label, path in columns %}<td>{% cell obj path %}</td>{% endfor %}
+                    {% if row_actions %}
+                        <td class="text-end text-nowrap">
+                            {% for label, url_name, icon, css in row_actions %}
+                                <a href="{% obj_url url_name obj %}" class="btn btn-sm {{ css|default:'btn-outline-primary' }}" title="{{ label }}"><i class="fas {{ icon }}"></i></a>
+                            {% endfor %}
+                        </td>
+                    {% endif %}
+                </tr>
+            {% empty %}
+                <tr><td colspan="{{ columns|length|add:1 }}" class="text-center text-muted py-4">No records found.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if is_paginated %}
+        <div class="card-footer bg-white d-flex justify-content-between align-items-center">
+            <small class="text-muted">Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ paginator.count }}</small>
+            <div class="btn-group btn-group-sm">
+                {% if page_obj.has_previous %}<a class="btn btn-outline-secondary" href="?page={{ page_obj.previous_page_number }}&q={{ q }}&status={{ current_status }}">&laquo; Prev</a>{% endif %}
+                {% if page_obj.has_next %}<a class="btn btn-outline-secondary" href="?page={{ page_obj.next_page_number }}&q={{ q }}&status={{ current_status }}">Next &raquo;</a>{% endif %}
+            </div>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

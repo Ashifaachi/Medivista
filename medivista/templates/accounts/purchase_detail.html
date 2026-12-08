@@ -1,0 +1,45 @@
+{% extends 'core/layout.html' %}
+{% load core_tags %}
+{% block content %}
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>{{ purchase.vendor }} · Invoice {{ purchase.invoice_number }} · {{ purchase.invoice_date|date:"d M Y" }}</span>
+                <a href="{% url 'accounts:process_return' purchase.pk %}" class="btn btn-sm btn-outline-warning"><i class="fas fa-rotate-left me-1"></i>Return to vendor</a>
+            </div>
+            <div class="table-responsive">
+            <table class="table table-sm mb-0">
+                <thead><tr><th>Medicine</th><th>Batch</th><th>Expiry</th><th>Qty</th><th>Cost</th><th>MRP</th><th>GST%</th><th>Now in stock</th><th class="text-end">Amount</th></tr></thead>
+                <tbody>{% for i in items %}<tr><td>{{ i.medicine }}</td><td>{{ i.batch_number }}</td><td>{{ i.expiry_date|date:"m/Y" }}</td><td>{{ i.quantity }}</td><td>{{ i.purchase_price|money }}</td><td>{{ i.mrp|money }}</td><td>{{ i.gst_percentage }}</td><td>{{ i.batch.current_stock|default:"—" }}</td><td class="text-end">{{ i.total|money }}</td></tr>{% endfor %}</tbody>
+                <tfoot>
+                    <tr><td colspan="8" class="text-end">GST included</td><td class="text-end">{{ purchase.gst_amount|money }}</td></tr>
+                    <tr><td colspan="8" class="text-end">Discount</td><td class="text-end">− {{ purchase.discount|money }}</td></tr>
+                    <tr><th colspan="8" class="text-end">Invoice total</th><th class="text-end">{{ purchase.total_amount|money }}</th></tr>
+                </tfoot>
+            </table>
+            </div>
+        </div>
+        {% for r in returns %}
+        <div class="card mb-2"><div class="card-body small"><strong>{{ r.return_number }}</strong> · {{ r.return_date|date:"d M Y" }} · {{ r.total_amount|money }} — {{ r.reason }}
+            <ul class="mb-0">{% for it in r.items.all %}<li>{{ it.medicine.name }} ({{ it.batch_number }}) × {{ it.quantity }}</li>{% endfor %}</ul></div></div>
+        {% endfor %}
+    </div>
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header">Payment {{ purchase.payment_status|status_badge }}</div>
+            <ul class="list-group list-group-flush">
+                <li class="list-group-item d-flex justify-content-between"><span>Total</span><span>{{ purchase.total_amount|money }}</span></li>
+                <li class="list-group-item d-flex justify-content-between"><span>Paid ({{ purchase.get_payment_type_display }})</span><span>{{ purchase.paid_amount|money }}</span></li>
+                <li class="list-group-item d-flex justify-content-between fw-bold"><span>Balance</span><span>{{ purchase.balance|money }}</span></li>
+            </ul>
+            {% if purchase.balance > 0 %}
+            <form method="post" action="{% url 'accounts:record_payment' purchase.pk %}" class="card-body d-flex gap-2">
+                {% csrf_token %}<input type="number" step="0.01" min="0.01" max="{{ purchase.balance }}" name="amount" class="form-control form-control-sm" placeholder="Amount"><button class="btn btn-sm btn-module text-nowrap">Record payment</button>
+            </form>
+            {% endif %}
+            <div class="card-footer bg-white small text-muted">Entered by {{ purchase.created_by.get_full_name|default:purchase.created_by.username }} on {{ purchase.purchase_date|date:"d M Y H:i" }}{% if purchase.description %}<br>{{ purchase.description }}{% endif %}</div>
+        </div>
+    </div>
+</div>
+{% endblock %}

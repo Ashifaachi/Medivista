@@ -1,42 +1,4 @@
-# Django and core dependencies
-Django>=4.2.0
+Django>=5.1,<5.2
 django-crispy-forms>=2.0
 crispy-bootstrap5>=0.7
-Pillow>=10.0.0  # For image handling
-
-# Database
-mysqlclient>=2.2.0  # For MySQL database
-
-# Development tools
-django-debug-toolbar>=4.2.0
-python-dotenv>=1.0.0  # For environment variables
-
-# PDF generation
-reportlab>=4.0.0
-xhtml2pdf>=0.2.11
-
-# Excel export
-openpyxl>=3.1.2
-xlsxwriter>=3.1.2
-
-# API (if needed)
-djangorestframework>=3.14.0
-django-cors-headers>=4.3.0
-
-# Security
-django-axes>=6.1.1  # For login security
-django-two-factor-auth>=1.15.5  # For 2FA
-
-# Cache
-redis>=5.0.0
-django-redis>=5.4.0
-
-# Testing
-pytest>=7.4.0
-pytest-django>=4.5.2
-factory-boy>=3.3.0
-
-# Code quality
-black>=23.9.1
-flake8>=6.1.0
-isort>=5.12.0 
+Pillow>=10.0

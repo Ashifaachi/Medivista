@@ -1,0 +1,7 @@
+<div class="row g-2 align-items-end">
+    <div class="col-md-3"><label class="form-label small">Payment</label>
+        <select name="payment_type" class="form-select">{% for v, l in payment_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+    <div class="col-md-3"><label class="form-label small">Discount (₹)</label><input name="discount" id="discount" type="number" step="0.01" min="0" value="0" class="form-control"></div>
+    <div class="col-md-3"><label class="form-label small">Amount paid (₹)</label><input name="paid_amount" id="paid" type="number" step="0.01" min="0" class="form-control" placeholder="Full amount"></div>
+    <div class="col-md-3 text-end"><div class="small text-muted">Net payable</div><div class="fs-4 fw-bold" id="net">₹0.00</div></div>
+</div>

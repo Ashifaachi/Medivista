@@ -1,272 +1,125 @@
-{% extends 'docter/base.html' %}
-
-{% block title %}Consultation Details{% endblock %}
-{% block page_title %}Patient Consultation{% endblock %}
-
+{% extends 'core/layout.html' %}
+{% load core_tags %}
 {% block content %}
-<!-- Action Buttons -->
-<div class="mb-4">
-    <div class="btn-group">
-        <a href="{% url 'docter:add_prescription' consultation.id %}" class="btn btn-primary">
-            <i class="fas fa-prescription me-1"></i> Add Prescription
-        </a>
-        <a href="{% url 'docter:add_referral' consultation.id %}" class="btn btn-info">
-            <i class="fas fa-share-square me-1"></i> Add Referral
-        </a>
-        {% if not consultation.has_pending_tests %}
-        <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#completeModal">
-            <i class="fas fa-check-circle me-1"></i> Complete Consultation
-        </button>
-        {% endif %}
-        <button type="button" class="btn btn-secondary" onclick="window.print()">
-            <i class="fas fa-print me-1"></i> Print Details
-        </button>
+{% with p=consultation.patient %}
+<div class="card mb-3">
+    <div class="card-body d-flex flex-wrap gap-4 align-items-center">
+        <div><div class="small text-muted">Patient</div><a href="{% url 'reception:patient_detail' p.pk %}" class="fw-bold">{{ p.name }}</a> <span class="badge bg-light text-dark border">{{ p.patient_id }}</span></div>
+        <div><div class="small text-muted">Age / Sex</div>{{ p.age }} / {{ p.get_gender_display }}</div>
+        <div><div class="small text-muted">Blood</div>{{ p.get_blood_group_display }}</div>
+        <div><div class="small text-muted">Doctor</div>{{ consultation.doctor.name }}</div>
+        <div><div class="small text-muted">Date</div>{{ consultation.consultation_date|date:"d M Y, h:i A" }}{% if consultation.token_number %} · Token #{{ consultation.token_number }}{% endif %}</div>
+        <div class="ms-auto">{{ consultation.status|status_badge:consultation.get_status_display }}</div>
     </div>
+    {% if p.allergies %}<div class="card-footer bg-danger-subtle text-danger small"><i class="fas fa-triangle-exclamation me-1"></i><strong>Allergies:</strong> {{ p.allergies }}</div>{% endif %}
 </div>
 
-<!-- Vital Signs Card -->
-<div class="card mb-4">
-    <div class="card-header">
-        <h5 class="mb-0">
-            <i class="fas fa-heartbeat me-2"></i>Vital Signs
-        </h5>
-    </div>
-    <div class="card-body">
-        <div class="row">
-            <div class="col-md-3 mb-3">
-                <label class="text-muted">Blood Pressure</label>
-                <p class="h5">{{ consultation.vital_signs.blood_pressure }}</p>
-            </div>
-            <div class="col-md-3 mb-3">
-                <label class="text-muted">Pulse Rate</label>
-                <p class="h5">{{ consultation.vital_signs.pulse_rate }} bpm</p>
-            </div>
-            <div class="col-md-3 mb-3">
-                <label class="text-muted">Temperature</label>
-                <p class="h5">{{ consultation.vital_signs.temperature }}°F</p>
-            </div>
-            <div class="col-md-3 mb-3">
-                <label class="text-muted">Weight</label>
-                <p class="h5">{{ consultation.vital_signs.weight }} kg</p>
-            </div>
-        </div>
-        {% if consultation.vital_signs.notes %}
-        <div class="mt-2">
-            <label class="text-muted">Notes</label>
-            <p class="mb-0">{{ consultation.vital_signs.notes }}</p>
-        </div>
-        {% endif %}
-    </div>
-</div>
-
-<!-- Consultation Details -->
-<div class="row">
-    <!-- Main Details -->
-    <div class="col-md-8">
-        <div class="card mb-4">
-            <div class="card-header">
-                <h5 class="mb-0">
-                    <i class="fas fa-stethoscope me-2"></i>Consultation Details
-                </h5>
-            </div>
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="card mb-3">
+            <div class="card-header">Clinical notes</div>
             <div class="card-body">
-                <div class="mb-4">
-                    <label class="text-muted">Symptoms</label>
-                    <p class="h5">{{ consultation.symptoms }}</p>
-                </div>
-                <div class="mb-4">
-                    <label class="text-muted">Diagnosis</label>
-                    <p class="h5">{{ consultation.diagnosis }}</p>
-                </div>
-                {% if consultation.notes %}
-                <div class="mb-4">
-                    <label class="text-muted">Additional Notes</label>
-                    <p class="h5">{{ consultation.notes }}</p>
-                </div>
-                {% endif %}
-                {% if consultation.follow_up_date %}
-                <div>
-                    <label class="text-muted">Follow-up Date</label>
-                    <p class="h5">{{ consultation.follow_up_date|date:"d M Y" }}</p>
-                </div>
-                {% endif %}
-            </div>
-        </div>
-
-        <!-- Prescription -->
-        {% if consultation.prescription %}
-        <div class="card mb-4">
-            <div class="card-header">
-                <h5 class="mb-0">
-                    <i class="fas fa-prescription me-2"></i>Prescription
-                </h5>
-            </div>
-            <div class="card-body">
-                <div class="table-responsive">
-                    <table class="table">
-                        <thead>
-                            <tr>
-                                <th>Medicine</th>
-                                <th>Dosage</th>
-                                <th>Frequency</th>
-                                <th>Duration</th>
-                                <th>Instructions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for medicine in consultation.prescription.medicines.all %}
-                            <tr>
-                                <td>{{ medicine.medicine.name }}</td>
-                                <td>{{ medicine.dosage }}</td>
-                                <td>{{ medicine.get_frequency_display }}</td>
-                                <td>{{ medicine.duration }}</td>
-                                <td>{{ medicine.instructions }}</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-                {% if consultation.prescription.instructions %}
-                <div class="mt-3">
-                    <label class="text-muted">General Instructions</label>
-                    <p class="mb-0">{{ consultation.prescription.instructions }}</p>
-                </div>
-                {% endif %}
-            </div>
-        </div>
-        {% endif %}
-
-        <!-- Test Results -->
-        {% if test_results.xray_results or test_results.scan_results %}
-        <div class="card mb-4">
-            <div class="card-header">
-                <h5 class="mb-0">
-                    <i class="fas fa-flask me-2"></i>Test Results
-                </h5>
-            </div>
-            <div class="card-body">
-                <!-- X-Ray Results -->
-                {% for result in test_results.xray_results %}
-                <div class="mb-4">
-                    <h6>{{ result.test.get_test_type_display }}</h6>
-                    <p>{{ result.result.findings }}</p>
-                    {% if result.images %}
-                    <div class="row">
-                        {% for image in result.images %}
-                        <div class="col-md-4 mb-2">
-                            <img src="{{ image.image.url }}" class="img-fluid" alt="X-Ray Image">
-                        </div>
-                        {% endfor %}
-                    </div>
-                    {% endif %}
-                </div>
-                {% endfor %}
-
-                <!-- Scan Results -->
-                {% for result in test_results.scan_results %}
-                <div class="mb-4">
-                    <h6>{{ result.test.get_scan_type_display }}</h6>
-                    <p>{{ result.result.findings }}</p>
-                    {% if result.images %}
-                    <div class="row">
-                        {% for image in result.images %}
-                        <div class="col-md-4 mb-2">
-                            <img src="{{ image.image.url }}" class="img-fluid" alt="Scan Image">
-                        </div>
-                        {% endfor %}
-                    </div>
-                    {% endif %}
-                </div>
-                {% endfor %}
-            </div>
-        </div>
-        {% endif %}
-    </div>
-
-    <!-- Patient History -->
-    <div class="col-md-4">
-        <div class="card">
-            <div class="card-header bg-info text-white">
-                <h5 class="mb-0">
-                    <i class="fas fa-history me-2"></i>Patient History
-                </h5>
-            </div>
-            <div class="card-body">
-                <div class="consultation-history">
-                    {% for prev_consultation in patient_history %}
-                    <div class="mb-4">
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <span class="badge bg-primary">{{ prev_consultation.consultation_date|date:"d M Y" }}</span>
-                            <small class="text-muted">Dr. {{ prev_consultation.doctor.user.get_full_name }}</small>
-                        </div>
-                        <div class="card bg-light">
-                            <div class="card-body py-2">
-                                <h6 class="mb-1">Diagnosis:</h6>
-                                <p class="mb-2">{{ prev_consultation.diagnosis }}</p>
-                                {% if prev_consultation.prescription %}
-                                <h6 class="mb-1">Medications:</h6>
-                                <ul class="mb-0 small">
-                                    {% for medicine in prev_consultation.prescription.medicines.all %}
-                                    <li>{{ medicine.medicine.name }} - {{ medicine.dosage }}</li>
-                                    {% endfor %}
-                                </ul>
-                                {% endif %}
-                            </div>
-                        </div>
-                    </div>
-                    {% empty %}
-                    <p class="text-center text-muted">No previous consultations found</p>
-                    {% endfor %}
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Complete Consultation Modal -->
-<div class="modal fade" id="completeModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Complete Consultation</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <p>Are you sure you want to complete this consultation?</p>
-                <p class="text-muted small">This will mark the consultation as completed and update the patient's status.</p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <form method="post" action="{% url 'docter:complete_consultation' consultation.id %}">
+                {% if not read_only and consultation.status == 'IN_PROGRESS' %}
+                <form method="post" action="{% url 'docter:save_notes' consultation.pk %}">
                     {% csrf_token %}
-                    <button type="submit" class="btn btn-success">
-                        <i class="fas fa-check me-1"></i> Complete
-                    </button>
+                    <div class="row">
+                        <div class="col-md-6 mb-2"><label class="form-label">Symptoms / complaints</label>{{ notes_form.symptoms }}</div>
+                        <div class="col-md-6 mb-2"><label class="form-label">Diagnosis <span class="text-danger">*</span></label>{{ notes_form.diagnosis }}</div>
+                        <div class="col-md-8 mb-2"><label class="form-label">Notes / advice</label>{{ notes_form.notes }}</div>
+                        <div class="col-md-4 mb-2"><label class="form-label">Follow-up date</label>{{ notes_form.follow_up_date }}</div>
+                    </div>
+                    <button class="btn btn-module btn-sm"><i class="fas fa-save me-1"></i>Save notes</button>
                 </form>
+                {% else %}
+                <dl class="row kv mb-0">
+                    <dt class="col-sm-3">Symptoms</dt><dd class="col-sm-9">{{ consultation.symptoms|default:"—"|linebreaksbr }}</dd>
+                    <dt class="col-sm-3">Diagnosis</dt><dd class="col-sm-9">{{ consultation.diagnosis|default:"—"|linebreaksbr }}</dd>
+                    <dt class="col-sm-3">Notes</dt><dd class="col-sm-9">{{ consultation.notes|default:"—"|linebreaksbr }}</dd>
+                    <dt class="col-sm-3">Follow-up</dt><dd class="col-sm-9">{{ consultation.follow_up_date|date:"d M Y"|default:"—" }}</dd>
+                </dl>
+                {% endif %}
             </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-prescription me-2"></i>Prescription {% if prescription %}{{ prescription.status|status_badge:prescription.get_status_display }}{% endif %}</span>
+                <div>
+                    {% if prescription %}<a href="{% if read_only %}{% url 'op:print_prescription' prescription.pk %}{% else %}{% url 'docter:print_prescription' consultation.pk %}{% endif %}" class="btn btn-sm btn-outline-secondary"><i class="fas fa-print me-1"></i>Print</a>{% endif %}
+                    {% if not read_only and consultation.status == 'IN_PROGRESS' %}{% if not prescription or prescription.status == 'PENDING' %}<a href="{% url 'docter:add_prescription' consultation.pk %}" class="btn btn-sm btn-module"><i class="fas fa-pen me-1"></i>{% if prescription %}Edit{% else %}Write{% endif %}</a>{% endif %}{% endif %}
+                </div>
+            </div>
+            {% if prescription %}
+            <table class="table table-sm mb-0">
+                <thead><tr><th>Medicine</th><th>Dosage</th><th>Frequency</th><th>Duration</th><th>Qty</th><th>Instructions</th></tr></thead>
+                <tbody>{% for m in prescription.medicines.all %}<tr><td>{{ m.medicine }}</td><td>{{ m.dosage }}</td><td>{{ m.get_frequency_display }}</td><td>{{ m.duration }}</td><td>{{ m.quantity }}</td><td>{{ m.instructions }}</td></tr>{% endfor %}</tbody>
+            </table>
+            {% if prescription.instructions %}<div class="card-body small border-top"><strong>Advice:</strong> {{ prescription.instructions }}</div>{% endif %}
+            {% else %}<div class="card-body text-muted small">No prescription yet.</div>{% endif %}
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-share-from-square me-2"></i>Referrals &amp; tests</span>
+                {% if not read_only and consultation.status == 'IN_PROGRESS' %}<a href="{% url 'docter:add_referral' consultation.pk %}" class="btn btn-sm btn-module"><i class="fas fa-plus me-1"></i>Refer</a>{% endif %}
+            </div>
+            <table class="table table-sm mb-0">
+                <thead><tr><th>Type</th><th>Test / notes</th><th>Ordered</th><th>Status</th><th>Result</th></tr></thead>
+                <tbody>
+                {% for t in tests.lab_tests %}<tr><td>Lab</td><td>{{ t.test_name }}</td><td>{{ t.test_date|date:"d M H:i" }}</td><td>{{ t.status|status_badge:t.get_status_display }}</td><td>{% if t.status == 'COMPLETED' %}<a href="{% url 'lab:test_detail' t.pk %}">{{ t.result|truncatechars:40 }}</a>{% else %}—{% endif %}</td></tr>{% endfor %}
+                {% for t in tests.xray_tests %}<tr><td>X-Ray</td><td>{{ t.body_part }}</td><td>{{ t.ordered_date|date:"d M H:i" }}</td><td>{{ t.status|status_badge:t.get_status_display }}</td><td>{% with r=t.get_latest_result %}{% if r %}<a href="{% url 'x_ray:xray_detail' t.pk %}">{{ r.impression|truncatechars:40 }}</a>{% else %}—{% endif %}{% endwith %}</td></tr>{% endfor %}
+                {% for t in tests.scan_tests %}<tr><td>Scan</td><td>{{ t.get_scan_type_display }} {{ t.specific_test }}</td><td>{{ t.test_date|date:"d M H:i" }}</td><td>{{ t.status|status_badge:t.get_status_display }}</td><td>{% with r=t.get_latest_result %}{% if r %}<a href="{% url 'scaning:scan_detail' t.pk %}">{{ r.impression|truncatechars:40 }}</a>{% else %}—{% endif %}{% endwith %}</td></tr>{% endfor %}
+                {% for r in referrals %}{% if r.referral_type == 'ADMIT' or r.referral_type == 'ICU' %}<tr><td>{{ r.get_referral_type_display }}</td><td>{{ r.referral_notes|truncatechars:50 }}</td><td>{{ r.ordered_date|date:"d M H:i" }}</td><td>{% if r.is_completed %}<span class="badge bg-success">Admitted</span>{% else %}<span class="badge bg-warning">Pending</span>{% endif %}</td><td>—</td></tr>{% endif %}{% endfor %}
+                {% if not referrals %}<tr><td colspan="5" class="text-muted text-center py-2">No referrals.</td></tr>{% endif %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if not read_only and consultation.status == 'IN_PROGRESS' %}
+        <form method="post" action="{% url 'docter:complete_consultation' consultation.pk %}" class="text-end">
+            {% csrf_token %}
+            <button class="btn btn-success"><i class="fas fa-check me-1"></i>Complete consultation</button>
+        </form>
+        {% endif %}
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card mb-3">
+            <div class="card-header">Vitals</div>
+            {% with v=consultation.vital_signs %}
+            {% if v %}
+            <div class="card-body small">
+                <div class="text-muted mb-2">{{ v.date|date:"d M Y, h:i A" }}</div>
+                <div class="row g-2">
+                    <div class="col-6">BP <strong>{{ v.blood_pressure }}</strong></div>
+                    <div class="col-6">Pulse <strong>{{ v.pulse_rate }}</strong></div>
+                    <div class="col-6">Temp <strong>{{ v.temperature }}°F</strong></div>
+                    <div class="col-6">SpO₂ <strong>{{ v.oxygen_saturation|default:"—" }}</strong></div>
+                    <div class="col-6">Resp <strong>{{ v.respiratory_rate|default:"—" }}</strong></div>
+                    <div class="col-6">Sugar <strong>{{ v.blood_sugar|default:"—" }}</strong></div>
+                    <div class="col-6">Weight <strong>{{ v.weight }} kg</strong></div>
+                    <div class="col-6">BMI <strong>{{ v.bmi|default:"—" }}</strong></div>
+                </div>
+                {% if v.notes %}<div class="mt-2">{{ v.notes }}</div>{% endif %}
+            </div>
+            {% else %}<div class="card-body text-muted small">No vitals recorded for this visit.</div>{% endif %}
+            {% endwith %}
+        </div>
+        <div class="card mb-3">
+            <div class="card-header">Medical history</div>
+            <div class="card-body small">{{ p.medical_history|default:"None recorded"|linebreaksbr }}</div>
+        </div>
+        <div class="card">
+            <div class="card-header">Previous visits</div>
+            <ul class="list-group list-group-flush">
+                {% for h in history %}
+                    <a class="list-group-item list-group-item-action small" href="{% if read_only %}{% url 'op:view_consultation' h.pk %}{% else %}{% url 'docter:consultation_detail' h.pk %}{% endif %}">
+                        <strong>{{ h.consultation_date|date:"d M Y" }}</strong> · {{ h.doctor.name }}<br><span class="text-muted">{{ h.diagnosis|default:"—"|truncatechars:60 }}</span>
+                    </a>
+                {% empty %}<li class="list-group-item text-muted small">First visit.</li>{% endfor %}
+            </ul>
         </div>
     </div>
 </div>
-{% endblock %}
-
-{% block extra_scripts %}
-<script>
-    // Print styling
-    @media print {
-        .btn-group, .navbar, .sidebar {
-            display: none !important;
-        }
-        .main-content {
-            margin: 0 !important;
-            padding: 0 !important;
-        }
-        .card {
-            border: none !important;
-        }
-        .card-header {
-            background: none !important;
-            border: none !important;
-        }
-    }
-</script>
+{% endwith %}
 {% endblock %}

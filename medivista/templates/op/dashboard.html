@@ -1,0 +1,43 @@
+{% extends 'core/report.html' %}
+{% load core_tags %}
+{% block report_body %}
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between"><span>Waiting patients</span><a href="{% url 'op:queue' %}" class="small">Full queue</a></div>
+            <table class="table table-sm table-hover mb-0">
+                <thead><tr><th>#</th><th>Patient</th><th>Doctor</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                {% for t in waiting %}
+                    <tr>
+                        <td><strong>{{ t.token_number }}</strong> <small class="text-muted">{{ t.department }}</small></td>
+                        <td>{{ t.patient.name }} <small class="text-muted">{{ t.patient.age }}/{{ t.patient.gender }}</small></td>
+                        <td>{{ t.doctor.name }}</td>
+                        <td>{{ t.status|status_badge:t.get_status_display }}</td>
+                        <td class="text-end">{% if t.status == 'WAITING' %}<a href="{% url 'op:record_vitals' t.pk %}" class="btn btn-sm btn-module"><i class="fas fa-heart-pulse me-1"></i>Vitals</a>{% endif %}</td>
+                    </tr>
+                {% empty %}<tr><td colspan="5" class="text-center text-muted py-3">Nobody waiting.</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card mb-3">
+            <div class="card-header">Patients per doctor (today)</div>
+            <ul class="list-group list-group-flush">
+                {% for d in by_doctor %}
+                    <li class="list-group-item d-flex justify-content-between"><span>Dr. {{ d.doctor__user__first_name }} {{ d.doctor__user__last_name }}</span><span>{{ d.done }}/{{ d.total }}</span></li>
+                {% empty %}<li class="list-group-item text-muted">No tokens today.</li>{% endfor %}
+            </ul>
+        </div>
+        <div class="card">
+            <div class="card-header">Recent consultations</div>
+            <ul class="list-group list-group-flush">
+                {% for c in recent_consultations %}
+                    <a class="list-group-item list-group-item-action" href="{% url 'op:view_consultation' c.pk %}">{{ c.patient.name }}<br><small class="text-muted">{{ c.doctor.name }} · {{ c.get_status_display }}</small></a>
+                {% empty %}<li class="list-group-item text-muted">None yet today.</li>{% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}

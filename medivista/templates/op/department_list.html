@@ -1,0 +1,17 @@
+{% extends 'core/layout.html' %}
+{% block content %}
+<div class="row g-3">
+{% for d in departments %}
+    <div class="col-xl-3 col-md-4 col-sm-6">
+        <div class="card stat-card h-100">
+            <div class="card-body">
+                <h5>{{ d.name }}</h5>
+                <p class="text-muted small mb-2">{{ d.description|default:"—"|truncatechars:80 }}</p>
+                <div class="d-flex justify-content-between small"><span><i class="fas fa-user-doctor me-1"></i>{{ d.doctor_count }} doctor{{ d.doctor_count|pluralize }}</span><span><i class="fas fa-ticket me-1"></i>{{ d.tokens_today }} today</span></div>
+            </div>
+            <div class="card-footer bg-white"><a href="{% url 'op:department_doctors' d.pk %}" class="btn btn-sm btn-outline-primary w-100">View doctors</a></div>
+        </div>
+    </div>
+{% empty %}<p class="text-muted">No departments set up. An administrator can add them under Administration → Departments.</p>{% endfor %}
+</div>
+{% endblock %}
