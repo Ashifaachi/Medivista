@@ -1,0 +1,27 @@
+{% extends 'core/print_base.html' %}
+{% load core_tags %}
+{% block title %}{{ kind }} Bill{% endblock %}
+{% block subtitle %}{{ kind }} Final Bill{% endblock %}
+{% block content %}
+{% with p=stay.patient %}
+<table class="table table-sm table-bordered small">
+    <tr><th>Bill no.</th><td>{{ stay }}</td><th>Patient ID</th><td>{{ p.patient_id }}</td></tr>
+    <tr><th>Patient</th><td>{{ p.name }} ({{ p.age }}/{{ p.gender }})</td><th>Doctor</th><td>{{ stay.doctor }}</td></tr>
+    <tr><th>Admitted</th><td>{{ stay.admission_date|date:"d M Y, h:i A" }}</td><th>Discharged</th><td>{{ stay.discharge_date|date:"d M Y, h:i A"|default:"(still admitted)" }}</td></tr>
+</table>
+<table class="table table-sm">
+    <thead><tr><th>Description</th><th class="text-end">Amount</th></tr></thead>
+    <tbody>
+        <tr><td>Room {{ stay.room.room_number }} ({{ stay.room.room_type }}) — {{ stay.days_admitted }} day{{ stay.days_admitted|pluralize }} × {{ stay.room.daily_charge|money }}</td><td class="text-end">{{ stay.room_charges|money }}</td></tr>
+        {% for t in treatments %}{% if t.cost %}<tr><td>{{ t.start_date|date:"d M" }} — {{ t.get_treatment_type_display }}: {{ t.description|truncatechars:70 }}</td><td class="text-end">{{ t.cost|money }}</td></tr>{% endif %}{% endfor %}
+    </tbody>
+    <tfoot>
+        <tr><th class="text-end">Total</th><th class="text-end">{{ stay.total_bill|money }}</th></tr>
+        <tr><td class="text-end">Paid</td><td class="text-end">{{ stay.advance_paid|money }}</td></tr>
+        <tr><th class="text-end">Balance due</th><th class="text-end">{{ stay.balance_due|money }}</th></tr>
+    </tfoot>
+</table>
+<p class="small text-muted mt-4">Pharmacy, laboratory and imaging charges are billed separately at those counters.</p>
+<div class="text-end mt-5"><div class="border-top d-inline-block px-5 pt-1 small">Billing officer</div></div>
+{% endwith %}
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends 'core/print_base.html' %}
+{% block title %}Discharge Summary{% endblock %}
+{% block subtitle %}{{ kind }} Discharge Summary{% endblock %}
+{% block content %}
+{% with p=stay.patient %}
+<table class="table table-sm table-bordered small">
+    <tr><th>Patient</th><td>{{ p.name }}</td><th>ID</th><td>{{ p.patient_id }}</td></tr>
+    <tr><th>Age / Sex</th><td>{{ p.age }} / {{ p.get_gender_display }}</td><th>Consultant</th><td>{{ stay.doctor }}</td></tr>
+    <tr><th>Admitted</th><td>{{ stay.admission_date|date:"d M Y" }}</td><th>Discharged</th><td>{{ stay.discharge_date|date:"d M Y"|default:"—" }}</td></tr>
+</table>
+<h6>Reason for admission</h6><p>{% if stay.reason %}{{ stay.reason|linebreaksbr }}{% else %}{{ stay.reason_for_admission|linebreaksbr }}{% endif %}</p>
+<h6>Diagnosis</h6><p>{{ stay.diagnosis|default:"—"|linebreaksbr }}</p>
+<h6>Course in hospital / summary</h6><p>{{ stay.discharge_summary|default:"—"|linebreaksbr }}</p>
+{% if treatments %}<h6>Treatments given</h6><ul>{% for t in treatments %}<li>{{ t.start_date|date:"d M" }} — {{ t.get_treatment_type_display }}: {{ t.description }}</li>{% endfor %}</ul>{% endif %}
+{% if stay.discharge_instructions %}<h6>Advice on discharge</h6><p>{{ stay.discharge_instructions|linebreaksbr }}</p>{% endif %}
+{% if stay.follow_up_date %}<p><strong>Review on:</strong> {{ stay.follow_up_date|date:"d M Y" }}</p>{% endif %}
+<div class="text-end mt-5"><div class="border-top d-inline-block px-5 pt-1 small">Consultant's signature</div></div>
+{% endwith %}
+{% endblock %}

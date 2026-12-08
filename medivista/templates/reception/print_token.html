@@ -1,0 +1,24 @@
+{% extends 'core/print_base.html' %}
+{% load core_tags %}
+{% block title %}Token #{{ token.token_number }}{% endblock %}
+{% block sheet_class %}token-slip{% endblock %}
+{% block header %}
+<h5 class="mb-0">{{ hospital_name }}</h5>
+<div class="small text-muted mb-2">OP Token</div>
+{% endblock %}
+{% block content %}
+<div class="border-top border-bottom py-3 my-2">
+    <div class="text-uppercase small text-muted">{{ token.department }}</div>
+    <div class="token-number">{{ token.token_number }}</div>
+    {% if token.priority %}<span class="badge bg-danger">{{ token.get_priority_display }}</span>{% endif %}
+</div>
+<table class="table table-sm table-borderless text-start small mb-2">
+    <tr><th>Patient</th><td>{{ token.patient.name }}</td></tr>
+    <tr><th>Patient ID</th><td>{{ token.patient.patient_id }}</td></tr>
+    <tr><th>Age/Sex</th><td>{{ token.patient.age }} / {{ token.patient.get_gender_display }}</td></tr>
+    <tr><th>Doctor</th><td>{{ token.doctor }}</td></tr>
+    <tr><th>Date</th><td>{{ token.created_at|date:"d M Y, h:i A" }}</td></tr>
+    <tr><th>Fee</th><td>{{ token.fee|money }} {% if token.is_paid %}(Paid){% else %}(Unpaid){% endif %}</td></tr>
+</table>
+<div class="small text-muted">{{ ahead }} patient{{ ahead|pluralize }} ahead of you. Please wait for your number to be called.</div>
+{% endblock %}

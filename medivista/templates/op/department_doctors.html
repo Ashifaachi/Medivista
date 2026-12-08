@@ -1,0 +1,16 @@
+{% extends 'core/layout.html' %}
+{% load core_tags %}
+{% block content %}
+<div class="card">
+    <table class="table table-hover mb-0">
+        <thead><tr><th>Doctor</th><th>Specialization</th><th>Qualification</th><th>Fee</th><th>Today</th><th>Waiting</th><th></th></tr></thead>
+        <tbody>
+        {% for d in doctors %}
+            <tr><td>{{ d.name }}<br><small class="text-muted">{{ d.doctor_id }}</small></td><td>{{ d.specialization }}</td><td>{{ d.qualification }}</td><td>{{ d.consultation_fee|money }}</td><td>{{ d.tokens_today }}</td><td>{{ d.waiting }}</td>
+                <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{% url 'op:queue' %}?doctor={{ d.pk }}">Queue</a></td></tr>
+        {% empty %}<tr><td colspan="7" class="text-center text-muted py-3">No active doctors in this department.</td></tr>{% endfor %}
+        </tbody>
+    </table>
+</div>
+<a href="{% url 'op:department_list' %}" class="btn btn-link mt-2"><i class="fas fa-arrow-left me-1"></i>All departments</a>
+{% endblock %}

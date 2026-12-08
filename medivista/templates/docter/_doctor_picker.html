@@ -1,0 +1,9 @@
+{% if all_doctors %}
+<form method="get" class="d-flex gap-2 align-items-center mb-3 no-print">
+    <label class="small text-muted">Viewing as administrator:</label>
+    <select name="doctor" class="form-select form-select-sm" style="width:auto" onchange="this.form.submit()">
+        <option value="">All doctors</option>
+        {% for d in all_doctors %}<option value="{{ d.pk }}" {% if doctor and doctor.pk == d.pk %}selected{% endif %}>{{ d.name }}</option>{% endfor %}
+    </select>
+</form>
+{% endif %}

@@ -1,176 +1,156 @@
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
+"""OP (out-patient) nursing station: the token queue, vitals and visit records."""
 from django.contrib import messages
-from django.db.models import Q
+from django.contrib.auth.decorators import login_required
+from django.db.models import Count, Q
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
-from medivista.pharmacy.models import Medicine
-from .models import (
-    OPDepartment, OPConsultation, VitalSigns, 
-    Diagnosis, Treatment, Prescription, PrescribedMedicine
-)
+from admin_dashboard.models import Department, Doctor
+from core.reports import parse_date
+from core.views import GenericList, model_form
+from docter.models import Consultation, Prescription, VitalSigns
 from reception.models import Patient, Token
-from docter.models import Doctor
+
+VitalsForm = model_form(VitalSigns, ['blood_pressure', 'pulse_rate', 'temperature', 'respiratory_rate',
+                                     'oxygen_saturation', 'weight', 'height', 'blood_sugar', 'notes'])
+
 
 @login_required
 def op_dashboard(request):
-    """Dashboard view for outpatient department"""
-    today = timezone.now().date()
-    
-    # Get today's consultations
-    consultations = OPConsultation.objects.filter(
-        consultation_date__date=today
-    ).select_related('patient', 'doctor', 'vital_signs')
-    
-    context = {
-        'total_patients': consultations.count(),
-        'completed': consultations.filter(status='COMPLETED').count(),
-        'pending': consultations.filter(status='PENDING').count(),
-        'recent_consultations': consultations.order_by('-consultation_date')[:10]
-    }
-    return render(request, 'op/dashboard.html', context)
+    today = timezone.localdate()
+    tokens = Token.objects.filter(date=today).exclude(status='CANCELLED')
+    return render(request, 'op/dashboard.html', {
+        'page_title': 'Out-Patient Dashboard',
+        'cards': [
+            ("Today's OP patients", tokens.count(), 'fa-users'),
+            ('Waiting for vitals', tokens.filter(status='WAITING').count(), 'fa-hourglass-half'),
+            ('Ready for doctor', tokens.filter(status='VITALS').count(), 'fa-user-doctor'),
+            ('Completed', tokens.filter(status='COMPLETED').count(), 'fa-check-circle'),
+        ],
+        'waiting': tokens.filter(status__in=['WAITING', 'VITALS']).select_related('patient', 'doctor__user', 'department')[:15],
+        'by_doctor': tokens.values('doctor__user__first_name', 'doctor__user__last_name').annotate(
+            total=Count('id'), done=Count('id', filter=Q(status='COMPLETED'))).order_by('-total'),
+        'recent_consultations': Consultation.objects.filter(consultation_date__date=today)
+        .select_related('patient', 'doctor__user')[:8],
+    })
+
 
 @login_required
-def consultation_list(request):
-    """View for listing consultations"""
-    status = request.GET.get('status')
-    doctor = request.GET.get('doctor')
-    department = request.GET.get('department')
-    query = request.GET.get('q')
-    
-    consultations = OPConsultation.objects.select_related(
-        'patient', 'doctor', 'doctor__user', 'vital_signs'
-    )
-    
-    if status:
-        consultations = consultations.filter(status=status)
-    if doctor:
-        consultations = consultations.filter(doctor_id=doctor)
-    if department:
-        consultations = consultations.filter(department_id=department)
-    if query:
-        consultations = consultations.filter(
-            Q(patient__name__icontains=query) |
-            Q(patient__patient_id__icontains=query)
-        )
-    
-    context = {
-        'consultations': consultations,
-        'doctors': Doctor.objects.filter(is_available=True),
-        'departments': OPDepartment.objects.all(),
-        'selected_status': status,
-        'selected_doctor': doctor,
-        'selected_department': department
-    }
-    return render(request, 'op/consultation_list.html', context)
+def queue(request):
+    selected = parse_date(request.GET.get('date'), timezone.localdate())
+    tokens = Token.objects.filter(date=selected).select_related('patient', 'doctor__user', 'department')
+    if request.GET.get('department'):
+        tokens = tokens.filter(department_id=request.GET['department'])
+    if request.GET.get('doctor'):
+        tokens = tokens.filter(doctor_id=request.GET['doctor'])
+    status = request.GET.get('status', 'active')
+    if status == 'active':
+        tokens = tokens.filter(status__in=['WAITING', 'VITALS', 'IN_PROGRESS'])
+    elif status:
+        tokens = tokens.filter(status=status)
+    return render(request, 'op/queue.html', {
+        'page_title': 'OP Queue', 'tokens': tokens, 'selected_date': selected,
+        'departments': Department.objects.filter(is_active=True),
+        'doctors': Doctor.objects.filter(is_active=True).select_related('user'),
+        'current': {'department': request.GET.get('department', ''), 'doctor': request.GET.get('doctor', ''),
+                    'status': status},
+        'statuses': Token.TOKEN_STATUS,
+    })
+
 
 @login_required
-def record_vitals(request, patient_id):
-    """View for recording vital signs"""
-    patient = get_object_or_404(Patient, id=patient_id)
-    
-    if request.method == 'POST':
-        try:
-            vital_signs = VitalSigns.objects.create(
-                patient=patient,
-                blood_pressure=request.POST.get('blood_pressure'),
-                pulse_rate=request.POST.get('pulse_rate'),
-                temperature=request.POST.get('temperature'),
-                respiratory_rate=request.POST.get('respiratory_rate'),
-                height=request.POST.get('height'),
-                weight=request.POST.get('weight'),
-                notes=request.POST.get('notes'),
-                recorded_by=request.user
-            )
-            
-            messages.success(request, 'Vital signs recorded successfully')
-            return redirect('op:vitals_history', patient_id=patient.id)
-            
-        except Exception as e:
-            messages.error(request, f'Error recording vital signs: {str(e)}')
-    
-    context = {
-        'patient': patient,
-        'previous_vitals': VitalSigns.objects.filter(
-            patient=patient
-        ).order_by('-date')[:5]
-    }
-    return render(request, 'op/record_vitals.html', context)
+def record_vitals(request, token_id):
+    token = get_object_or_404(Token.objects.select_related('patient', 'doctor__user'), pk=token_id)
+    form = VitalsForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        vitals = form.save(commit=False)
+        vitals.patient, vitals.token, vitals.recorded_by = token.patient, token, request.user
+        vitals.save()
+        if token.status == 'WAITING':
+            token.status = 'VITALS'
+            token.save(update_fields=['status'])
+        messages.success(request, f'Vitals recorded for {token.patient.name}. Token #{token.token_number} is ready for the doctor.')
+        return redirect('op:queue')
+    return render(request, 'op/record_vitals.html', {
+        'page_title': f'Record Vitals — Token #{token.token_number}', 'form': form, 'token': token,
+        'previous': token.patient.vitals.all()[:5],
+    })
+
+
+@login_required
+def vitals_history(request, patient_id):
+    patient = get_object_or_404(Patient, pk=patient_id)
+    return render(request, 'op/vitals_history.html', {
+        'page_title': f'Vitals history — {patient.name}', 'patient': patient,
+        'vitals': patient.vitals.select_related('recorded_by'),
+    })
+
+
+class ConsultationList(GenericList):
+    model = Consultation
+    page_title = 'Consultations'
+    columns = [('Date', 'consultation_date'), ('Patient', 'patient.name'), ('Patient ID', 'patient.patient_id'),
+               ('Doctor', 'doctor.name'), ('Diagnosis', 'diagnosis'), ('Status', 'status')]
+    search_fields = ['patient__first_name', 'patient__last_name', 'patient__patient_id', 'diagnosis']
+    status_field = 'status'
+    row_actions = [('View', 'op:view_consultation', 'fa-eye', 'btn-outline-primary')]
+
+    def get_queryset(self):
+        return super().get_queryset().select_related('patient', 'doctor__user')
+
 
 @login_required
 def view_consultation(request, consultation_id):
-    """View for consultation details"""
-    consultation = get_object_or_404(
-        OPConsultation.objects.select_related(
-            'patient', 'doctor', 'doctor__user', 'vital_signs'
-        ),
-        id=consultation_id
-    )
-    
-    context = {
-        'consultation': consultation,
-        'vital_signs': consultation.vital_signs,
+    consultation = get_object_or_404(Consultation.objects.select_related('patient', 'doctor__user', 'vital_signs'),
+                                     pk=consultation_id)
+    return render(request, 'docter/consultation_detail.html', {
+        'page_title': f'Consultation — {consultation.patient.name}',
+        'consultation': consultation, 'read_only': True,
         'prescription': getattr(consultation, 'prescription', None),
-        'patient_history': OPConsultation.objects.filter(
-            patient=consultation.patient
-        ).exclude(id=consultation_id).order_by('-consultation_date')
-    }
-    return render(request, 'op/view_consultation.html', context)
+        'referrals': consultation.referrals.all(),
+        'tests': consultation.get_test_results(),
+        'history': Consultation.objects.filter(patient=consultation.patient).exclude(pk=consultation.pk)[:10],
+    })
+
 
 @login_required
-def add_prescription(request, consultation_id):
-    """View for adding prescription"""
-    consultation = get_object_or_404(OPConsultation, id=consultation_id)
-    
-    if request.method == 'POST':
-        try:
-            # Create prescription
-            prescription = Prescription.objects.create(
-                consultation=consultation,
-                instructions=request.POST.get('instructions'),
-                created_by=request.user
-            )
-            
-            # Add medicines
-            medicines = request.POST.getlist('medicine')
-            dosages = request.POST.getlist('dosage')
-            frequencies = request.POST.getlist('frequency')
-            durations = request.POST.getlist('duration')
-            
-            for i in range(len(medicines)):
-                PrescribedMedicine.objects.create(
-                    prescription=prescription,
-                    medicine_id=medicines[i],
-                    dosage=dosages[i],
-                    frequency=frequencies[i],
-                    duration=durations[i]
-                )
-            
-            messages.success(request, 'Prescription added successfully')
-            return redirect('op:view_consultation', consultation_id=consultation.id)
-            
-        except Exception as e:
-            messages.error(request, f'Error adding prescription: {str(e)}')
-    
-    context = {
-        'consultation': consultation,
-        'medicines': Medicine.objects.filter(is_active=True),
-        'frequencies': PrescribedMedicine.FREQUENCY_CHOICES
-    }
-    return render(request, 'op/add_prescription.html', context)
+def print_prescription(request, prescription_id):
+    prescription = get_object_or_404(Prescription.objects.select_related('consultation__patient',
+                                                                         'consultation__doctor__user'), pk=prescription_id)
+    return render(request, 'docter/print_prescription.html', {
+        'prescription': prescription, 'consultation': prescription.consultation,
+        'medicines': prescription.medicines.select_related('medicine'),
+    })
+
 
 @login_required
-def print_prescription(request, consultation_id):
-    """View for printing prescription"""
-    consultation = get_object_or_404(OPConsultation, id=consultation_id)
-    
-    if not hasattr(consultation, 'prescription'):
-        messages.error(request, 'No prescription found for this consultation')
-        return redirect('op:view_consultation', consultation_id=consultation_id)
-    
-    context = {
-        'consultation': consultation,
-        'prescription': consultation.prescription,
-        'medicines': consultation.prescription.medicines.all()
-    }
-    return render(request, 'op/print_prescription.html', context)
+def department_list(request):
+    today = timezone.localdate()
+    departments = Department.objects.filter(is_active=True).annotate(
+        doctor_count=Count('doctors', filter=Q(doctors__is_active=True), distinct=True),
+        tokens_today=Count('tokens', filter=Q(tokens__date=today), distinct=True),
+    )
+    return render(request, 'op/department_list.html', {'page_title': 'OP Departments', 'departments': departments})
+
+
+@login_required
+def department_doctors(request, dept_id):
+    department = get_object_or_404(Department, pk=dept_id)
+    today = timezone.localdate()
+    doctors = department.doctors.filter(is_active=True).select_related('user', 'specialization').annotate(
+        tokens_today=Count('tokens', filter=Q(tokens__date=today)),
+        waiting=Count('tokens', filter=Q(tokens__date=today, tokens__status__in=['WAITING', 'VITALS'])),
+    )
+    return render(request, 'op/department_doctors.html', {
+        'page_title': f'{department.name} — Doctors', 'department': department, 'doctors': doctors,
+    })
+
+
+@login_required
+def patient_history(request, patient_id):
+    patient = get_object_or_404(Patient, pk=patient_id)
+    return render(request, 'op/patient_history.html', {
+        'page_title': f'OP history — {patient.name}', 'patient': patient,
+        'consultations': patient.consultations.select_related('doctor__user', 'vital_signs')
+        .prefetch_related('prescription__medicines__medicine'),
+    })

@@ -1,54 +1,40 @@
-"""
-URL configuration for medivista project.
-
-The `urlpatterns` list routes URLs to views. For more information please see:
-    https://docs.djangoproject.com/en/5.1/topics/http/urls/
-Examples:
-Function views
-    1. Add an import:  from my_app import views
-    2. Add a URL to urlpatterns:  path('', views.home, name='home')
-Class-based views
-    1. Add an import:  from other_app.views import Home
-    2. Add a URL to urlpatterns:  path('', Home.as_view(), name='home')
-Including another URLconf
-    1. Import the include() function: from django.urls import include, path
-    2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
-"""
+"""MediVista URL configuration."""
 from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
-from django.shortcuts import redirect
 
-def redirect_to_login(request):
-    return redirect('admin_dashboard:login')
+from admin_dashboard import views as admin_views
+from core.views import home
 
 urlpatterns = [
-    # Root redirect to login
-    path('', redirect_to_login, name='home'),
-    
+    # Role-based landing page and short names used by templates
+    path('home/', home, name='home'),
+    path('login/', admin_views.login_view, name='login'),
+    path('logout/', admin_views.logout_view, name='logout'),
+
     # Django admin
     path('admin/', admin.site.urls),
-    
-    # App URLs
-    path('', include('admin_dashboard.urls')),  # Admin dashboard at root level
+
+    # Admin dashboard lives at the site root (login, dashboard, management pages)
+    path('', include('admin_dashboard.urls')),
+
+    # Department modules
     path('reception/', include('reception.urls')),
+    path('op/', include('op.urls')),
     path('doctor/', include('docter.urls')),
-    # path('nurse/', include('nurse.urls')),  # Comment out or remove this line since nurse app doesn't exist
+    path('admit/', include('admit.urls')),
+    path('icu/', include('icu.urls')),
     path('pharmacy/', include('pharmacy.urls')),
-    path('laboratory/', include('laboratory.urls')),
-    path('radiology/', include('radiology.urls')),
-    path('billing/', include('billing.urls')),
-    path('patient/', include('patient.urls')),
-    path('appointment/', include('appointment.urls')),
+    path('lab/', include('lab.urls')),
+    path('scanning/', include('scaning.urls')),
+    path('xray/', include('x_ray.urls')),
+    path('accounts/', include('accounts.urls')),
 ]
 
-# Serve media files in development
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
-    urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
 
-# Custom admin site settings
 admin.site.site_header = 'MediVista Administration'
 admin.site.site_title = 'MediVista Admin Portal'
 admin.site.index_title = 'Welcome to MediVista Administration'

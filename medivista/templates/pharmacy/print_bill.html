@@ -1,0 +1,21 @@
+{% extends 'core/print_base.html' %}
+{% load core_tags %}
+{% block title %}Bill {{ sale.bill_number }}{% endblock %}
+{% block subtitle %}Pharmacy — Cash Bill{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between small mb-2">
+    <div><strong>Bill:</strong> {{ sale.bill_number }}<br><strong>Customer:</strong> {{ sale.buyer }}{% if sale.patient %} ({{ sale.patient.patient_id }}){% endif %}</div>
+    <div class="text-end"><strong>Date:</strong> {{ sale.date|date:"d M Y, h:i A" }}<br>{% if sale.prescription %}<strong>Rx:</strong> #{{ sale.prescription.pk }} — {{ sale.prescription.doctor }}{% endif %}</div>
+</div>
+<table class="table table-sm">
+    <thead><tr><th>#</th><th>Medicine</th><th>Batch</th><th>Exp</th><th class="text-end">Qty</th><th class="text-end">MRP</th><th class="text-end">Amount</th></tr></thead>
+    <tbody>{% for i in items %}<tr><td>{{ forloop.counter }}</td><td>{{ i.medicine_batch.medicine }}</td><td>{{ i.medicine_batch.batch_number }}</td><td>{{ i.medicine_batch.expiry_date|date:"m/y" }}</td><td class="text-end">{{ i.quantity }}</td><td class="text-end">{{ i.price|money }}</td><td class="text-end">{{ i.total|money }}</td></tr>{% endfor %}</tbody>
+    <tfoot>
+        <tr><td colspan="6" class="text-end">Total</td><td class="text-end">{{ sale.total_amount|money }}</td></tr>
+        {% if sale.discount %}<tr><td colspan="6" class="text-end">Discount</td><td class="text-end">− {{ sale.discount|money }}</td></tr>{% endif %}
+        <tr><th colspan="6" class="text-end">Net payable</th><th class="text-end">{{ sale.net_amount|money }}</th></tr>
+        <tr><td colspan="6" class="text-end">Paid ({{ sale.get_payment_type_display }})</td><td class="text-end">{{ sale.paid_amount|money }}</td></tr>
+    </tfoot>
+</table>
+<p class="small text-muted text-center mt-4">Medicines once sold are returnable within 7 days with this bill. Get well soon!</p>
+{% endblock %}

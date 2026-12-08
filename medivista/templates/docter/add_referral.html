@@ -1,202 +1,25 @@
-{% extends 'docter/base.html' %}
-
-{% block title %}Add Referral{% endblock %}
-{% block page_title %}New Referral Order{% endblock %}
-
-{% block content %}
-<div class="row">
-    <div class="col-md-8">
-        <div class="card">
-            <div class="card-body">
-                <form method="post" class="needs-validation" novalidate>
-                    {% csrf_token %}
-                    
-                    <!-- Referral Type -->
-                    <div class="mb-4">
-                        <label class="form-label">Referral Type</label>
-                        <div class="row">
-                            {% for value, label in referral_types %}
-                            <div class="col-md-4 mb-2">
-                                <div class="form-check">
-                                    <input class="form-check-input" type="radio" name="referral_type" 
-                                           id="type{{ value }}" value="{{ value }}" required>
-                                    <label class="form-check-label" for="type{{ value }}">
-                                        <i class="fas {% if value == 'XRAY' %}fa-x-ray
-                                                     {% elif value == 'SCAN' %}fa-microscope
-                                                     {% elif value == 'LAB' %}fa-flask
-                                                     {% elif value == 'ADMIT' %}fa-procedures
-                                                     {% else %}fa-hospital{% endif %} me-2"></i>
-                                        {{ label }}
-                                    </label>
-                                </div>
-                            </div>
-                            {% endfor %}
-                            <div class="invalid-feedback">
-                                Please select a referral type.
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Specific Test Selection -->
-                    <div id="testSelection" class="mb-4" style="display: none;">
-                        <label for="specific_test" class="form-label">Select Test</label>
-                        <select class="form-select" id="specific_test" name="specific_test">
-                            <option value="">Choose test...</option>
-                            <!-- X-Ray Tests -->
-                            <div id="xrayTests" style="display: none;">
-                                <option value="CHEST" data-type="XRAY" data-fee="500">Chest X-Ray</option>
-                                <option value="SKULL" data-type="XRAY" data-fee="600">Skull X-Ray</option>
-                                <option value="SPINE" data-type="XRAY" data-fee="800">Spine X-Ray</option>
-                            </div>
-                            <!-- Scan Tests -->
-                            <div id="scanTests" style="display: none;">
-                                <option value="CT" data-type="SCAN" data-fee="2000">CT Scan</option>
-                                <option value="MRI" data-type="SCAN" data-fee="5000">MRI Scan</option>
-                                <option value="USG" data-type="SCAN" data-fee="1000">Ultrasound</option>
-                            </div>
-                        </select>
-                        <div class="invalid-feedback">
-                            Please select a specific test.
-                        </div>
-                    </div>
-
-                    <!-- Fee Display -->
-                    <div id="feeDisplay" class="mb-4" style="display: none;">
-                        <label class="form-label">Test Fee</label>
-                        <div class="input-group">
-                            <span class="input-group-text">₹</span>
-                            <input type="number" class="form-control" id="fee" name="fee" readonly>
-                        </div>
-                    </div>
-
-                    <!-- Referral Notes -->
-                    <div class="mb-4">
-                        <label for="referral_notes" class="form-label">Referral Notes</label>
-                        <textarea class="form-control" id="referral_notes" name="referral_notes" 
-                                rows="4" required></textarea>
-                        <div class="invalid-feedback">
-                            Please provide referral notes.
-                        </div>
-                        <div class="form-text">
-                            Include clinical findings, reason for referral, and any specific instructions.
-                        </div>
-                    </div>
-
-                    <!-- Submit Buttons -->
-                    <div class="d-flex justify-content-end gap-2">
-                        <a href="{% url 'docter:consultation_detail' consultation.id %}" class="btn btn-secondary">
-                            <i class="fas fa-times me-1"></i> Cancel
-                        </a>
-                        <button type="submit" class="btn btn-primary">
-                            <i class="fas fa-paper-plane me-1"></i> Create Referral
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <!-- Previous Referrals -->
-    <div class="col-md-4">
-        <div class="card">
-            <div class="card-header bg-info text-white">
-                <h5 class="mb-0">
-                    <i class="fas fa-history me-2"></i>Previous Referrals
-                </h5>
-            </div>
-            <div class="card-body">
-                <div class="consultation-history">
-                    {% for prev_consultation in patient_history %}
-                    {% for referral in prev_consultation.referralorder_set.all %}
-                    <div class="mb-4">
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <span class="badge bg-primary">{{ referral.ordered_date|date:"d M Y" }}</span>
-                            <span class="badge {% if referral.is_completed %}bg-success{% else %}bg-warning{% endif %}">
-                                {% if referral.is_completed %}Completed{% else %}Pending{% endif %}
-                            </span>
-                        </div>
-                        <div class="card bg-light">
-                            <div class="card-body py-2">
-                                <h6 class="mb-1">
-                                    <i class="fas {% if referral.referral_type == 'XRAY' %}fa-x-ray
-                                                 {% elif referral.referral_type == 'SCAN' %}fa-microscope
-                                                 {% elif referral.referral_type == 'LAB' %}fa-flask
-                                                 {% elif referral.referral_type == 'ADMIT' %}fa-procedures
-                                                 {% else %}fa-hospital{% endif %} me-2"></i>
-                                    {{ referral.get_referral_type_display }}
-                                </h6>
-                                <p class="mb-0 small text-muted">{{ referral.referral_notes }}</p>
-                            </div>
-                        </div>
-                    </div>
-                    {% endfor %}
-                    {% empty %}
-                    <p class="text-center text-muted">No previous referrals found</p>
-                    {% endfor %}
-                </div>
-            </div>
-        </div>
-    </div>
+{% extends 'core/form.html' %}
+{% block before_form %}
+<div class="alert alert-light border small">
+    <i class="fas fa-info-circle me-1"></i><strong>Lab / X-Ray / Scanning</strong> referrals create a pending test in that department's worklist.
+    <strong>Admission / ICU</strong> referrals appear when staff create the admission.
 </div>
 {% endblock %}
-
+{% block extra_fields %}
+<div class="mb-3" id="scan-type-row" style="display:none">
+    <label class="form-label">Scan type</label>
+    <select name="scan_type" class="form-select">{% for v, l in scan_types %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
+</div>
+{% endblock %}
 {% block extra_scripts %}
 <script>
-    // Form validation
-    (function () {
-        'use strict'
-        var forms = document.querySelectorAll('.needs-validation')
-        Array.prototype.slice.call(forms)
-            .forEach(function (form) {
-                form.addEventListener('submit', function (event) {
-                    if (!form.checkValidity()) {
-                        event.preventDefault()
-                        event.stopPropagation()
-                    }
-                    form.classList.add('was-validated')
-                }, false)
-            })
-    })()
-
-    // Show/hide test selection based on referral type
-    document.querySelectorAll('input[name="referral_type"]').forEach(radio => {
-        radio.addEventListener('change', function() {
-            const testSelection = document.getElementById('testSelection')
-            const specificTest = document.getElementById('specific_test')
-            const feeDisplay = document.getElementById('feeDisplay')
-            
-            if (this.value === 'XRAY' || this.value === 'SCAN') {
-                testSelection.style.display = 'block'
-                specificTest.required = true
-                
-                // Show relevant test options
-                specificTest.querySelectorAll('option').forEach(option => {
-                    if (option.dataset.type === this.value || !option.dataset.type) {
-                        option.style.display = ''
-                    } else {
-                        option.style.display = 'none'
-                    }
-                })
-            } else {
-                testSelection.style.display = 'none'
-                feeDisplay.style.display = 'none'
-                specificTest.required = false
-            }
-        })
-    })
-
-    // Update fee display
-    document.getElementById('specific_test').addEventListener('change', function() {
-        const feeDisplay = document.getElementById('feeDisplay')
-        const feeInput = document.getElementById('fee')
-        const selectedOption = this.options[this.selectedIndex]
-        
-        if (selectedOption.dataset.fee) {
-            feeInput.value = selectedOption.dataset.fee
-            feeDisplay.style.display = 'block'
-        } else {
-            feeDisplay.style.display = 'none'
-        }
-    })
+(function () {
+    const type = document.getElementById('id_referral_type');
+    const row = document.getElementById('scan-type-row');
+    const name = document.getElementById('id_test_name');
+    const hints = {LAB: 'e.g. CBC, Lipid profile, HbA1c', XRAY: 'Body part, e.g. Chest PA', SCAN: 'e.g. MRI Brain', ADMIT: 'optional', ICU: 'optional'};
+    function sync() { row.style.display = type.value === 'SCAN' ? '' : 'none'; name.placeholder = hints[type.value] || ''; }
+    type.addEventListener('change', sync); sync();
+})();
 </script>
 {% endblock %}

@@ -1,214 +1,66 @@
-{% extends 'admit/base.html' %}
-
-{% block title %}Admission Details{% endblock %}
-{% block page_title %}Patient Admission Details{% endblock %}
-
+{% extends 'core/layout.html' %}
+{% load core_tags %}
 {% block content %}
-<!-- Action Buttons -->
-<div class="mb-4">
-    <div class="btn-group">
-        <a href="{% url 'admit:update_treatment' admission.id %}" class="btn btn-primary">
-            <i class="fas fa-notes-medical me-1"></i> Update Treatment
-        </a>
-        <a href="{% url 'admit:room_transfer' admission.id %}" class="btn btn-info">
-            <i class="fas fa-exchange-alt me-1"></i> Room Transfer
-        </a>
-        <a href="{% url 'admit:discharge_patient' admission.id %}" class="btn btn-warning">
-            <i class="fas fa-sign-out-alt me-1"></i> Process Discharge
-        </a>
-        <button type="button" class="btn btn-success" onclick="window.print()">
-            <i class="fas fa-print me-1"></i> Print Details
-        </button>
+{% with a=admission p=admission.patient %}
+<div class="card mb-3">
+    <div class="card-body d-flex flex-wrap gap-4 align-items-center">
+        <div><div class="small text-muted">Patient</div><a href="{% url 'reception:patient_detail' p.pk %}" class="fw-bold">{{ p.name }}</a> <span class="badge bg-light text-dark border">{{ p.patient_id }}</span></div>
+        <div><div class="small text-muted">Age / Sex</div>{{ p.age }} / {{ p.get_gender_display }}</div>
+        <div><div class="small text-muted">Room</div>{{ a.room.room_number }} ({{ a.room.room_type }})</div>
+        <div><div class="small text-muted">Doctor</div>{{ a.doctor.name }}</div>
+        <div><div class="small text-muted">Admitted</div>{{ a.admission_date|date:"d M Y, h:i A" }}</div>
+        <div><div class="small text-muted">Diet</div>{{ a.get_diet_display }}</div>
+        <div class="ms-auto">{{ a.status|status_badge:a.get_status_display }}</div>
     </div>
+    {% if p.allergies %}<div class="card-footer bg-danger-subtle text-danger small"><strong>Allergies:</strong> {{ p.allergies }}</div>{% endif %}
 </div>
-
-<!-- Status Cards -->
-<div class="row mb-4">
-    <div class="col-md-3">
-        <div class="card card-stats bg-primary text-white">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center">
-                    <div>
-                        <h6 class="card-title mb-0">Days Admitted</h6>
-                        <h3 class="mb-0">{{ days_admitted }}</h3>
-                    </div>
-                    <i class="fas fa-calendar-alt fa-2x opacity-50"></i>
-                </div>
-            </div>
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="card mb-3">
+            <div class="card-header">Clinical</div>
+            <div class="card-body"><dl class="row kv mb-0">
+                <dt class="col-sm-3">Reason</dt><dd class="col-sm-9">{{ a.reason|linebreaksbr }}</dd>
+                <dt class="col-sm-3">Diagnosis</dt><dd class="col-sm-9">{{ a.diagnosis|default:"—"|linebreaksbr }}</dd>
+                {% if a.discharge_summary %}<dt class="col-sm-3">Discharge summary</dt><dd class="col-sm-9">{{ a.discharge_summary|linebreaksbr }}</dd>{% endif %}
+            </dl></div>
         </div>
-    </div>
-    <div class="col-md-3">
-        <div class="card card-stats bg-success text-white">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center">
-                    <div>
-                        <h6 class="card-title mb-0">Daily Charge</h6>
-                        <h3 class="mb-0">₹{{ admission.daily_charge|floatformat:2 }}</h3>
-                    </div>
-                    <i class="fas fa-money-bill fa-2x opacity-50"></i>
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-3">
-        <div class="card card-stats bg-info text-white">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center">
-                    <div>
-                        <h6 class="card-title mb-0">Total Charges</h6>
-                        <h3 class="mb-0">₹{{ total_charge|floatformat:2 }}</h3>
-                    </div>
-                    <i class="fas fa-calculator fa-2x opacity-50"></i>
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-3">
-        <div class="card card-stats bg-warning text-white">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center">
-                    <div>
-                        <h6 class="card-title mb-0">Status</h6>
-                        <h3 class="mb-0">{{ admission.status }}</h3>
-                    </div>
-                    <i class="fas fa-info-circle fa-2x opacity-50"></i>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Treatment History -->
-<div class="card mb-4">
-    <div class="card-header">
-        <h5 class="mb-0">
-            <i class="fas fa-history me-2"></i>Treatment History
-        </h5>
-    </div>
-    <div class="card-body">
-        <div class="table-responsive">
-            <table class="table table-hover">
-                <thead>
-                    <tr>
-                        <th>Date</th>
-                        <th>Treatment Plan</th>
-                        <th>Instructions</th>
-                        <th>Updated By</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for treatment in treatments %}
-                    <tr>
-                        <td>{{ treatment.created_at|date:"d M Y H:i" }}</td>
-                        <td>{{ treatment.treatment_plan }}</td>
-                        <td>{{ treatment.instructions }}</td>
-                        <td>
-                            <span class="badge bg-info">
-                                {{ treatment.created_by.get_full_name }}
-                            </span>
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="4" class="text-center">No treatment records found</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center"><span>Treatments &amp; notes</span>
+                {% if a.status == 'ADMITTED' %}<a href="{% url 'admit:update_treatment' a.pk %}" class="btn btn-sm btn-module"><i class="fas fa-plus me-1"></i>Add</a>{% endif %}</div>
+            <table class="table table-sm mb-0">
+                <thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Doctor</th><th class="text-end">Cost</th></tr></thead>
+                <tbody>{% for t in treatments %}<tr><td class="small">{{ t.start_date|date:"d M H:i" }}</td><td>{{ t.get_treatment_type_display }}</td><td>{{ t.description|linebreaksbr }}{% if t.notes %}<br><small class="text-muted">{{ t.notes }}</small>{% endif %}</td><td class="small">{{ t.doctor.name }}</td><td class="text-end">{{ t.cost|money }}</td></tr>
+                {% empty %}<tr><td colspan="5" class="text-center text-muted py-3">No treatments recorded.</td></tr>{% endfor %}</tbody>
             </table>
         </div>
+        {% if transfers %}
+        <div class="card"><div class="card-header">Room transfers</div>
+            <ul class="list-group list-group-flush">{% for t in transfers %}<li class="list-group-item small">{{ t.transferred_at|date:"d M Y H:i" }}: {{ t.from_room.room_number }} → {{ t.to_room.room_number }} {% if t.reason %}— {{ t.reason }}{% endif %}</li>{% endfor %}</ul>
+        </div>
+        {% endif %}
+    </div>
+    <div class="col-lg-4">
+        <div class="card mb-3">
+            <div class="card-header">Bill {% if a.status == 'ADMITTED' %}(so far){% endif %}</div>
+            <ul class="list-group list-group-flush">
+                <li class="list-group-item d-flex justify-content-between"><span>Room ({{ a.days_admitted }} day{{ a.days_admitted|pluralize }} × {{ a.room.daily_charge|money }})</span><span>{{ a.room_charges|money }}</span></li>
+                <li class="list-group-item d-flex justify-content-between"><span>Treatments</span><span>{{ a.treatment_cost|money }}</span></li>
+                <li class="list-group-item d-flex justify-content-between fw-bold"><span>Total</span><span>{{ a.total_bill|money }}</span></li>
+                <li class="list-group-item d-flex justify-content-between"><span>Paid</span><span>{{ a.advance_paid|money }}</span></li>
+                <li class="list-group-item d-flex justify-content-between {% if a.balance_due > 0 %}text-danger{% endif %}"><span>Balance</span><span>{{ a.balance_due|money }}</span></li>
+            </ul>
+        </div>
+        <div class="card"><div class="card-body d-grid gap-2">
+            {% if a.status == 'ADMITTED' %}
+                <a href="{% url 'admit:room_transfer' a.pk %}" class="btn btn-outline-primary"><i class="fas fa-right-left me-1"></i>Room transfer</a>
+                <a href="{% url 'admit:update_diet' a.pk %}" class="btn btn-outline-primary"><i class="fas fa-utensils me-1"></i>Diet / diagnosis</a>
+                <a href="{% url 'icu:new_admission' %}?patient={{ p.pk }}" class="btn btn-outline-danger"><i class="fas fa-heart-pulse me-1"></i>Move to ICU</a>
+                <a href="{% url 'admit:discharge_patient' a.pk %}" class="btn btn-success"><i class="fas fa-right-from-bracket me-1"></i>Discharge</a>
+            {% endif %}
+            <a href="{% url 'admit:print_bill' a.pk %}" class="btn btn-outline-secondary"><i class="fas fa-file-invoice me-1"></i>Print bill</a>
+            {% if a.status == 'DISCHARGED' %}<a href="{% url 'admit:print_summary' a.pk %}" class="btn btn-outline-secondary"><i class="fas fa-file-medical me-1"></i>Discharge summary</a>{% endif %}
+        </div></div>
     </div>
 </div>
-
-<!-- Patient Details -->
-<div class="row">
-    <!-- Personal Information -->
-    <div class="col-md-6">
-        <div class="card mb-4">
-            <div class="card-header">
-                <h5 class="mb-0">
-                    <i class="fas fa-user me-2"></i>Patient Information
-                </h5>
-            </div>
-            <div class="card-body">
-                <div class="row mb-3">
-                    <div class="col-md-4"><strong>Name:</strong></div>
-                    <div class="col-md-8">{{ admission.patient.name }}</div>
-                </div>
-                <div class="row mb-3">
-                    <div class="col-md-4"><strong>Patient ID:</strong></div>
-                    <div class="col-md-8">{{ admission.patient.patient_id }}</div>
-                </div>
-                <div class="row mb-3">
-                    <div class="col-md-4"><strong>Age/Gender:</strong></div>
-                    <div class="col-md-8">{{ admission.patient.age }} / {{ admission.patient.get_gender_display }}</div>
-                </div>
-                <div class="row mb-3">
-                    <div class="col-md-4"><strong>Contact:</strong></div>
-                    <div class="col-md-8">{{ admission.patient.phone }}</div>
-                </div>
-                <div class="row mb-3">
-                    <div class="col-md-4"><strong>Address:</strong></div>
-                    <div class="col-md-8">{{ admission.patient.address }}</div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Admission Details -->
-    <div class="col-md-6">
-        <div class="card mb-4">
-            <div class="card-header">
-                <h5 class="mb-0">
-                    <i class="fas fa-hospital-user me-2"></i>Admission Details
-                </h5>
-            </div>
-            <div class="card-body">
-                <div class="row mb-3">
-                    <div class="col-md-4"><strong>Admission Date:</strong></div>
-                    <div class="col-md-8">{{ admission.admission_date|date:"d M Y H:i" }}</div>
-                </div>
-                <div class="row mb-3">
-                    <div class="col-md-4"><strong>Room Number:</strong></div>
-                    <div class="col-md-8">{{ admission.room_number }}</div>
-                </div>
-                <div class="row mb-3">
-                    <div class="col-md-4"><strong>Doctor:</strong></div>
-                    <div class="col-md-8">{{ admission.doctor.user.get_full_name }}</div>
-                </div>
-                <div class="row mb-3">
-                    <div class="col-md-4"><strong>Reason:</strong></div>
-                    <div class="col-md-8">{{ admission.reason }}</div>
-                </div>
-                {% if admission.discharge_date %}
-                <div class="row mb-3">
-                    <div class="col-md-4"><strong>Discharge Date:</strong></div>
-                    <div class="col-md-8">{{ admission.discharge_date|date:"d M Y H:i" }}</div>
-                </div>
-                {% endif %}
-            </div>
-        </div>
-    </div>
-</div>
-{% endblock %}
-
-{% block extra_scripts %}
-<script>
-    /* Print styling */
-    @media print {
-        .btn-group, .navbar, .sidebar {
-            display: none !important;
-        }
-        .main-content {
-            margin: 0 !important;
-            padding: 0 !important;
-        }
-        .card {
-            border: none !important;
-        }
-        .card-header {
-            background: none !important;
-            border: none !important;
-        }
-    }
-</script>
+{% endwith %}
 {% endblock %}

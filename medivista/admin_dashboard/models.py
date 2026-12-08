@@ -10,6 +10,9 @@ class Department(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        ordering = ['name']
+
     def __str__(self):
         return self.name
 
@@ -20,6 +23,9 @@ class Specialization(models.Model):
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['name']
 
     def __str__(self):
         return self.name
@@ -32,6 +38,9 @@ class StaffRole(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        ordering = ['name']
+
     def __str__(self):
         return self.name
 
@@ -42,6 +51,9 @@ class RoomType(models.Model):
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['name']
 
     def __str__(self):
         return self.name
@@ -54,12 +66,15 @@ class ExpenseCategory(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        ordering = ['name']
+
     def __str__(self):
         return self.name
 
 class Doctor(models.Model):
     user = models.OneToOneField(User, on_delete=models.PROTECT)
-    doctor_id = models.CharField(max_length=10, unique=True)
+    doctor_id = models.CharField(max_length=10, unique=True, editable=False)
     department = models.ForeignKey(Department, on_delete=models.PROTECT, related_name='doctors')
     specialization = models.ForeignKey(Specialization, on_delete=models.PROTECT, related_name='doctors')
     qualification = models.CharField(max_length=100)
@@ -72,12 +87,25 @@ class Doctor(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        ordering = ['user__first_name']
+
     def __str__(self):
-        return f"Dr. {self.user.get_full_name()} ({self.specialization})"
+        return f"Dr. {self.name} ({self.specialization})"
+
+    @property
+    def name(self):
+        return self.user.get_full_name() or self.user.username
+
+    def save(self, *args, **kwargs):
+        if not self.doctor_id:
+            last = Doctor.objects.order_by('-id').first()
+            self.doctor_id = f"DOC{(last.id + 1) if last else 1:04d}"
+        super().save(*args, **kwargs)
 
 class Staff(models.Model):
     user = models.OneToOneField(User, on_delete=models.PROTECT)
-    staff_id = models.CharField(max_length=10, unique=True)
+    staff_id = models.CharField(max_length=10, unique=True, editable=False)
     department = models.ForeignKey(Department, on_delete=models.PROTECT, related_name='staff_members')
     role = models.ForeignKey(StaffRole, on_delete=models.PROTECT, related_name='staff_members')
     phone = models.CharField(max_length=15)
@@ -87,7 +115,10 @@ class Staff(models.Model):
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    
+
+    class Meta:
+        ordering = ['staff_id']
+
     def __str__(self):
         return f"{self.staff_id} - {self.user.get_full_name()}"
 
@@ -99,17 +130,11 @@ class Staff(models.Model):
     def get_staff_by_role(cls, role_code):
         return cls.objects.filter(role__code=role_code, is_active=True)
 
-    def get_dashboard_url(self):
-        """Returns the appropriate dashboard URL based on role"""
-        role_urls = {
-            'RECEPTIONIST': 'reception:dashboard',
-            'DOCTOR': 'doctor:dashboard',
-            'NURSE': 'nurse:dashboard',
-            'PHARMACIST': 'pharmacy:dashboard',
-            'LAB_TECH': 'laboratory:dashboard',
-            'ADMIN': 'admin_dashboard:dashboard'
-        }
-        return role_urls.get(self.role.code, 'home')
+    def save(self, *args, **kwargs):
+        if not self.staff_id:
+            last = Staff.objects.order_by('-id').first()
+            self.staff_id = f"STF{(last.id + 1) if last else 1:04d}"
+        super().save(*args, **kwargs)
 
 class Room(models.Model):
     room_number = models.CharField(max_length=10, unique=True)
@@ -122,11 +147,26 @@ class Room(models.Model):
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    
+
+    class Meta:
+        ordering = ['room_number']
+
     def __str__(self):
         return f"{self.room_number} - {self.room_type}"
 
+    @property
+    def is_icu(self):
+        return self.room_type.code.upper() == 'ICU'
+
+    @classmethod
+    def available(cls, icu=False):
+        qs = cls.objects.filter(is_active=True, is_occupied=False).select_related('room_type')
+        return qs.filter(room_type__code__iexact='ICU') if icu else qs.exclude(room_type__code__iexact='ICU')
+
 class Expense(models.Model):
+    class Meta:
+        ordering = ['-date']
+
     title = models.CharField(max_length=100)
     department = models.ForeignKey(Department, on_delete=models.PROTECT, related_name='expenses')
     category = models.ForeignKey(ExpenseCategory, on_delete=models.PROTECT, related_name='expenses')
@@ -199,7 +239,7 @@ class DoctorReview(models.Model):
     is_public = models.BooleanField(default=False)
 
     def __str__(self):
-        return f"Review for {self.doctor.user.get_full_name()} by {self.patient.name}"
+        return f"Review for {self.doctor.name} by {self.patient.name}"
 
 class DoctorProfile(models.Model):
     doctor = models.OneToOneField(Doctor, on_delete=models.CASCADE, related_name='profile')

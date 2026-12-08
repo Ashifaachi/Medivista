@@ -1,0 +1,20 @@
+{% extends 'core/form.html' %}
+{% block before_form %}
+<div class="card mb-3"><div class="card-body d-flex flex-wrap gap-4">
+    <div><div class="small text-muted">Patient</div><strong>{{ token.patient.name }}</strong> ({{ token.patient.patient_id }})</div>
+    <div><div class="small text-muted">Age / Sex</div>{{ token.patient.age }} / {{ token.patient.get_gender_display }}</div>
+    <div><div class="small text-muted">Doctor</div>{{ token.doctor.name }}</div>
+    {% if token.patient.allergies %}<div class="text-danger"><div class="small">Allergies</div><strong>{{ token.patient.allergies }}</strong></div>{% endif %}
+</div></div>
+{% endblock %}
+{% block after_form %}
+{% if previous %}
+<div class="card mt-3">
+    <div class="card-header">Previous vitals</div>
+    <table class="table table-sm mb-0">
+        <thead><tr><th>Date</th><th>BP</th><th>Pulse</th><th>Temp</th><th>SpO₂</th><th>Weight</th></tr></thead>
+        <tbody>{% for v in previous %}<tr><td>{{ v.date|date:"d M Y H:i" }}</td><td>{{ v.blood_pressure }}</td><td>{{ v.pulse_rate }}</td><td>{{ v.temperature }}</td><td>{{ v.oxygen_saturation|default:"—" }}</td><td>{{ v.weight }}</td></tr>{% endfor %}</tbody>
+    </table>
+</div>
+{% endif %}
+{% endblock %}

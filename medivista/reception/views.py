@@ -1,282 +1,296 @@
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
+from django import forms
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
-from django.db.models import Q, Count
+from django.db.models import Count, Q
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
-from .models import Patient, Token, Appointment
-from admin_dashboard.models import Doctor, Department
-from op.models import OPDepartment, OPConsultation, OPAppointment
-from admit.models import Admission
+from django.views.decorators.http import require_POST
 
-# Create your views here.
+from admin_dashboard.models import Department, Doctor
+from core.reports import parse_date
+from core.views import GenericCreate, GenericList, GenericUpdate, model_form, style_form
+
+from .models import Appointment, Patient, Token
+
+PATIENT_FIELDS = ['first_name', 'last_name', 'date_of_birth', 'gender', 'blood_group', 'phone', 'email',
+                  'emergency_contact', 'address', 'medical_history', 'allergies']
+PatientForm = model_form(Patient, PATIENT_FIELDS)
+PatientEditForm = model_form(Patient, PATIENT_FIELDS + ['is_active'])
+
 
 @login_required
 def reception_dashboard(request):
-    """Dashboard view for reception"""
-    today = timezone.now().date()
-    
-    # Get today's statistics
-    tokens = Token.objects.filter(date=today)
-    appointments = Appointment.objects.filter(date=today)
-    
-    context = {
-        'total_tokens': tokens.count(),
-        'waiting_tokens': tokens.filter(status='WAITING').count(),
-        'completed_tokens': tokens.filter(status='COMPLETED').count(),
-        'total_appointments': appointments.count(),
-        'recent_tokens': tokens.select_related('patient', 'doctor')[:10],
-        'upcoming_appointments': appointments.filter(
-            status='SCHEDULED'
-        ).select_related('patient', 'doctor')[:5]
-    }
-    return render(request, 'reception/dashboard.html', context)
+    today = timezone.localdate()
+    tokens = Token.objects.filter(date=today).select_related('patient', 'doctor__user', 'department')
+    appointments = Appointment.objects.filter(appointment_date=today).select_related('patient', 'doctor__user')
+    return render(request, 'reception/dashboard.html', {
+        'page_title': 'Reception Dashboard',
+        'cards': [
+            ("Today's tokens", tokens.count(), 'fa-ticket'),
+            ('Waiting', tokens.filter(status='WAITING').count(), 'fa-hourglass-half'),
+            ('Completed', tokens.filter(status='COMPLETED').count(), 'fa-check-circle'),
+            ("Today's appointments", appointments.exclude(status='CANCELLED').count(), 'fa-calendar-check'),
+        ],
+        'recent_tokens': tokens.order_by('-created_at')[:10],
+        'upcoming_appointments': appointments.filter(status__in=['SCHEDULED', 'CONFIRMED']),
+        'new_patients': Patient.objects.filter(registration_date=today).count(),
+        'department_counts': tokens.values('department__name').annotate(n=Count('id')).order_by('-n'),
+    })
 
-@login_required
-def register_patient(request):
-    """View for registering new patients"""
-    if request.method == 'POST':
-        try:
-            patient = Patient(
-                name=request.POST.get('name'),
-                age=request.POST.get('age'),
-                gender=request.POST.get('gender'),
-                phone=request.POST.get('phone'),
-                emergency_contact=request.POST.get('emergency_contact'),
-                address=request.POST.get('address'),
-                blood_group=request.POST.get('blood_group'),
-                medical_history=request.POST.get('medical_history'),
-                allergies=request.POST.get('allergies'),
-                created_by=request.user
-            )
-            patient.save()
-            messages.success(request, f'Patient registered successfully with ID: {patient.patient_id}')
-            return redirect('reception:patient_detail', patient_id=patient.id)
-            
-        except Exception as e:
-            messages.error(request, f'Error registering patient: {str(e)}')
-    
-    return render(request, 'reception/register_patient.html')
 
-@login_required
-def patient_list(request):
-    """View for listing and searching patients"""
-    query = request.GET.get('q', '')
-    
-    if query:
-        patients = Patient.objects.filter(
-            Q(name__icontains=query) |
-            Q(patient_id__icontains=query) |
-            Q(phone__icontains=query)
-        )
-    else:
-        patients = Patient.objects.filter(is_active=True).order_by('-registration_date')[:50]
-    
-    context = {
-        'patients': patients,
-        'query': query
-    }
-    return render(request, 'reception/patient_list.html', context)
+# --------------------------------------------------------------------------- patients
 
-@login_required
-def generate_token(request):
-    """View for generating tokens"""
-    if request.method == 'POST':
-        try:
-            department = get_object_or_404(OPDepartment, id=request.POST.get('department'))
-            doctor = get_object_or_404(Doctor, id=request.POST.get('doctor'))
-            
-            # Check token limit for department
-            today_tokens = Token.objects.filter(
-                department=department,
-                date=timezone.now().date()
-            ).count()
-            
-            if today_tokens >= department.daily_token_limit:
-                messages.error(request, f'Token limit reached for {department.name}')
-                return redirect('reception:generate_token')
-            
-            # Generate token
-            token = Token.objects.create(
-                patient_id=request.POST.get('patient'),
-                department=department,
-                doctor=doctor,
-                token_number=today_tokens + 1,
-                priority=request.POST.get('priority', 'NORMAL'),
-                is_follow_up=request.POST.get('is_follow_up') == 'on',
-                created_by=request.user
-            )
-            
-            messages.success(request, f'Token generated successfully: {token.token_number}')
-            return redirect('reception:print_token', token_id=token.id)
-            
-        except Exception as e:
-            messages.error(request, f'Error generating token: {str(e)}')
-    
-    context = {
-        'patients': Patient.objects.filter(is_active=True),
-        'departments': OPDepartment.objects.all(),
-        'doctors': Doctor.objects.filter(is_available=True)
-    }
-    return render(request, 'reception/generate_token.html', context)
+class PatientList(GenericList):
+    model = Patient
+    page_title = 'Patients'
+    columns = [('Patient ID', 'patient_id'), ('Name', 'name'), ('Age', 'age'), ('Gender', 'gender'),
+               ('Phone', 'phone'), ('Blood', 'blood_group'), ('Registered', 'registration_date')]
+    search_fields = ['patient_id', 'first_name', 'last_name', 'phone']
+    header_actions = [('Register Patient', 'reception:register_patient', 'fa-user-plus')]
+    row_actions = [
+        ('View', 'reception:patient_detail', 'fa-eye', 'btn-outline-primary'),
+        ('Edit', 'reception:update_patient', 'fa-pen', 'btn-outline-secondary'),
+    ]
 
-@login_required
-def token_list(request):
-    """View for listing today's tokens"""
-    department = request.GET.get('department')
-    status = request.GET.get('status', 'WAITING')
-    
-    tokens = Token.objects.filter(date=timezone.now().date())
-    
-    if department:
-        tokens = tokens.filter(department=department)
-    if status:
-        tokens = tokens.filter(status=status)
-        
-    # Get token counts by department
-    department_counts = tokens.values('department')\
-        .annotate(count=Count('id'))\
-        .order_by('department')
-    
-    context = {
-        'tokens': tokens,
-        'department_counts': department_counts,
-        'departments': OPDepartment.objects.filter(is_active=True),
-        'current_department': department,
-        'current_status': status
-    }
-    return render(request, 'reception/token_list.html', context)
 
-@login_required
-def print_token(request, token_id):
-    """View for printing token slip"""
-    token = get_object_or_404(Token, id=token_id)
-    return render(request, 'reception/print_token.html', {'token': token})
+class RegisterPatient(GenericCreate):
+    model = Patient
+    form_class = PatientForm
+    page_title = 'Register Patient'
+    submit_label = 'Register'
+    back_url = reverse_lazy('reception:patient_list')
 
-@login_required
-def new_appointment(request):
-    """View for scheduling new appointments"""
-    if request.method == 'POST':
-        try:
-            date = request.POST.get('date')
-            time_slot = request.POST.get('time_slot')
-            doctor = get_object_or_404(Doctor, id=request.POST.get('doctor'))
-            
-            # Check doctor availability
-            existing_appointments = Appointment.objects.filter(
-                doctor=doctor,
-                date=date,
-                time_slot=time_slot,
-                status='SCHEDULED'
-            ).count()
-            
-            if existing_appointments >= doctor.max_appointments_per_slot:
-                messages.error(request, 'Selected time slot is full')
-                return redirect('reception:new_appointment')
-            
-            appointment = Appointment.objects.create(
-                patient_id=request.POST.get('patient'),
-                doctor=doctor,
-                date=date,
-                time_slot=time_slot,
-                reason=request.POST.get('reason'),
-                created_by=request.user
-            )
-            
-            messages.success(request, 'Appointment scheduled successfully')
-            return redirect('reception:appointment_detail', appointment_id=appointment.id)
-            
-        except Exception as e:
-            messages.error(request, f'Error scheduling appointment: {str(e)}')
-    
-    context = {
-        'patients': Patient.objects.filter(is_active=True),
-        'doctors': Doctor.objects.filter(is_available=True),
-        'time_slots': Appointment.TIME_SLOTS
-    }
-    return render(request, 'reception/new_appointment.html', context)
+    def form_valid(self, form):
+        form.instance.created_by = self.request.user
+        response = super().form_valid(form)
+        messages.info(self.request, f'Patient ID: {self.object.patient_id}')
+        return response
 
-@login_required
-def appointment_list(request):
-    """View for listing appointments"""
-    date = request.GET.get('date', timezone.now().date())
-    doctor = request.GET.get('doctor')
-    status = request.GET.get('status')
-    
-    appointments = Appointment.objects.select_related('patient', 'doctor')
-    
-    if date:
-        appointments = appointments.filter(date=date)
-    if doctor:
-        appointments = appointments.filter(doctor_id=doctor)
-    if status:
-        appointments = appointments.filter(status=status)
-    
-    context = {
-        'appointments': appointments,
-        'doctors': Doctor.objects.filter(is_available=True),
-        'selected_date': date,
-        'selected_doctor': doctor,
-        'selected_status': status
-    }
-    return render(request, 'reception/appointment_list.html', context)
+    def get_success_url(self):
+        if 'token' in self.request.POST:
+            return reverse('reception:generate_token') + f'?patient={self.object.pk}'
+        return reverse('reception:patient_detail', args=[self.object.pk])
 
-@login_required
-def update_patient(request, patient_id):
-    """View for updating patient details"""
-    patient = get_object_or_404(Patient, id=patient_id)
-    
-    if request.method == 'POST':
-        try:
-            patient.name = request.POST.get('name')
-            patient.age = request.POST.get('age')
-            patient.phone = request.POST.get('phone')
-            patient.emergency_contact = request.POST.get('emergency_contact')
-            patient.address = request.POST.get('address')
-            patient.blood_group = request.POST.get('blood_group')
-            patient.medical_history = request.POST.get('medical_history')
-            patient.allergies = request.POST.get('allergies')
-            patient.save()
-            
-            messages.success(request, 'Patient details updated successfully')
-            return redirect('reception:patient_list')
-            
-        except Exception as e:
-            messages.error(request, f'Error updating patient details: {str(e)}')
-    
-    return render(request, 'reception/update_patient.html', {'patient': patient})
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx['submit_label'] = 'Register'
+        ctx['extra_submit'] = ('token', 'Register & Generate Token')
+        return ctx
+
+    template_name = 'reception/register_patient.html'
+
+
+class UpdatePatient(GenericUpdate):
+    model = Patient
+    form_class = PatientEditForm
+    page_title = 'Update Patient'
+    pk_url_kwarg = 'patient_id'
+
+    def get_success_url(self):
+        return reverse('reception:patient_detail', args=[self.object.pk])
+
 
 @login_required
 def patient_detail(request, patient_id):
-    """View for displaying patient details"""
     patient = get_object_or_404(Patient, pk=patient_id)
-    
-    # Get patient's medical history
-    consultations = OPConsultation.objects.filter(
-        patient=patient
-    ).select_related('doctor', 'department').order_by('-consultation_date')
-    
-    admissions = Admission.objects.filter(
-        patient=patient
-    ).select_related('doctor', 'room').order_by('-admission_date')
-    
-    appointments = OPAppointment.objects.filter(
-        patient=patient
-    ).select_related('doctor').order_by('-appointment_date')
-    
-    # Get latest vitals
-    latest_vitals = None
-    latest_consultation = consultations.first()
-    if latest_consultation:
-        latest_vitals = latest_consultation.vitals
-    
-    context = {
+    return render(request, 'reception/patient_detail.html', {
+        'page_title': patient.name,
         'patient': patient,
-        'consultations': consultations,
-        'admissions': admissions,
-        'appointments': appointments,
-        'latest_vitals': latest_vitals,
-        'total_visits': consultations.count(),
-        'total_admissions': admissions.count()
-    }
-    return render(request, 'reception/patient_detail.html', context)
+        'tokens': patient.tokens.select_related('doctor__user', 'department')[:20],
+        'consultations': patient.consultations.select_related('doctor__user')[:20],
+        'vitals': patient.vitals.all()[:5],
+        'lab_tests': patient.lab_tests.all()[:20],
+        'xray_tests': patient.xray_tests.all()[:20],
+        'scan_tests': patient.scan_tests.all()[:20],
+        'admissions': patient.admissions.select_related('room', 'doctor__user'),
+        'icu_admissions': patient.icu_admissions.select_related('room', 'doctor__user'),
+        'appointments': patient.appointments.select_related('doctor__user')[:20],
+        'sales': patient.pharmacy_sales.all()[:20],
+    })
+
+
+# --------------------------------------------------------------------------- tokens
+
+class TokenForm(forms.ModelForm):
+    class Meta:
+        model = Token
+        fields = ['patient', 'department', 'doctor', 'fee', 'priority', 'is_followup', 'is_paid']
+        labels = {'is_paid': 'Fee collected', 'is_followup': 'Follow-up visit'}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['patient'].queryset = Patient.objects.filter(is_active=True)
+        self.fields['department'].queryset = Department.objects.filter(is_active=True)
+        self.fields['doctor'].queryset = Doctor.objects.filter(is_active=True).select_related('user', 'specialization')
+        style_form(self)
+
+    def clean(self):
+        cleaned = super().clean()
+        doctor, department = cleaned.get('doctor'), cleaned.get('department')
+        if doctor and department and doctor.department_id != department.id:
+            self.add_error('doctor', f'{doctor} is not in {department}.')
+        if department and Token.get_next_token_number(department) is None:
+            raise ValidationError(f'The daily token limit for {department} has been reached.')
+        return cleaned
+
+
+@login_required
+def generate_token(request):
+    initial = {}
+    if request.GET.get('patient'):
+        initial['patient'] = request.GET['patient']
+    if request.GET.get('doctor'):
+        doctor = Doctor.objects.filter(pk=request.GET['doctor']).first()
+        if doctor:
+            initial.update(doctor=doctor.pk, department=doctor.department_id, fee=doctor.consultation_fee)
+    form = TokenForm(request.POST or None, initial=initial)
+    if request.method == 'POST' and form.is_valid():
+        token = form.save(commit=False)
+        token.created_by = request.user
+        try:
+            token.save()
+        except ValidationError as exc:
+            messages.error(request, exc.messages[0])
+        else:
+            messages.success(request, f'Token #{token.token_number} issued for {token.department}.')
+            return redirect('reception:print_token', token_id=token.pk)
+    doctors = Doctor.objects.filter(is_active=True).select_related('user')
+    return render(request, 'reception/generate_token.html', {
+        'page_title': 'Generate OP Token', 'form': form,
+        'doctor_data': [{'id': d.id, 'dept': d.department_id, 'fee': str(d.consultation_fee)} for d in doctors],
+    })
+
+
+class TokenList(GenericList):
+    model = Token
+    page_title = "OP Tokens"
+    template_name = 'reception/token_list.html'
+    columns = [('Token', 'token_number'), ('Date', 'date'), ('Department', 'department'), ('Patient', 'patient.name'),
+               ('Patient ID', 'patient.patient_id'), ('Doctor', 'doctor.name'), ('Priority', 'priority'),
+               ('Fee', 'fee'), ('Status', 'status')]
+    search_fields = ['patient__first_name', 'patient__last_name', 'patient__patient_id']
+    status_field = 'status'
+    header_actions = [('Generate Token', 'reception:generate_token', 'fa-plus')]
+    row_actions = [('Print', 'reception:print_token', 'fa-print', 'btn-outline-secondary'),
+                   ('Cancel', 'reception:cancel_token', 'fa-ban', 'btn-outline-danger')]
+    paginate_by = 50
+
+    def get_queryset(self):
+        qs = super().get_queryset().select_related('patient', 'doctor__user', 'department')
+        self.selected_date = parse_date(self.request.GET.get('date'), timezone.localdate())
+        qs = qs.filter(date=self.selected_date)
+        if self.request.GET.get('department'):
+            qs = qs.filter(department_id=self.request.GET['department'])
+        return qs
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx['selected_date'] = self.selected_date
+        ctx['departments'] = Department.objects.filter(is_active=True)
+        ctx['current_department'] = self.request.GET.get('department', '')
+        return ctx
+
+
+@login_required
+def print_token(request, token_id):
+    token = get_object_or_404(Token.objects.select_related('patient', 'doctor__user', 'department'), pk=token_id)
+    ahead = Token.objects.filter(department=token.department, date=token.date, status='WAITING',
+                                 token_number__lt=token.token_number).count()
+    return render(request, 'reception/print_token.html', {'token': token, 'ahead': ahead})
+
+
+@login_required
+def cancel_token(request, token_id):
+    token = get_object_or_404(Token, pk=token_id)
+    if request.method == 'POST':
+        if token.status in ('COMPLETED', 'IN_PROGRESS'):
+            messages.error(request, 'This token is already with the doctor and cannot be cancelled.')
+        else:
+            token.status = 'CANCELLED'
+            token.save(update_fields=['status'])
+            messages.success(request, f'Token #{token.token_number} cancelled.')
+        return redirect('reception:token_list')
+    return render(request, 'core/confirm.html', {
+        'page_title': 'Cancel Token', 'message': f'Cancel token #{token.token_number} for {token.patient.name}?',
+        'confirm_label': 'Cancel token', 'back_url': reverse('reception:token_list'),
+    })
+
+
+# --------------------------------------------------------------------------- appointments
+
+class AppointmentForm(forms.ModelForm):
+    class Meta:
+        model = Appointment
+        fields = ['patient', 'doctor', 'appointment_date', 'appointment_time', 'reason', 'notes']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['patient'].queryset = Patient.objects.filter(is_active=True)
+        self.fields['doctor'].queryset = Doctor.objects.filter(is_active=True).select_related('user', 'specialization')
+        style_form(self)
+
+
+class AppointmentList(GenericList):
+    model = Appointment
+    page_title = 'Appointments'
+    template_name = 'reception/appointment_list.html'
+    columns = [('Date', 'appointment_date'), ('Time', 'appointment_time'), ('Patient', 'patient.name'),
+               ('Phone', 'patient.phone'), ('Doctor', 'doctor.name'), ('Reason', 'reason'), ('Status', 'status')]
+    search_fields = ['patient__first_name', 'patient__last_name', 'patient__patient_id']
+    status_field = 'status'
+    header_actions = [('New Appointment', 'reception:new_appointment', 'fa-plus')]
+    row_actions = [('Check in (token)', 'reception:appointment_checkin', 'fa-ticket', 'btn-outline-success'),
+                   ('Edit / status', 'reception:appointment_edit', 'fa-pen', 'btn-outline-secondary')]
+
+    def get_queryset(self):
+        qs = super().get_queryset().select_related('patient', 'doctor__user')
+        self.selected_date = parse_date(self.request.GET.get('date'))
+        if self.selected_date:
+            qs = qs.filter(appointment_date=self.selected_date)
+        elif not self.request.GET.get('q'):
+            qs = qs.filter(appointment_date__gte=timezone.localdate())
+        if self.request.GET.get('doctor'):
+            qs = qs.filter(doctor_id=self.request.GET['doctor'])
+        return qs
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx['selected_date'] = self.selected_date
+        ctx['doctors'] = Doctor.objects.filter(is_active=True).select_related('user')
+        ctx['current_doctor'] = self.request.GET.get('doctor', '')
+        return ctx
+
+
+class NewAppointment(GenericCreate):
+    model = Appointment
+    form_class = AppointmentForm
+    page_title = 'New Appointment'
+    success_message = 'Appointment scheduled.'
+    success_url = reverse_lazy('reception:appointment_list')
+    back_url = reverse_lazy('reception:appointment_list')
+
+    def get_initial(self):
+        return {'patient': self.request.GET.get('patient'), 'appointment_date': timezone.localdate()}
+
+
+class EditAppointment(GenericUpdate):
+    model = Appointment
+    form_class = model_form(Appointment, ['patient', 'doctor', 'appointment_date', 'appointment_time', 'status',
+                                          'reason', 'notes'])
+    page_title = 'Edit Appointment'
+    success_url = reverse_lazy('reception:appointment_list')
+    back_url = reverse_lazy('reception:appointment_list')
+
+
+@login_required
+def appointment_checkin(request, pk):
+    """Turn an appointment into an OP token for the same doctor."""
+    appointment = get_object_or_404(Appointment, pk=pk)
+    if appointment.status in ('CANCELLED', 'COMPLETED'):
+        messages.error(request, f'This appointment is {appointment.get_status_display().lower()}.')
+        return redirect('reception:appointment_list')
+    appointment.status = 'CONFIRMED'
+    appointment.save(update_fields=['status'])
+    return redirect(reverse('reception:generate_token') + f'?patient={appointment.patient_id}&doctor={appointment.doctor_id}')

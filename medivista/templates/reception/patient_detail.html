@@ -1,0 +1,127 @@
+{% extends 'core/layout.html' %}
+{% load core_tags %}
+{% block content %}
+<div class="row g-3">
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex align-items-center mb-3">
+                    <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-3" style="width:56px;height:56px"><i class="fas fa-user fa-lg text-secondary"></i></div>
+                    <div>
+                        <h5 class="mb-0">{{ patient.name }}</h5>
+                        <span class="badge bg-primary">{{ patient.patient_id }}</span>
+                        {% if not patient.is_active %}<span class="badge bg-secondary">Inactive</span>{% endif %}
+                    </div>
+                </div>
+                <dl class="row kv mb-0">
+                    <dt class="col-5">Age / Gender</dt><dd class="col-7">{{ patient.age }} yrs / {{ patient.get_gender_display }}</dd>
+                    <dt class="col-5">Date of birth</dt><dd class="col-7">{{ patient.date_of_birth|date:"d M Y" }}</dd>
+                    <dt class="col-5">Blood group</dt><dd class="col-7">{{ patient.get_blood_group_display }}</dd>
+                    <dt class="col-5">Phone</dt><dd class="col-7">{{ patient.phone }}</dd>
+                    <dt class="col-5">Emergency</dt><dd class="col-7">{{ patient.emergency_contact|default:"—" }}</dd>
+                    <dt class="col-5">Email</dt><dd class="col-7">{{ patient.email|default:"—" }}</dd>
+                    <dt class="col-5">Address</dt><dd class="col-7">{{ patient.address|linebreaksbr }}</dd>
+                    <dt class="col-5">Allergies</dt><dd class="col-7 {% if patient.allergies %}text-danger fw-semibold{% endif %}">{{ patient.allergies|default:"None recorded" }}</dd>
+                    <dt class="col-5">History</dt><dd class="col-7">{{ patient.medical_history|default:"—"|linebreaksbr }}</dd>
+                    <dt class="col-5">Registered</dt><dd class="col-7">{{ patient.registration_date|date:"d M Y" }}</dd>
+                </dl>
+            </div>
+            <div class="card-footer bg-white d-flex flex-wrap gap-2">
+                <a href="{% url 'reception:generate_token' %}?patient={{ patient.pk }}" class="btn btn-sm btn-module"><i class="fas fa-ticket me-1"></i>Token</a>
+                <a href="{% url 'reception:new_appointment' %}?patient={{ patient.pk }}" class="btn btn-sm btn-outline-primary"><i class="fas fa-calendar-plus me-1"></i>Appointment</a>
+                <a href="{% url 'reception:update_patient' patient.pk %}" class="btn btn-sm btn-outline-secondary"><i class="fas fa-pen me-1"></i>Edit</a>
+            </div>
+        </div>
+        {% if vitals %}
+        <div class="card mt-3">
+            <div class="card-header">Latest vitals</div>
+            {% with v=vitals.0 %}
+            <div class="card-body small">
+                <div class="text-muted mb-2">{{ v.date|date:"d M Y, h:i A" }}</div>
+                <div class="row g-2">
+                    <div class="col-6">BP: <strong>{{ v.blood_pressure }}</strong></div>
+                    <div class="col-6">Pulse: <strong>{{ v.pulse_rate }}</strong></div>
+                    <div class="col-6">Temp: <strong>{{ v.temperature }} °F</strong></div>
+                    <div class="col-6">SpO₂: <strong>{{ v.oxygen_saturation|default:"—" }}%</strong></div>
+                    <div class="col-6">Weight: <strong>{{ v.weight }} kg</strong></div>
+                    <div class="col-6">BMI: <strong>{{ v.bmi|default:"—" }}</strong></div>
+                </div>
+            </div>
+            {% endwith %}
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header p-0">
+                <ul class="nav nav-tabs card-header-tabs m-0 px-2 pt-2" role="tablist">
+                    <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#t-visits">Visits ({{ consultations|length }})</button></li>
+                    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#t-tokens">Tokens</button></li>
+                    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#t-tests">Diagnostics</button></li>
+                    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#t-adm">Admissions</button></li>
+                    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#t-appt">Appointments</button></li>
+                    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#t-pharm">Pharmacy</button></li>
+                </ul>
+            </div>
+            <div class="tab-content">
+                <div class="tab-pane fade show active" id="t-visits">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>Date</th><th>Doctor</th><th>Diagnosis</th><th>Status</th><th></th></tr></thead>
+                        <tbody>{% for c in consultations %}
+                            <tr><td>{{ c.consultation_date|date:"d M Y" }}</td><td>{{ c.doctor.name }}</td><td>{{ c.diagnosis|truncatechars:50|default:"—" }}</td>
+                                <td>{{ c.status|status_badge:c.get_status_display }}</td>
+                                <td class="text-end"><a href="{% url 'docter:consultation_detail' c.pk %}" class="btn btn-sm btn-outline-primary"><i class="fas fa-eye"></i></a></td></tr>
+                        {% empty %}<tr><td colspan="5" class="text-muted text-center py-3">No consultations yet.</td></tr>{% endfor %}</tbody>
+                    </table>
+                </div>
+                <div class="tab-pane fade" id="t-tokens">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>Date</th><th>Token</th><th>Department</th><th>Doctor</th><th>Fee</th><th>Status</th></tr></thead>
+                        <tbody>{% for t in tokens %}
+                            <tr><td>{{ t.date|date:"d M Y" }}</td><td>#{{ t.token_number }}</td><td>{{ t.department }}</td><td>{{ t.doctor.name }}</td><td>{{ t.fee|money }}</td><td>{{ t.status|status_badge:t.get_status_display }}</td></tr>
+                        {% empty %}<tr><td colspan="6" class="text-muted text-center py-3">No tokens.</td></tr>{% endfor %}</tbody>
+                    </table>
+                </div>
+                <div class="tab-pane fade" id="t-tests">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>Date</th><th>Type</th><th>Test</th><th>Status</th><th></th></tr></thead>
+                        <tbody>
+                        {% for t in lab_tests %}<tr><td>{{ t.test_date|date:"d M Y" }}</td><td>Lab</td><td>{{ t.test_name }}</td><td>{{ t.status|status_badge:t.get_status_display }}</td><td class="text-end"><a href="{% url 'lab:test_detail' t.pk %}" class="btn btn-sm btn-outline-primary"><i class="fas fa-eye"></i></a></td></tr>{% endfor %}
+                        {% for t in xray_tests %}<tr><td>{{ t.ordered_date|date:"d M Y" }}</td><td>X-Ray</td><td>{{ t.test_type }} ({{ t.body_part }})</td><td>{{ t.status|status_badge:t.get_status_display }}</td><td class="text-end"><a href="{% url 'x_ray:xray_detail' t.pk %}" class="btn btn-sm btn-outline-primary"><i class="fas fa-eye"></i></a></td></tr>{% endfor %}
+                        {% for t in scan_tests %}<tr><td>{{ t.test_date|date:"d M Y" }}</td><td>Scan</td><td>{{ t.get_scan_type_display }} {{ t.specific_test }}</td><td>{{ t.status|status_badge:t.get_status_display }}</td><td class="text-end"><a href="{% url 'scaning:scan_detail' t.pk %}" class="btn btn-sm btn-outline-primary"><i class="fas fa-eye"></i></a></td></tr>{% endfor %}
+                        {% if not lab_tests and not xray_tests and not scan_tests %}<tr><td colspan="5" class="text-muted text-center py-3">No diagnostic tests.</td></tr>{% endif %}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="tab-pane fade" id="t-adm">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>Admitted</th><th>Ward</th><th>Room</th><th>Doctor</th><th>Status</th><th></th></tr></thead>
+                        <tbody>
+                        {% for a in admissions %}<tr><td>{{ a.admission_date|date:"d M Y" }}</td><td>In-patient</td><td>{{ a.room.room_number }}</td><td>{{ a.doctor.name }}</td><td>{{ a.status|status_badge:a.get_status_display }}</td><td class="text-end"><a href="{% url 'admit:admission_detail' a.pk %}" class="btn btn-sm btn-outline-primary"><i class="fas fa-eye"></i></a></td></tr>{% endfor %}
+                        {% for a in icu_admissions %}<tr><td>{{ a.admission_date|date:"d M Y" }}</td><td>ICU</td><td>{{ a.room.room_number }}</td><td>{{ a.doctor.name }}</td><td>{{ a.status|status_badge:a.get_status_display }}</td><td class="text-end"><a href="{% url 'icu:admission_detail' a.pk %}" class="btn btn-sm btn-outline-primary"><i class="fas fa-eye"></i></a></td></tr>{% endfor %}
+                        {% if not admissions and not icu_admissions %}<tr><td colspan="6" class="text-muted text-center py-3">No admissions.</td></tr>{% endif %}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="tab-pane fade" id="t-appt">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>Date</th><th>Time</th><th>Doctor</th><th>Reason</th><th>Status</th></tr></thead>
+                        <tbody>{% for a in appointments %}
+                            <tr><td>{{ a.appointment_date|date:"d M Y" }}</td><td>{{ a.appointment_time|time:"h:i A" }}</td><td>{{ a.doctor.name }}</td><td>{{ a.reason|truncatechars:40 }}</td><td>{{ a.status|status_badge:a.get_status_display }}</td></tr>
+                        {% empty %}<tr><td colspan="5" class="text-muted text-center py-3">No appointments.</td></tr>{% endfor %}</tbody>
+                    </table>
+                </div>
+                <div class="tab-pane fade" id="t-pharm">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>Date</th><th>Bill</th><th>Amount</th><th></th></tr></thead>
+                        <tbody>{% for s in sales %}
+                            <tr><td>{{ s.date|date:"d M Y" }}</td><td>{{ s.bill_number }}</td><td>{{ s.net_amount|money }}</td><td class="text-end"><a href="{% url 'pharmacy:sale_detail' s.pk %}" class="btn btn-sm btn-outline-primary"><i class="fas fa-eye"></i></a></td></tr>
+                        {% empty %}<tr><td colspan="4" class="text-muted text-center py-3">No pharmacy bills.</td></tr>{% endfor %}</tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

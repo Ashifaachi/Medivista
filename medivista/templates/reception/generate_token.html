@@ -1,0 +1,38 @@
+{% extends 'core/form.html' %}
+{% block before_form %}
+<div class="alert alert-light border small"><i class="fas fa-info-circle me-1"></i>Pick the department first — the doctor list and fee fill in automatically. Not registered yet? <a href="{% url 'reception:register_patient' %}">Register the patient</a>.</div>
+{% endblock %}
+{% block extra_scripts %}
+{{ doctor_data|json_script:"doctor-data" }}
+<script>
+(function () {
+    const doctors = JSON.parse(document.getElementById('doctor-data').textContent);
+    const dept = document.getElementById('id_department');
+    const doc = document.getElementById('id_doctor');
+    const fee = document.getElementById('id_fee');
+    const allOptions = Array.from(doc.options).map(o => o.cloneNode(true));
+
+    function filterDoctors() {
+        const current = doc.value;
+        doc.innerHTML = '';
+        allOptions.forEach(function (opt) {
+            const d = doctors.find(x => String(x.id) === opt.value);
+            if (!opt.value || !dept.value || (d && String(d.dept) === dept.value)) doc.appendChild(opt.cloneNode(true));
+        });
+        doc.value = Array.from(doc.options).some(o => o.value === current) ? current : '';
+    }
+    function setFee() {
+        const d = doctors.find(x => String(x.id) === doc.value);
+        if (d && !fee.dataset.touched) fee.value = d.fee;
+    }
+    fee.addEventListener('input', () => fee.dataset.touched = '1');
+    dept.addEventListener('change', filterDoctors);
+    doc.addEventListener('change', function () {
+        const d = doctors.find(x => String(x.id) === doc.value);
+        if (d && !dept.value) { dept.value = d.dept; filterDoctors(); doc.value = String(d.id); }
+        setFee();
+    });
+    filterDoctors(); setFee();
+})();
+</script>
+{% endblock %}

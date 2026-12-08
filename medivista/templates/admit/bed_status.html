@@ -1,0 +1,23 @@
+{% extends 'core/layout.html' %}
+{% block content %}
+<div class="d-flex gap-3 mb-3 small"><span><span class="badge bg-success">&nbsp;</span> Free</span><span><span class="badge bg-danger">&nbsp;</span> Occupied</span></div>
+<div class="row g-3">
+{% for room, stay in rows %}
+    <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+        <div class="card h-100 border-2 {% if room.is_occupied %}border-danger{% else %}border-success{% endif %}">
+            <div class="card-body p-2">
+                <div class="d-flex justify-content-between"><strong>{{ room.room_number }}</strong><small class="text-muted">{{ room.floor }}</small></div>
+                <div class="small text-muted">{{ room.room_type }}</div>
+                {% if stay %}
+                    <a href="{% url detail_url stay.pk %}" class="small d-block mt-1 text-truncate">{{ stay.patient.name }}</a>
+                {% elif room.is_occupied %}
+                    <span class="small text-danger">Occupied</span>
+                {% else %}
+                    <a href="{% url new_url %}" class="small d-block mt-1 text-success">Free — admit</a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+{% empty %}<p class="text-muted">No rooms configured. An administrator can add rooms under Administration → Rooms.</p>{% endfor %}
+</div>
+{% endblock %}

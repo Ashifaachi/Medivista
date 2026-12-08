@@ -1,0 +1,43 @@
+{% extends 'core/layout.html' %}
+{% load core_tags %}
+{% block content %}
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>{{ sale.bill_number }} · {{ sale.date|date:"d M Y, h:i A" }}</span>
+                <div>
+                    <a href="{% url 'pharmacy:print_bill' sale.pk %}" class="btn btn-sm btn-outline-secondary"><i class="fas fa-print me-1"></i>Print</a>
+                    <a href="{% url 'pharmacy:process_return' sale.pk %}" class="btn btn-sm btn-outline-warning"><i class="fas fa-rotate-left me-1"></i>Return</a>
+                </div>
+            </div>
+            <table class="table mb-0">
+                <thead><tr><th>Medicine</th><th>Batch</th><th>Expiry</th><th>Qty</th><th>Returned</th><th>Price</th><th class="text-end">Total</th></tr></thead>
+                <tbody>{% for i in items %}<tr><td>{{ i.medicine_batch.medicine }}</td><td>{{ i.medicine_batch.batch_number }}</td><td>{{ i.medicine_batch.expiry_date|date:"m/Y" }}</td><td>{{ i.quantity }}</td><td>{{ i.returned_qty|default:"—" }}</td><td>{{ i.price|money }}</td><td class="text-end">{{ i.total|money }}</td></tr>{% endfor %}</tbody>
+                <tfoot>
+                    <tr><th colspan="6" class="text-end">Total</th><td class="text-end">{{ sale.total_amount|money }}</td></tr>
+                    <tr><th colspan="6" class="text-end">Discount</th><td class="text-end">− {{ sale.discount|money }}</td></tr>
+                    <tr><th colspan="6" class="text-end">Net</th><td class="text-end fw-bold">{{ sale.net_amount|money }}</td></tr>
+                    <tr><th colspan="6" class="text-end">Paid ({{ sale.get_payment_type_display }})</th><td class="text-end">{{ sale.paid_amount|money }}</td></tr>
+                    {% if sale.balance %}<tr class="table-warning"><th colspan="6" class="text-end">Balance due</th><td class="text-end">{{ sale.balance|money }}</td></tr>{% endif %}
+                </tfoot>
+            </table>
+        </div>
+        {% for r in returns %}
+        <div class="card mb-2"><div class="card-body small">
+            <strong>{{ r.return_number }}</strong> · {{ r.date|date:"d M Y H:i" }} · refund {{ r.total_amount|money }} — {{ r.reason }}
+            <ul class="mb-0">{% for it in r.items.all %}<li>{{ it.medicine_batch.medicine.name }} × {{ it.quantity }}</li>{% endfor %}</ul>
+        </div></div>
+        {% endfor %}
+    </div>
+    <div class="col-lg-4">
+        <div class="card"><div class="card-body">
+            <dl class="kv mb-0">
+                <dt>Customer</dt><dd>{% if sale.patient %}<a href="{% url 'reception:patient_detail' sale.patient.pk %}">{{ sale.patient.name }}</a> ({{ sale.patient.patient_id }}){% else %}{{ sale.buyer }}{% endif %}</dd>
+                <dt>Prescription</dt><dd>{% if sale.prescription %}Rx #{{ sale.prescription.pk }} — {{ sale.prescription.doctor }}{% else %}Over the counter{% endif %}</dd>
+                <dt>Billed by</dt><dd>{{ sale.created_by.get_full_name|default:sale.created_by.username }}</dd>
+            </dl>
+        </div></div>
+    </div>
+</div>
+{% endblock %}
