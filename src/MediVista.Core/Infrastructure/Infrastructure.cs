@@ -149,3 +149,20 @@ public static class DbExtensions
         });
     }
 }
+
+public static class InvestigationNumbers
+{
+    /// <summary>ORD + yyMMdd + 4 digits, e.g. ORD2612090001.</summary>
+    public static async Task<string> NextOrderNoAsync(NumberingService numbers, IClock clock)
+    {
+        var d = clock.Now.ToString("yyMMdd");
+        return $"ORD{d}{await numbers.NextAsync($"ORD-{d}"):D4}";
+    }
+
+    /// <summary>Lab sample (accession) number: S + yyMMdd + 4 digits.</summary>
+    public static async Task<string> NextSampleNoAsync(NumberingService numbers, IClock clock)
+    {
+        var d = clock.Now.ToString("yyMMdd");
+        return $"S{d}{await numbers.NextAsync($"SMP-{d}"):D4}";
+    }
+}

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using MediVista.Core.Data;
+using MediVista.Core.Infrastructure;
 using MediVista.Core.Services;
 using MediVista.Shared;
 using Microsoft.EntityFrameworkCore;
@@ -14,10 +15,11 @@ public class PrintService
     private readonly BillingService _billing;
     private readonly OpVisitService _visits;
     private readonly PatientService _patients;
+    private readonly InvestigationService _inv;
 
-    public PrintService(AppDbContext db, BillingService billing, OpVisitService visits, PatientService patients)
+    public PrintService(AppDbContext db, BillingService billing, OpVisitService visits, PatientService patients, InvestigationService inv)
     {
-        _db = db; _billing = billing; _visits = visits; _patients = patients;
+        _db = db; _billing = billing; _visits = visits; _patients = patients; _inv = inv;
     }
 
     private static string E(object? s) => WebUtility.HtmlEncode(s?.ToString() ?? "");
@@ -194,6 +196,83 @@ public class PrintService
             """;
         return Page("OP Sheet " + v.VisitNo, body);
     }
+
+    private string PatientBlock(PatientDto p, OrderItemDto first, string extraRight = "") => $"""
+        <table class="info">
+          <tr><td class=l>Patient</td><td class=b>{E(p.FullName)}</td><td class=l>UHID</td><td class=b>{E(p.Uhid)}</td></tr>
+          <tr><td class=l>Age / Sex</td><td>{E(p.AgeText)} / {p.Gender}</td><td class=l>Order No</td><td>{E(first.OrderNo)}</td></tr>
+          <tr><td class=l>Referred by</td><td>{E(first.DoctorName == null ? "Self" : "Dr. " + first.DoctorName)}</td><td class=l>Ordered</td><td>{first.OrderedAt:dd-MM-yyyy hh:mm tt}</td></tr>
+          {extraRight}
+        </table>
+        """;
+
+    public async Task<string> LabReportAsync(int orderId)
+    {
+        var order = await _inv.GetOrderAsync(orderId);
+        if (order.Type != InvestigationType.Laboratory) throw new BusinessException("This is not a lab order.");
+        var done = order.Items.Where(i => i.Status == OrderItemStatus.Validated).ToList();
+        if (done.Count == 0) throw new BusinessException("No validated results in this order yet.");
+        var p = await _patients.GetAsync(order.PatientId);
+        var h = await Hospital();
+        var first = done[0];
+        var sb = new StringBuilder();
+        sb.Append(Header(h)).Append("<h2>LABORATORY REPORT</h2>");
+        sb.Append(PatientBlock(p, first, $"<tr><td class=l>Sample No</td><td>{E(first.SampleNo)}</td><td class=l>Collected</td><td>{first.CollectedAt:dd-MM-yyyy hh:mm tt}</td></tr>"));
+        foreach (var item in done)
+        {
+            var sheet = await _inv.GetLabResultsAsync(item.Id);
+            sb.Append($"<h3 style='margin:12px 0 4px;color:#0b6e6e'>{E(item.TestName)} <small style='color:#666;font-weight:400'>({E(item.SampleType)})</small></h3>");
+            sb.Append("<table class='items'><tr><th style='width:38%'>Investigation</th><th>Result</th><th>Flag</th><th>Unit</th><th>Reference range</th></tr>");
+            string? section = null;
+            foreach (var r in sheet.Results.Where(r => !string.IsNullOrEmpty(r.Value)))
+            {
+                if (r.Section != section && !string.IsNullOrEmpty(r.Section))
+                    sb.Append($"<tr><td colspan=5 class=b style='background:#f6f6f6'>{E(r.Section)}</td></tr>");
+                section = r.Section;
+                var critical = r.Flag is ResultFlag.CriticalLow or ResultFlag.CriticalHigh;
+                var style = critical ? " style='color:#c00;font-weight:700'" : r.Flag != ResultFlag.None ? " class=b" : "";
+                sb.Append($"<tr><td>{E(r.Name)}</td><td{style}>{E(r.Value)}</td><td{style}>{InvestigationPrint.FlagText(r.Flag)}</td><td>{E(r.Unit)}</td><td>{E(r.ReferenceText)}</td></tr>");
+            }
+            sb.Append("</table>");
+            if (!string.IsNullOrWhiteSpace(item.Remarks)) sb.Append($"<div style='margin-top:4px'><b>Remarks:</b> {E(item.Remarks)}</div>");
+            sb.Append($"<div style='font-size:10px;color:#555;margin-top:2px'>Entered by {E(item.ResultEnteredBy)} &middot; Validated by {E(item.ValidatedBy)} on {item.ValidatedAt:dd-MM-yyyy hh:mm tt}</div>");
+        }
+        var pending = order.Items.Where(i => i.Status is not (OrderItemStatus.Validated or OrderItemStatus.Cancelled)).ToList();
+        if (pending.Count > 0)
+            sb.Append($"<div style='margin-top:10px'><i>Pending: {E(string.Join(", ", pending.Select(i => i.TestName)))}</i></div>");
+        sb.Append("<div class='foot'>H / L = above / below the reference range; * = abnormal finding. Results relate only to the sample tested. Interpret with clinical findings.</div>");
+        sb.Append("<div class='sign'><div>Lab Technician</div><div>Pathologist</div></div>");
+        sb.Append("<div class='c' style='margin-top:8px;font-size:11px'>*** End of report ***</div>");
+        return Page("Lab Report " + order.OrderNo, sb.ToString());
+    }
+
+    public async Task<string> RadiologyReportAsync(int itemId)
+    {
+        var rep = await _inv.GetRadiologyReportAsync(itemId);
+        if (rep.Item.Status != OrderItemStatus.Validated) throw new BusinessException("The report is not final yet.");
+        var p = await _patients.GetAsync(rep.Item.PatientId);
+        var h = await Hospital();
+        var body = $"""
+            {Header(h)}
+            <h2>{E(rep.Item.TestName.ToUpperInvariant())}</h2>
+            {PatientBlock(p, rep.Item, $"<tr><td class=l>Study done</td><td>{rep.Item.PerformedAt:dd-MM-yyyy hh:mm tt}</td><td class=l>Reported</td><td>{rep.Item.ValidatedAt:dd-MM-yyyy hh:mm tt}</td></tr>")}
+            {(string.IsNullOrWhiteSpace(rep.Technique) ? "" : $"<p><b>Technique:</b> {E(rep.Technique)}</p>")}
+            <p><b>Findings:</b></p><div style="white-space:pre-wrap;margin-left:10px">{E(rep.Findings)}</div>
+            <p><b>Impression:</b></p><div style="white-space:pre-wrap;margin-left:10px;font-weight:600">{E(rep.Impression)}</div>
+            <div class="sign"><div></div><div>Dr. {E(rep.Item.ValidatedBy)}<br><small>Radiologist</small></div></div>
+            <div class='c' style='margin-top:8px;font-size:11px'>*** End of report ***</div>
+            """;
+        return Page("Radiology Report " + rep.Item.OrderNo, body);
+    }
+}
+
+public static class InvestigationPrint
+{
+    public static string FlagText(ResultFlag f) => f switch
+    {
+        ResultFlag.Low => "L", ResultFlag.High => "H", ResultFlag.Abnormal => "*",
+        ResultFlag.CriticalLow => "CRITICAL L", ResultFlag.CriticalHigh => "CRITICAL H", _ => ""
+    };
 }
 
 public static class AmountInWords

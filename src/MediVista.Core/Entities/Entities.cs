@@ -215,6 +215,114 @@ public class ServiceItem : Entity
     public bool DiscountAllowed { get; set; } = true;
     public bool IsActive { get; set; } = true;
     public List<ServiceTariff> Tariffs { get; set; } = new();
+    /// <summary>Laboratory tests: e.g. "Blood (EDTA)", "Serum", "Urine".</summary>
+    [MaxLength(40)] public string? SampleType { get; set; }
+    public int? TurnaroundHours { get; set; }
+    public List<LabParameter> LabParameters { get; set; } = new();
+}
+
+// ===================================================================== Investigations
+
+/// <summary>One reported value of a lab test (e.g. Haemoglobin in CBC).</summary>
+public class LabParameter : Entity
+{
+    public int ServiceItemId { get; set; }
+    public ServiceItem ServiceItem { get; set; } = null!;
+    [MaxLength(120)] public string Name { get; set; } = "";
+    [MaxLength(30)] public string? Unit { get; set; }
+    public int SortOrder { get; set; }
+    public LabResultType ResultType { get; set; }
+    [MaxLength(300)] public string? Options { get; set; }
+    [MaxLength(300)] public string? NormalValues { get; set; }
+    public int DecimalPlaces { get; set; } = 1;
+    [MaxLength(60)] public string? Section { get; set; }
+    public bool IsActive { get; set; } = true;
+    public List<LabReferenceRange> Ranges { get; set; } = new();
+}
+
+public class LabReferenceRange
+{
+    public int Id { get; set; }
+    public int LabParameterId { get; set; }
+    public Gender? Gender { get; set; }
+    public decimal AgeFromYears { get; set; }
+    public decimal AgeToYears { get; set; } = 200;
+    public decimal? Low { get; set; }
+    public decimal? High { get; set; }
+    public decimal? CriticalLow { get; set; }
+    public decimal? CriticalHigh { get; set; }
+    [MaxLength(100)] public string? NormalText { get; set; }
+}
+
+/// <summary>A request for lab or radiology tests (from a doctor, or created by billing for walk-ins).</summary>
+public class InvestigationOrder : Entity
+{
+    [MaxLength(30)] public string OrderNo { get; set; } = "";
+    public InvestigationType Type { get; set; }
+    public int PatientId { get; set; }
+    public Patient Patient { get; set; } = null!;
+    public int? OpVisitId { get; set; }
+    public OpVisit? OpVisit { get; set; }
+    public int? DoctorId { get; set; }
+    public Doctor? Doctor { get; set; }
+    public OrderPriority Priority { get; set; }
+    [MaxLength(1000)] public string? ClinicalNotes { get; set; }
+    public DateTime OrderedAt { get; set; }
+    /// <summary>Lab accession number, given when samples are collected.</summary>
+    [MaxLength(30)] public string? SampleNo { get; set; }
+    public List<InvestigationOrderItem> Items { get; set; } = new();
+}
+
+public class InvestigationOrderItem : Entity
+{
+    public int OrderId { get; set; }
+    public InvestigationOrder Order { get; set; } = null!;
+    public int ServiceItemId { get; set; }
+    public ServiceItem ServiceItem { get; set; } = null!;
+    public OrderItemStatus Status { get; set; }
+    public int? BillId { get; set; }
+    public Bill? Bill { get; set; }
+    public int? BillItemId { get; set; }
+    /// <summary>True when billing created this test (walk-in), false when a doctor ordered it.</summary>
+    public bool CreatedFromBill { get; set; }
+    public DateTime? CollectedAt { get; set; }
+    [MaxLength(60)] public string? CollectedBy { get; set; }
+    public DateTime? PerformedAt { get; set; }
+    [MaxLength(60)] public string? PerformedBy { get; set; }
+    public DateTime? ResultEnteredAt { get; set; }
+    [MaxLength(60)] public string? ResultEnteredBy { get; set; }
+    public DateTime? ValidatedAt { get; set; }
+    [MaxLength(60)] public string? ValidatedBy { get; set; }
+    [MaxLength(300)] public string? RejectionReason { get; set; }
+    [MaxLength(1000)] public string? Remarks { get; set; }
+    // Radiology report
+    [MaxLength(1000)] public string? Technique { get; set; }
+    public string? Findings { get; set; }
+    [MaxLength(2000)] public string? Impression { get; set; }
+    public List<LabResult> Results { get; set; } = new();
+}
+
+public class LabResult
+{
+    public int Id { get; set; }
+    public int OrderItemId { get; set; }
+    public int LabParameterId { get; set; }
+    public LabParameter LabParameter { get; set; } = null!;
+    [MaxLength(200)] public string? Value { get; set; }
+    public decimal? NumericValue { get; set; }
+    public ResultFlag Flag { get; set; }
+    /// <summary>Reference range as it applied when the result was entered (kept for the report).</summary>
+    [MaxLength(100)] public string? ReferenceText { get; set; }
+}
+
+public class RadiologyTemplate : Entity
+{
+    public int? ServiceItemId { get; set; }
+    [MaxLength(120)] public string Name { get; set; } = "";
+    [MaxLength(1000)] public string? Technique { get; set; }
+    public string? Findings { get; set; }
+    [MaxLength(2000)] public string? Impression { get; set; }
+    public bool IsActive { get; set; } = true;
 }
 
 public class ServiceTariff
@@ -274,6 +382,8 @@ public class BillItem
     public decimal TaxPercent { get; set; }
     public decimal TaxAmount { get; set; }
     public decimal Amount { get; set; }
+    /// <summary>The ordered test this line bills, when billed from a doctor's order.</summary>
+    public int? OrderItemId { get; set; }
 }
 
 public class Payment : Entity

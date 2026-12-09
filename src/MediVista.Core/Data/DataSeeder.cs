@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MediVista.Core.Data;
 
-public static class DataSeeder
+public static partial class DataSeeder
 {
     public static string Hash(string password) => BCrypt.Net.BCrypt.HashPassword(password, 11);
 

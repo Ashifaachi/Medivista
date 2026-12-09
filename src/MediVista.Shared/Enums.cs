@@ -26,6 +26,21 @@ public enum PaymentMode { Cash, Card, UPI, BankTransfer, Cheque, Insurance, Adva
 
 public enum PaymentType { Receipt, Refund, AdvanceDeposit, AdvanceRefund }
 
+public enum InvestigationType { Laboratory, Radiology }
+
+public enum OrderPriority { Routine, Urgent, Stat }
+
+/// <summary>
+/// Life of one ordered test. Lab: Billed -> SampleCollected -> ResultEntered -> Validated.
+/// Radiology: Billed -> Performed -> ResultEntered (report drafted) -> Validated (report final).
+/// </summary>
+public enum OrderItemStatus { Ordered, Billed, SampleCollected, Performed, ResultEntered, Validated, Cancelled }
+
+public enum LabResultType { Numeric, Text, Option }
+
+/// <summary>Flag on a lab result compared with its reference range.</summary>
+public enum ResultFlag { None, Low, High, CriticalLow, CriticalHigh, Abnormal }
+
 /// <summary>Staff roles. Each role sees only its own modules.</summary>
 public static class Roles
 {
@@ -36,9 +51,11 @@ public static class Roles
     public const string Doctor = "Doctor";
     public const string Cashier = "Cashier";
     public const string Accountant = "Accountant";
+    public const string LabTechnician = "LabTechnician";
+    public const string Radiographer = "Radiographer";
 
     public static readonly string[] All =
-        { Admin, Manager, Receptionist, Nurse, Doctor, Cashier, Accountant };
+        { Admin, Manager, Receptionist, Nurse, Doctor, Cashier, Accountant, LabTechnician, Radiographer };
 }
 
 /// <summary>Named authorization policies shared by the API and the desktop client.</summary>
@@ -53,6 +70,12 @@ public static class Policies
     public const string BillApproval = "BillApproval"; // cancel bills, refunds, big discounts
     public const string Reports = "Reports";
     public const string PatientRead = "PatientRead";
+    public const string OrderTests = "OrderTests";     // doctors order lab / radiology tests
+    public const string Lab = "Lab";                   // sample collection, result entry
+    public const string LabValidate = "LabValidate";   // approve lab results (not one's own)
+    public const string Radiology = "Radiology";       // mark scans done, draft reports
+    public const string RadiologyReport = "RadiologyReport"; // sign radiology reports
+    public const string Investigations = "Investigations"; // read results / reports
 
     public static readonly Dictionary<string, string[]> Map = new()
     {
@@ -64,7 +87,13 @@ public static class Policies
         [Billing] = new[] { Roles.Admin, Roles.Manager, Roles.Cashier, Roles.Receptionist },
         [BillApproval] = new[] { Roles.Admin, Roles.Manager },
         [Reports] = new[] { Roles.Admin, Roles.Manager, Roles.Accountant },
-        [PatientRead] = new[] { Roles.Admin, Roles.Manager, Roles.Receptionist, Roles.Nurse, Roles.Doctor, Roles.Cashier, Roles.Accountant },
+        [PatientRead] = new[] { Roles.Admin, Roles.Manager, Roles.Receptionist, Roles.Nurse, Roles.Doctor, Roles.Cashier, Roles.Accountant, Roles.LabTechnician, Roles.Radiographer },
+        [OrderTests] = new[] { Roles.Admin, Roles.Doctor },
+        [Lab] = new[] { Roles.Admin, Roles.Manager, Roles.LabTechnician },
+        [LabValidate] = new[] { Roles.Admin, Roles.Doctor, Roles.LabTechnician },
+        [Radiology] = new[] { Roles.Admin, Roles.Manager, Roles.Radiographer, Roles.Doctor },
+        [RadiologyReport] = new[] { Roles.Admin, Roles.Doctor },
+        [Investigations] = new[] { Roles.Admin, Roles.Manager, Roles.Receptionist, Roles.Nurse, Roles.Doctor, Roles.LabTechnician, Roles.Radiographer },
     };
 
     public static bool Allows(string policy, string? role) =>

@@ -241,6 +241,13 @@ public class OpVisitService
             bill.CancelledAt = _clock.UtcNow;
         }
         visit.Status = VisitStatus.Cancelled;
+        // Tests the doctor ordered but nobody billed go with the visit; billed ones are handled through their bill.
+        foreach (var t in await _db.InvestigationOrderItems
+                     .Where(i => i.Order.OpVisitId == id && i.Status == OrderItemStatus.Ordered).ToListAsync())
+        {
+            t.Status = OrderItemStatus.Cancelled;
+            t.Remarks = "Cancelled with the OP visit";
+        }
         if (visit.AppointmentId is { } aid && await _db.Appointments.FindAsync(aid) is { } appt)
             appt.Status = AppointmentStatus.Cancelled;
         _audit.Log("Cancel", "OpVisit", id, reason);

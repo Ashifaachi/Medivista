@@ -103,5 +103,11 @@ public class PrintController : ControllerBase
     [HttpGet("prescription/{visitId:int}"), Authorize(Policy = Policies.ClinicalQueue)]
     public async Task<ContentResult> Prescription(int visitId) => Html(await _print.OpSheetAsync(visitId));
 
+    [HttpGet("lab-report/{orderId:int}"), Authorize(Policy = Policies.Investigations)]
+    public async Task<ContentResult> LabReport(int orderId) => Html(await _print.LabReportAsync(orderId));
+
+    [HttpGet("radiology-report/{itemId:int}"), Authorize(Policy = Policies.Investigations)]
+    public async Task<ContentResult> RadiologyReport(int itemId) => Html(await _print.RadiologyReportAsync(itemId));
+
     private static ContentResult Html(string html) => new() { Content = html, ContentType = "text/html; charset=utf-8", StatusCode = 200 };
 }

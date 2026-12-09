@@ -34,6 +34,7 @@ builder.Services.AddScoped<AppointmentService>();
 builder.Services.AddScoped<BillingService>();
 builder.Services.AddScoped<OpVisitService>();
 builder.Services.AddScoped<ReportService>();
+builder.Services.AddScoped<InvestigationService>();
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<PrintService>();
 
@@ -134,7 +135,12 @@ if (cfg.GetValue("Database:AutoMigrate", true))
         return;
     }
     await DataSeeder.SeedEssentialsAsync(db, cfg["Seed:AdminPassword"] ?? "Admin@123");
-    if (cfg.GetValue("Seed:DemoData", false)) await DataSeeder.SeedDemoAsync(db);
+    if (cfg.GetValue("Seed:DemoData", false))
+    {
+        await DataSeeder.SeedDemoAsync(db);
+        await DataSeeder.SeedDemoPhase2Async(db);
+    }
+    await DataSeeder.SeedInvestigationCatalogAsync(db);
 }
 
 app.UseMiddleware<ErrorHandlingMiddleware>();

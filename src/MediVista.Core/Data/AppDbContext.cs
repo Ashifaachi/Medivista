@@ -33,6 +33,12 @@ public class AppDbContext : DbContext
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<NumberSequence> NumberSequences => Set<NumberSequence>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<LabParameter> LabParameters => Set<LabParameter>();
+    public DbSet<LabReferenceRange> LabReferenceRanges => Set<LabReferenceRange>();
+    public DbSet<InvestigationOrder> InvestigationOrders => Set<InvestigationOrder>();
+    public DbSet<InvestigationOrderItem> InvestigationOrderItems => Set<InvestigationOrderItem>();
+    public DbSet<LabResult> LabResults => Set<LabResult>();
+    public DbSet<RadiologyTemplate> RadiologyTemplates => Set<RadiologyTemplate>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
@@ -82,6 +88,30 @@ public class AppDbContext : DbContext
         m.Entity<Payment>().HasOne(x => x.Patient).WithMany().OnDelete(DeleteBehavior.Restrict);
 
         m.Entity<AuditLog>().HasIndex(x => x.Timestamp);
+
+        // ---- Investigations
+        m.Entity<ServiceItem>().HasMany(x => x.LabParameters).WithOne(x => x.ServiceItem)
+            .HasForeignKey(x => x.ServiceItemId).OnDelete(DeleteBehavior.Cascade);
+        m.Entity<LabParameter>().HasIndex(x => new { x.ServiceItemId, x.SortOrder });
+        m.Entity<LabParameter>().HasMany(x => x.Ranges).WithOne().HasForeignKey(x => x.LabParameterId).OnDelete(DeleteBehavior.Cascade);
+
+        m.Entity<InvestigationOrder>().HasIndex(x => x.OrderNo).IsUnique();
+        m.Entity<InvestigationOrder>().HasIndex(x => x.SampleNo).IsUnique();
+        m.Entity<InvestigationOrder>().HasIndex(x => new { x.PatientId, x.OrderedAt });
+        m.Entity<InvestigationOrder>().HasOne(x => x.Patient).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<InvestigationOrder>().HasOne(x => x.OpVisit).WithMany().OnDelete(DeleteBehavior.SetNull);
+        m.Entity<InvestigationOrder>().HasOne(x => x.Doctor).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<InvestigationOrder>().HasMany(x => x.Items).WithOne(x => x.Order).HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
+
+        m.Entity<InvestigationOrderItem>().HasIndex(x => x.Status);
+        m.Entity<InvestigationOrderItem>().HasIndex(x => x.BillItemId);
+        m.Entity<InvestigationOrderItem>().HasOne(x => x.ServiceItem).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<InvestigationOrderItem>().HasOne(x => x.Bill).WithMany().HasForeignKey(x => x.BillId).OnDelete(DeleteBehavior.SetNull);
+        m.Entity<InvestigationOrderItem>().HasOne<BillItem>().WithMany().HasForeignKey(x => x.BillItemId).OnDelete(DeleteBehavior.SetNull);
+        m.Entity<InvestigationOrderItem>().HasMany(x => x.Results).WithOne().HasForeignKey(x => x.OrderItemId).OnDelete(DeleteBehavior.Cascade);
+
+        m.Entity<LabResult>().HasIndex(x => new { x.OrderItemId, x.LabParameterId }).IsUnique();
+        m.Entity<LabResult>().HasOne(x => x.LabParameter).WithMany().OnDelete(DeleteBehavior.Restrict);
         m.Entity<Patient>().Ignore(x => x.FullName);
     }
 

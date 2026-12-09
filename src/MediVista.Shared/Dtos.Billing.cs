@@ -74,6 +74,8 @@ public class BillItemInput
     public decimal DiscountPercent { get; set; }
     public decimal DiscountAmount { get; set; }
     public int? DoctorId { get; set; }
+    /// <summary>Bills a test the doctor ordered (lab / radiology). Empty for walk-in tests.</summary>
+    public int? OrderItemId { get; set; }
 }
 
 public class CreateBillRequest

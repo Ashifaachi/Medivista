@@ -149,6 +149,7 @@ public class BillingService
         bill.DiscountReason = r.DiscountReason?.Trim();
         await BuildItemsAsync(bill, r.Items, bill.PatientCategory);
         _audit.Log("Update", "Bill", bill.Id, $"{bill.BillNo} net {bill.NetAmount}");
+        await _db.SaveChangesAsync();   // bill items need ids before finalize links them to test orders
         if (r.Finalize) await FinalizeEntityAsync(bill);
         await _db.SaveChangesAsync();
         return await GetAsync(bill.Id);
@@ -160,7 +161,7 @@ public class BillingService
         foreach (var i in inputs)
         {
             if (i.Quantity <= 0) throw new BusinessException("Quantity must be more than zero.");
-            var item = new BillItem { Quantity = i.Quantity, DoctorId = i.DoctorId };
+            var item = new BillItem { Quantity = i.Quantity, DoctorId = i.DoctorId, OrderItemId = i.OrderItemId };
             bool discountAllowed = true;
             if (i.ServiceItemId is { } sid)
             {
@@ -232,19 +233,69 @@ public class BillingService
 
     public Task<BillDto> FinalizeAsync(int billId) => _db.InTransactionAsync(async () =>
     {
-        var bill = await _db.Bills.FirstOrDefaultAsync(b => b.Id == billId) ?? throw new NotFoundException("Bill");
+        var bill = await _db.Bills.Include(b => b.Items).FirstOrDefaultAsync(b => b.Id == billId) ?? throw new NotFoundException("Bill");
         await FinalizeEntityAsync(bill);
         await _db.SaveChangesAsync();
         return await GetAsync(billId);
     });
 
-    private Task FinalizeEntityAsync(Bill bill)
+    private async Task FinalizeEntityAsync(Bill bill)
     {
         if (bill.Status != BillStatus.Draft) throw new BusinessException("Only draft bills can be finalized.");
         bill.Status = BillStatus.Finalized;
         bill.BillDate = _clock.UtcNow;
+        await LinkInvestigationOrdersAsync(bill);
         _audit.Log("Finalize", "Bill", bill.Id, bill.BillNo);
-        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Lab / radiology lines of a finalized bill: mark the doctor's ordered test as billed, or (walk-in,
+    /// no order) create the order so the test appears on the lab / radiology worklist.
+    /// </summary>
+    private async Task LinkInvestigationOrdersAsync(Bill bill)
+    {
+        var lines = bill.Items.Where(i => i.ServiceItemId != null &&
+                                          i.Category is ServiceCategory.Laboratory or ServiceCategory.Radiology).ToList();
+        if (lines.Count == 0) return;
+        if (lines.Any(l => l.Id == 0)) throw new InvalidOperationException("Save bill items before finalizing.");
+
+        var newOrders = new Dictionary<InvestigationType, InvestigationOrder>();
+        int? visitDoctorId = bill.OpVisitId is { } vid
+            ? await _db.OpVisits.Where(v => v.Id == vid).Select(v => (int?)v.DoctorId).FirstOrDefaultAsync() : null;
+
+        foreach (var line in lines)
+        {
+            if (line.OrderItemId is { } oid)
+            {
+                var oi = await _db.InvestigationOrderItems.Include(x => x.Order).FirstOrDefaultAsync(x => x.Id == oid)
+                         ?? throw new NotFoundException("Ordered test");
+                if (oi.Order.PatientId != bill.PatientId || oi.ServiceItemId != line.ServiceItemId)
+                    throw new BusinessException($"'{line.Description}' does not match the doctor's order.");
+                if (oi.Status != OrderItemStatus.Ordered)
+                    throw new BusinessException($"'{line.Description}' is already billed or cancelled.");
+                oi.Status = OrderItemStatus.Billed;
+                oi.BillId = bill.Id;
+                oi.BillItemId = line.Id;
+                continue;
+            }
+            var type = line.Category == ServiceCategory.Laboratory ? InvestigationType.Laboratory : InvestigationType.Radiology;
+            if (!newOrders.TryGetValue(type, out var order))
+            {
+                order = new InvestigationOrder
+                {
+                    Type = type, PatientId = bill.PatientId, OpVisitId = bill.OpVisitId,
+                    DoctorId = line.DoctorId ?? visitDoctorId, OrderedAt = _clock.UtcNow,
+                    OrderNo = await InvestigationNumbers.NextOrderNoAsync(_numbers, _clock)
+                };
+                newOrders[type] = order;
+                _db.InvestigationOrders.Add(order);
+            }
+            order.Items.Add(new InvestigationOrderItem
+            {
+                ServiceItemId = line.ServiceItemId!.Value, Status = OrderItemStatus.Billed,
+                BillId = bill.Id, BillItemId = line.Id, CreatedFromBill = true
+            });
+        }
     }
 
     public Task<BillDto> AddPaymentAsync(int billId, PaymentInput input) => _db.InTransactionAsync(async () =>
@@ -309,6 +360,16 @@ public class BillingService
         if (bill.Status == BillStatus.Cancelled) throw new BusinessException("Bill is already cancelled.");
         if (bill.PaidAmount - bill.RefundedAmount != 0)
             throw new BusinessException("Refund the amount paid before cancelling this bill.");
+        var tests = await _db.InvestigationOrderItems.Include(x => x.ServiceItem)
+            .Where(x => x.BillId == bill.Id && x.Status != OrderItemStatus.Cancelled).ToListAsync();
+        if (tests.FirstOrDefault(x => x.Status != OrderItemStatus.Billed) is { } started)
+            throw new BusinessException($"Work has already started on '{started.ServiceItem.Name}' in the lab / radiology. It cannot be cancelled now.");
+        foreach (var t in tests)
+        {
+            if (t.CreatedFromBill) t.Status = OrderItemStatus.Cancelled;
+            else t.Status = OrderItemStatus.Ordered;   // the doctor's order stays open for billing again
+            t.BillId = null; t.BillItemId = null;
+        }
         bill.Status = BillStatus.Cancelled;
         bill.CancelReason = reason.Trim();
         bill.CancelledBy = _user.Username;
