@@ -1,0 +1,107 @@
+using MediVista.Core.Entities;
+using MediVista.Core.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+
+namespace MediVista.Core.Data;
+
+public class AppDbContext : DbContext
+{
+    private readonly ICurrentUser? _user;
+    private readonly IClock? _clock;
+
+    public AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? user = null, IClock? clock = null)
+        : base(options)
+    {
+        _user = user;
+        _clock = clock;
+    }
+
+    public DbSet<HospitalSetting> HospitalSettings => Set<HospitalSetting>();
+    public DbSet<Department> Departments => Set<Department>();
+    public DbSet<AppUser> Users => Set<AppUser>();
+    public DbSet<PatientCategory> PatientCategories => Set<PatientCategory>();
+    public DbSet<Doctor> Doctors => Set<Doctor>();
+    public DbSet<DoctorSchedule> DoctorSchedules => Set<DoctorSchedule>();
+    public DbSet<DoctorLeave> DoctorLeaves => Set<DoctorLeave>();
+    public DbSet<Patient> Patients => Set<Patient>();
+    public DbSet<Appointment> Appointments => Set<Appointment>();
+    public DbSet<OpVisit> OpVisits => Set<OpVisit>();
+    public DbSet<ServiceItem> ServiceItems => Set<ServiceItem>();
+    public DbSet<ServiceTariff> ServiceTariffs => Set<ServiceTariff>();
+    public DbSet<Bill> Bills => Set<Bill>();
+    public DbSet<BillItem> BillItems => Set<BillItem>();
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<NumberSequence> NumberSequences => Set<NumberSequence>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder b)
+    {
+        b.Properties<decimal>().HavePrecision(14, 2);
+    }
+
+    protected override void OnModelCreating(ModelBuilder m)
+    {
+        m.Entity<Department>().HasIndex(x => x.Code).IsUnique();
+        m.Entity<AppUser>().HasIndex(x => x.Username).IsUnique();
+        m.Entity<PatientCategory>().HasIndex(x => x.Code).IsUnique();
+        m.Entity<Doctor>().HasIndex(x => x.Code).IsUnique();
+        m.Entity<Doctor>().HasIndex(x => x.UserId).IsUnique();
+        m.Entity<Doctor>().HasMany(x => x.Schedules).WithOne().HasForeignKey(x => x.DoctorId).OnDelete(DeleteBehavior.Cascade);
+
+        m.Entity<Patient>().HasIndex(x => x.Uhid).IsUnique();
+        m.Entity<Patient>().HasIndex(x => x.Phone);
+        m.Entity<Patient>().HasIndex(x => new { x.FirstName, x.LastName });
+        m.Entity<Patient>().HasOne(x => x.PatientCategory).WithMany().OnDelete(DeleteBehavior.Restrict);
+
+        m.Entity<Appointment>().HasIndex(x => x.AppointmentNo).IsUnique();
+        m.Entity<Appointment>().HasIndex(x => new { x.DoctorId, x.Date, x.SlotTime });
+
+        m.Entity<OpVisit>().HasIndex(x => x.VisitNo).IsUnique();
+        m.Entity<OpVisit>().HasIndex(x => new { x.DoctorId, x.VisitDate, x.TokenNo }).IsUnique();
+        m.Entity<OpVisit>().HasIndex(x => new { x.PatientId, x.VisitDate });
+        m.Entity<OpVisit>().HasOne(x => x.Bill).WithMany().HasForeignKey(x => x.BillId).OnDelete(DeleteBehavior.SetNull);
+        m.Entity<OpVisit>().HasOne(x => x.Department).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<OpVisit>().HasOne(x => x.Doctor).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<OpVisit>().HasOne(x => x.Patient).WithMany().OnDelete(DeleteBehavior.Restrict);
+
+        m.Entity<ServiceItem>().HasIndex(x => x.Code).IsUnique();
+        m.Entity<ServiceItem>().HasMany(x => x.Tariffs).WithOne().HasForeignKey(x => x.ServiceItemId).OnDelete(DeleteBehavior.Cascade);
+        m.Entity<ServiceTariff>().HasIndex(x => new { x.ServiceItemId, x.PatientCategoryId }).IsUnique();
+
+        m.Entity<Bill>().HasIndex(x => x.BillNo).IsUnique();
+        m.Entity<Bill>().HasIndex(x => x.BillDate);
+        m.Entity<Bill>().HasOne(x => x.OpVisit).WithMany().HasForeignKey(x => x.OpVisitId).OnDelete(DeleteBehavior.SetNull);
+        m.Entity<Bill>().HasOne(x => x.Patient).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<Bill>().HasOne(x => x.PatientCategory).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<Bill>().HasMany(x => x.Items).WithOne().HasForeignKey(x => x.BillId).OnDelete(DeleteBehavior.Cascade);
+        m.Entity<Bill>().HasMany(x => x.Payments).WithOne(x => x.Bill).HasForeignKey(x => x.BillId).OnDelete(DeleteBehavior.Restrict);
+        m.Entity<Bill>().Ignore(x => x.Balance);
+
+        m.Entity<Payment>().HasIndex(x => x.ReceiptNo).IsUnique();
+        m.Entity<Payment>().HasIndex(x => x.ReceivedAt);
+        m.Entity<Payment>().HasOne(x => x.Patient).WithMany().OnDelete(DeleteBehavior.Restrict);
+
+        m.Entity<AuditLog>().HasIndex(x => x.Timestamp);
+        m.Entity<Patient>().Ignore(x => x.FullName);
+    }
+
+    public override Task<int> SaveChangesAsync(CancellationToken ct = default)
+    {
+        var now = _clock?.UtcNow ?? DateTime.UtcNow;
+        var who = _user?.Username;
+        foreach (var e in ChangeTracker.Entries<Entity>())
+        {
+            if (e.State == EntityState.Added)
+            {
+                e.Entity.CreatedAt = now;
+                e.Entity.CreatedBy ??= who;
+            }
+            else if (e.State == EntityState.Modified)
+            {
+                e.Entity.UpdatedAt = now;
+                e.Entity.UpdatedBy = who;
+            }
+        }
+        return base.SaveChangesAsync(ct);
+    }
+}

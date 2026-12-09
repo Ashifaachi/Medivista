@@ -1,0 +1,119 @@
+using System.Text;
+using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using MediVista.Api.Infrastructure;
+using MediVista.Core.Data;
+using MediVista.Core.Infrastructure;
+using MediVista.Core.Services;
+using MediVista.Shared;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Models;
+
+var builder = WebApplication.CreateBuilder(args);
+var cfg = builder.Configuration;
+
+// ---------- Database ----------
+var connStr = cfg.GetConnectionString("Default")
+              ?? throw new InvalidOperationException("ConnectionStrings:Default is not set.");
+builder.Services.AddDbContext<AppDbContext>(o => o.UseNpgsql(connStr, n => n.EnableRetryOnFailure(3)));
+
+// ---------- App services ----------
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
+builder.Services.AddSingleton<IClock>(new HospitalClock(cfg["Hospital:TimeZone"] ?? "Asia/Kolkata"));
+builder.Services.AddScoped<NumberingService>();
+builder.Services.AddScoped<AuditService>();
+builder.Services.AddScoped<PatientService>();
+builder.Services.AddScoped<AppointmentService>();
+builder.Services.AddScoped<BillingService>();
+builder.Services.AddScoped<OpVisitService>();
+builder.Services.AddScoped<ReportService>();
+builder.Services.AddScoped<TokenService>();
+builder.Services.AddScoped<PrintService>();
+
+// ---------- Auth ----------
+var jwtKey = cfg["Jwt:Key"];
+if (string.IsNullOrWhiteSpace(jwtKey) || jwtKey.Length < 32)
+    throw new InvalidOperationException("Jwt:Key must be set to a secret of at least 32 characters.");
+if (!builder.Environment.IsDevelopment() && jwtKey.StartsWith("CHANGE-THIS"))
+    throw new InvalidOperationException("Set a real Jwt:Key (environment variable Jwt__Key) before running in production.");
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
+{
+    o.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuer = true, ValidIssuer = cfg["Jwt:Issuer"] ?? "MediVista",
+        ValidateAudience = true, ValidAudience = cfg["Jwt:Audience"] ?? "MediVista",
+        ValidateIssuerSigningKey = true, IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+        ValidateLifetime = true, ClockSkew = TimeSpan.FromMinutes(1)
+    };
+});
+builder.Services.AddAuthorization(o =>
+{
+    foreach (var (policy, roles) in Policies.Map) o.AddPolicy(policy, p => p.RequireRole(roles));
+    o.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
+});
+
+// Brute-force protection on login: N attempts per minute per IP (default 10).
+var loginLimit = cfg.GetValue("Security:LoginAttemptsPerMinute", 10);
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = 429;
+    o.AddPolicy("login", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = loginLimit, Window = TimeSpan.FromMinutes(1) }));
+});
+
+builder.Services.AddControllers().AddJsonOptions(o =>
+    o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(c =>
+{
+    c.SwaggerDoc("v1", new OpenApiInfo { Title = "MediVista Hospital ERP API", Version = "v1" });
+    c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT",
+        Description = "Paste the token from POST /api/auth/login"
+    });
+    c.AddSecurityRequirement(new OpenApiSecurityRequirement
+    {
+        [new OpenApiSecurityScheme { Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" } }] = Array.Empty<string>()
+    });
+});
+builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
+{
+    var origins = cfg.GetSection("Cors:Origins").Get<string[]>() ?? Array.Empty<string>();
+    if (origins.Length > 0) p.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod();
+}));
+builder.Services.AddHealthChecks();
+
+var app = builder.Build();
+
+// ---------- Database migrate + seed ----------
+if (cfg.GetValue("Database:AutoMigrate", true))
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await db.Database.MigrateAsync();
+    await DataSeeder.SeedEssentialsAsync(db, cfg["Seed:AdminPassword"] ?? "Admin@123");
+    if (cfg.GetValue("Seed:DemoData", false)) await DataSeeder.SeedDemoAsync(db);
+}
+
+app.UseMiddleware<ErrorHandlingMiddleware>();
+if (cfg.GetValue("Swagger:Enabled", true))
+{
+    app.UseSwagger();
+    app.UseSwaggerUI(c => c.DocumentTitle = "MediVista API");
+}
+app.UseCors();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapControllers();
+app.MapHealthChecks("/health").AllowAnonymous();
+app.MapGet("/", () => Results.Redirect("/swagger")).AllowAnonymous().ExcludeFromDescription();
+
+app.Run();
+
+public partial class Program { }

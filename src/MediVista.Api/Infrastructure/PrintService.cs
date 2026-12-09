@@ -1,0 +1,224 @@
+using System.Net;
+using System.Text;
+using MediVista.Core.Data;
+using MediVista.Core.Services;
+using MediVista.Shared;
+using Microsoft.EntityFrameworkCore;
+
+namespace MediVista.Api.Infrastructure;
+
+/// <summary>Printable HTML for token slips, bills, receipts and OP case sheets. Opens in any browser; print with Ctrl+P.</summary>
+public class PrintService
+{
+    private readonly AppDbContext _db;
+    private readonly BillingService _billing;
+    private readonly OpVisitService _visits;
+    private readonly PatientService _patients;
+
+    public PrintService(AppDbContext db, BillingService billing, OpVisitService visits, PatientService patients)
+    {
+        _db = db; _billing = billing; _visits = visits; _patients = patients;
+    }
+
+    private static string E(object? s) => WebUtility.HtmlEncode(s?.ToString() ?? "");
+    private static string M(decimal v) => v.ToString("#,##0.00");
+
+    private async Task<HospitalSettingDto> Hospital()
+    {
+        var s = await _db.HospitalSettings.AsNoTracking().FirstAsync();
+        return new HospitalSettingDto
+        {
+            Name = s.Name, Tagline = s.Tagline, Address = s.Address, Phone = s.Phone, Email = s.Email,
+            Gstin = s.Gstin, RegistrationNo = s.RegistrationNo, ReceiptFooter = s.ReceiptFooter, Website = s.Website
+        };
+    }
+
+    private static string Page(string title, string body, string size = "A4", string extraCss = "") => $$"""
+        <!DOCTYPE html><html><head><meta charset="utf-8"><title>{{E(title)}}</title>
+        <style>
+          @page { size: {{size}}; margin: 10mm; }
+          body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 12px; color: #111; margin: 0; }
+          .hdr { text-align: center; border-bottom: 2px solid #0b6e6e; padding-bottom: 6px; margin-bottom: 8px; }
+          .hdr h1 { margin: 0; font-size: 20px; color: #0b6e6e; } .hdr div { font-size: 11px; color: #444; }
+          h2 { text-align: center; font-size: 14px; margin: 6px 0; letter-spacing: 1px; }
+          table { width: 100%; border-collapse: collapse; }
+          .info td { padding: 2px 4px; vertical-align: top; } .info td.l { color: #555; width: 15%; }
+          .items th, .items td { border: 1px solid #999; padding: 4px; } .items th { background: #e8f3f3; }
+          .r { text-align: right; } .c { text-align: center; } .b { font-weight: 600; }
+          .tot td { padding: 3px 4px; } .foot { margin-top: 18px; font-size: 11px; color: #444; }
+          .sign { margin-top: 40px; display: flex; justify-content: space-between; }
+          .stamp { border: 2px solid #c00; color: #c00; padding: 4px 10px; display: inline-block; font-weight: 700; transform: rotate(-8deg); }
+          .noprint { margin: 10px 0; text-align: center; } @media print { .noprint { display: none; } }
+          {{extraCss}}
+        </style></head><body>
+        <div class="noprint"><button onclick="window.print()" style="padding:6px 20px;font-size:14px">Print</button></div>
+        {{body}}
+        </body></html>
+        """;
+
+    private static string Header(HospitalSettingDto h) => $"""
+        <div class="hdr"><h1>{E(h.Name)}</h1>
+        {(string.IsNullOrEmpty(h.Tagline) ? "" : $"<div><i>{E(h.Tagline)}</i></div>")}
+        <div>{E(h.Address)}</div>
+        <div>{(string.IsNullOrEmpty(h.Phone) ? "" : "Ph: " + E(h.Phone))} {(string.IsNullOrEmpty(h.Email) ? "" : " | " + E(h.Email))}
+        {(string.IsNullOrEmpty(h.Gstin) ? "" : " | GSTIN: " + E(h.Gstin))}</div></div>
+        """;
+
+    public async Task<string> TokenAsync(int visitId)
+    {
+        var v = await _visits.GetAsync(visitId);
+        var h = await Hospital();
+        var room = await _db.DoctorSchedules.Where(s => s.DoctorId == v.DoctorId && s.DayOfWeek == v.VisitDate.DayOfWeek)
+            .Select(s => s.Room).FirstOrDefaultAsync();
+        var body = $"""
+            <div style="width:72mm;margin:auto;text-align:center">
+            <div class="b" style="font-size:14px">{E(h.Name)}</div>
+            <div style="font-size:11px">OP TOKEN</div><hr>
+            <div style="font-size:44px;font-weight:800;line-height:1.1">{v.TokenNo}</div>
+            <div class="b">{E(v.DoctorName)}</div><div>{E(v.DepartmentName)}{(room == null ? "" : " &middot; Room " + E(room))}</div><hr>
+            <table class="info" style="font-size:11px;text-align:left">
+              <tr><td class="l">Name</td><td class="b">{E(v.PatientName)} {(v.IsVip ? "&#9733;" : "")}</td></tr>
+              <tr><td class="l">UHID</td><td>{E(v.Uhid)}</td></tr>
+              <tr><td class="l">Age/Sex</td><td>{E(v.PatientAgeGender)}</td></tr>
+              <tr><td class="l">Visit</td><td>{E(v.VisitNo)} ({v.VisitType})</td></tr>
+              <tr><td class="l">Time</td><td>{v.VisitTime:dd-MM-yyyy hh:mm tt}</td></tr>
+              {(v.BillNo == null ? "" : $"<tr><td class=\"l\">Bill</td><td>{E(v.BillNo)}{(v.BillBalance > 0 ? $" &middot; <b>Due {M(v.BillBalance.Value)}</b>" : " &middot; Paid")}</td></tr>")}
+            </table><hr><div style="font-size:10px">Please wait for your token number to be called.</div></div>
+            """;
+        return Page("Token " + v.TokenNo, body, "80mm 120mm", "@page{margin:3mm}");
+    }
+
+    public async Task<string> BillAsync(int billId)
+    {
+        var b = await _billing.GetAsync(billId);
+        var h = await Hospital();
+        var p = await _patients.GetAsync(b.PatientId);
+        var rows = new StringBuilder();
+        int n = 1;
+        foreach (var i in b.Items)
+            rows.Append($"<tr><td class=c>{n++}</td><td>{E(i.Description)}{(i.ServiceCode == null ? "" : $" <small>[{E(i.ServiceCode)}]</small>")}</td>" +
+                        $"<td class=r>{i.Quantity:0.##}</td><td class=r>{M(i.Rate)}</td><td class=r>{M(i.DiscountAmount)}</td>" +
+                        $"<td class=r>{(i.TaxPercent > 0 ? $"{M(i.TaxAmount)} <small>({i.TaxPercent:0.##}%)</small>" : "-")}</td><td class=r>{M(i.Amount)}</td></tr>");
+        var pays = string.Join("", b.Payments.Select(x =>
+            $"<tr><td>{E(x.ReceiptNo)}</td><td>{x.ReceivedAt:dd-MM-yyyy hh:mm tt}</td><td>{x.Type}</td><td>{x.Mode}{(string.IsNullOrEmpty(x.Reference) ? "" : " / " + E(x.Reference))}</td><td class=r>{(x.Type == PaymentType.Refund ? "-" : "")}{M(x.Amount)}</td></tr>"));
+        var title = b.Status == BillStatus.Draft ? "PROFORMA / DRAFT BILL" : b.BillType switch
+        {
+            BillType.IP => "IN-PATIENT BILL", BillType.Pharmacy => "PHARMACY BILL",
+            BillType.Hospitality => "SERVICES BILL", _ => "OUT-PATIENT BILL"
+        };
+        var body = $"""
+            {Header(h)}
+            <h2>{title}</h2>
+            {(b.Status == BillStatus.Cancelled ? $"<div class=c><span class=stamp>CANCELLED</span><div>{E(b.CancelReason)}</div></div>" : "")}
+            <table class="info">
+              <tr><td class=l>Bill No</td><td class=b>{E(b.BillNo)}</td><td class=l>Date</td><td>{b.BillDate:dd-MM-yyyy hh:mm tt}</td></tr>
+              <tr><td class=l>Patient</td><td class=b>{E(p.FullName)}</td><td class=l>UHID</td><td>{E(p.Uhid)}</td></tr>
+              <tr><td class=l>Age / Sex</td><td>{E(p.AgeText)} / {p.Gender}</td><td class=l>Category</td><td>{E(b.PatientCategoryName)}</td></tr>
+              <tr><td class=l>Phone</td><td>{E(p.Phone)}</td><td class=l>Visit</td><td>{E(b.VisitNo)}</td></tr>
+            </table>
+            <table class="items" style="margin-top:8px">
+              <tr><th style="width:4%">#</th><th>Particulars</th><th style="width:7%">Qty</th><th style="width:11%">Rate</th><th style="width:11%">Discount</th><th style="width:12%">Tax</th><th style="width:13%">Amount</th></tr>
+              {rows}
+            </table>
+            <table class="tot" style="width:45%;margin-left:auto;margin-top:6px">
+              <tr><td>Gross</td><td class=r>{M(b.GrossAmount)}</td></tr>
+              <tr><td>Discount</td><td class=r>- {M(b.DiscountAmount)}</td></tr>
+              <tr><td>Tax</td><td class=r>{M(b.TaxAmount)}</td></tr>
+              <tr class=b style="border-top:1px solid #333"><td>Net Amount</td><td class=r>{M(b.NetAmount)}</td></tr>
+              <tr><td>Paid</td><td class=r>{M(b.PaidAmount)}</td></tr>
+              {(b.RefundedAmount > 0 ? $"<tr><td>Refunded</td><td class=r>- {M(b.RefundedAmount)}</td></tr>" : "")}
+              <tr class=b><td>Balance Due</td><td class=r>{M(b.Balance)}</td></tr>
+            </table>
+            <div><b>Amount in words:</b> {E(AmountInWords.Rupees(b.NetAmount))}</div>
+            {(string.IsNullOrEmpty(b.DiscountReason) ? "" : $"<div>Discount reason: {E(b.DiscountReason)}</div>")}
+            {(pays.Length == 0 ? "" : $"<h3 style='font-size:12px;margin:10px 0 4px'>Payments</h3><table class=items><tr><th>Receipt</th><th>Date</th><th>Type</th><th>Mode</th><th>Amount</th></tr>{pays}</table>")}
+            <div class="sign"><div>Prepared by: {E(b.CreatedBy)}</div><div>Authorised Signatory</div></div>
+            <div class="foot c">{E(h.ReceiptFooter)}</div>
+            """;
+        return Page("Bill " + b.BillNo, body);
+    }
+
+    public async Task<string> ReceiptAsync(int paymentId)
+    {
+        var x = await _billing.GetPaymentAsync(paymentId);
+        var h = await Hospital();
+        var title = x.Type switch
+        {
+            PaymentType.Refund => "REFUND VOUCHER", PaymentType.AdvanceDeposit => "ADVANCE RECEIPT",
+            PaymentType.AdvanceRefund => "ADVANCE REFUND VOUCHER", _ => "PAYMENT RECEIPT"
+        };
+        var body = $"""
+            <div style="width:140mm;margin:auto">
+            {Header(h)}<h2>{title}</h2>
+            <table class="info">
+              <tr><td class=l>No</td><td class=b>{E(x.ReceiptNo)}</td><td class=l>Date</td><td>{x.ReceivedAt:dd-MM-yyyy hh:mm tt}</td></tr>
+              <tr><td class=l>Patient</td><td class=b>{E(x.PatientName)}</td><td class=l>UHID</td><td>{E(x.Uhid)}</td></tr>
+              <tr><td class=l>Against</td><td>{(x.BillNo == null ? "Advance / Deposit" : "Bill " + E(x.BillNo))}</td><td class=l>Mode</td><td>{x.Mode}{(string.IsNullOrEmpty(x.Reference) ? "" : " / " + E(x.Reference))}</td></tr>
+            </table>
+            <div style="font-size:18px;margin:12px 0" class="b c">&#8377; {M(x.Amount)}</div>
+            <div class=c>{E(AmountInWords.Rupees(x.Amount))}</div>
+            {(string.IsNullOrEmpty(x.Remarks) ? "" : $"<div>Remarks: {E(x.Remarks)}</div>")}
+            <div class="sign"><div>{(x.Type is PaymentType.Refund or PaymentType.AdvanceRefund ? "Receiver's signature" : "")}</div><div>Cashier: {E(x.ReceivedBy)}</div></div>
+            </div>
+            """;
+        return Page("Receipt " + x.ReceiptNo, body, "A5 landscape");
+    }
+
+    public async Task<string> OpSheetAsync(int visitId)
+    {
+        var v = await _visits.GetAsync(visitId);
+        var p = await _patients.GetAsync(v.PatientId);
+        var h = await Hospital();
+        var doc = await _db.Doctors.AsNoTracking().FirstAsync(d => d.Id == v.DoctorId);
+        var vt = v.Vitals;
+        string Val(object? o, string unit = "") => o == null ? "____" : $"{o}{unit}";
+        var body = $"""
+            {Header(h)}
+            <table class="info">
+              <tr><td class=l>Patient</td><td class=b>{E(p.FullName)}{(p.IsVip ? " &#9733; VIP" : "")}</td><td class=l>UHID</td><td class=b>{E(p.Uhid)}</td></tr>
+              <tr><td class=l>Age / Sex</td><td>{E(p.AgeText)} / {p.Gender}</td><td class=l>Date</td><td>{v.VisitTime:dd-MM-yyyy hh:mm tt}</td></tr>
+              <tr><td class=l>Doctor</td><td>{E(v.DoctorName)}, {E(doc.Qualification)}</td><td class=l>Token / Visit</td><td>{v.TokenNo} / {E(v.VisitNo)}</td></tr>
+              <tr><td class=l>Allergies</td><td colspan=3 style="color:#c00">{E(string.IsNullOrEmpty(p.Allergies) ? "None known" : p.Allergies)}</td></tr>
+            </table>
+            <table class="items" style="margin:8px 0"><tr>
+              <td>Temp: {Val(vt?.TemperatureF, "°F")}</td><td>Pulse: {Val(vt?.Pulse, "/min")}</td><td>BP: {(vt?.BpSystolic == null ? "____" : $"{vt.BpSystolic}/{vt.BpDiastolic}")} mmHg</td>
+              <td>SpO2: {Val(vt?.SpO2, "%")}</td><td>RR: {Val(vt?.RespiratoryRate, "/min")}</td><td>Wt: {Val(vt?.WeightKg, " kg")}</td><td>BMI: {Val(vt?.Bmi)}</td>
+            </tr></table>
+            <div><b>Chief complaint:</b> {E(v.ChiefComplaint)}</div>
+            <div style="min-height:60px"><b>Diagnosis:</b> {E(v.Diagnosis)}</div>
+            <div style="min-height:80px;white-space:pre-wrap"><b>Notes:</b> {E(v.ClinicalNotes)}</div>
+            <div style="font-size:22px;font-weight:700">&#8478;</div>
+            <div style="min-height:260px;white-space:pre-wrap">{E(v.Advice)}</div>
+            <div><b>Review on:</b> {(v.FollowUpDate is { } f ? f.ToString("dd-MM-yyyy") : "________")}</div>
+            <div class="sign"><div></div><div>{E(v.DoctorName)}<br><small>Reg. No: {E(doc.RegistrationNo)}</small></div></div>
+            """;
+        return Page("OP Sheet " + v.VisitNo, body);
+    }
+}
+
+public static class AmountInWords
+{
+    private static readonly string[] Ones = { "", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten",
+        "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen" };
+    private static readonly string[] Tens = { "", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety" };
+
+    /// <summary>Indian numbering: lakh, crore.</summary>
+    public static string Rupees(decimal amount)
+    {
+        amount = Math.Round(Math.Abs(amount), 2);
+        var rupees = (long)Math.Floor(amount);
+        var paise = (int)((amount - rupees) * 100);
+        var s = rupees == 0 ? "Zero" : Words(rupees);
+        return "Rupees " + s + (paise > 0 ? " and " + Words(paise) + " Paise" : "") + " Only";
+    }
+
+    private static string Words(long n)
+    {
+        if (n < 20) return Ones[n];
+        if (n < 100) return Tens[n / 10] + (n % 10 > 0 ? " " + Ones[n % 10] : "");
+        if (n < 1000) return Ones[n / 100] + " Hundred" + (n % 100 > 0 ? " " + Words(n % 100) : "");
+        if (n < 100000) return Words(n / 1000) + " Thousand" + (n % 1000 > 0 ? " " + Words(n % 1000) : "");
+        if (n < 10000000) return Words(n / 100000) + " Lakh" + (n % 100000 > 0 ? " " + Words(n % 100000) : "");
+        return Words(n / 10000000) + " Crore" + (n % 10000000 > 0 ? " " + Words(n % 10000000) : "");
+    }
+}
