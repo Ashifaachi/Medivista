@@ -15,15 +15,15 @@ Each phase is delivered working and tested before the next one starts. The modul
 - **Admin:** masters, users and 7 roles, audit log, account lockout
 - **Online:** REST API, Docker deployment, Windows exe
 
-## Phase 2: Clinical and diagnostics
+## ✅ Phase 2: Clinical and diagnostics (done)
 
-- **EMR:** problem list, history, allergies, structured prescriptions with a drug master, templates per speciality
+- **EMR:** allergies (with a red banner), problem list with ICD-10, previous visits, structured prescriptions from a drug master, allergy check on every prescription (incl. drug classes), prescription templates per doctor or shared
 - **Laboratory (LIS):**
-  - Test master with parameters and normal ranges
-  - Sample collection with barcode, result entry, validation, report print
+  - Test master with parameters and normal / critical ranges by gender and age
+  - Sample collection with barcode labels, rejection, result entry with H/L/CRITICAL flags, validation by a second person, amend, report print
   - Machine interface (later)
-- **Radiology (RIS):** X-ray, USG, CT and MRI orders, scheduling, report templates, PACS link (later)
-- **Doctor orders:** lab and radiology orders from the consultation flow straight into the bill
+- **Radiology (RIS):** X-ray, USG, CT and MRI orders, scan booking, report templates, draft by radiographer, finalize by radiologist, report print. PACS link (later)
+- **Doctor orders:** lab and radiology orders from the consultation straight into the bill
 
 ## Phase 3: Pharmacy and inventory
 
