@@ -1,0 +1,235 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediVista.Desktop.ViewModels"
+             xmlns:s="using:MediVista.Shared"
+             xmlns:c="using:MediVista.Desktop.Views.Controls"
+             x:Class="MediVista.Desktop.Views.MastersView"
+             x:DataType="vm:MastersViewModel">
+  <DockPanel>
+    <c:MessageBar DockPanel.Dock="Top" Margin="0,0,0,8" />
+    <TabControl>
+      <!-- ============ Doctors ============ -->
+      <TabItem Header="Doctors">
+        <Grid ColumnDefinitions="360,16,*" Margin="0,10,0,0">
+          <Border Classes="card">
+            <DockPanel>
+              <Button DockPanel.Dock="Top" Classes="primary" Content="+ New doctor" Command="{Binding NewDoctorCommand}" Margin="0,0,0,8" />
+              <DataGrid ItemsSource="{Binding Doctors}" SelectedItem="{Binding SelectedDoctor}">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Code" Binding="{Binding Code, Mode=OneWay}" Width="60" />
+                  <DataGridTextColumn Header="Name" Binding="{Binding FullName, Mode=OneWay}" Width="*" />
+                  <DataGridTextColumn Header="Dept" Binding="{Binding DepartmentName, Mode=OneWay}" Width="*" />
+                  <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive, Mode=OneWay}" Width="60" />
+                </DataGrid.Columns>
+              </DataGrid>
+            </DockPanel>
+          </Border>
+          <ScrollViewer Grid.Column="2">
+            <StackPanel Spacing="12">
+              <Border Classes="card">
+                <StackPanel Spacing="8">
+                  <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="h2" Text="Doctor profile" /><Button Grid.Column="1" Classes="primary" Content="Save doctor" Command="{Binding SaveDoctorCommand}" /></Grid>
+                  <Grid ColumnDefinitions="100,10,*,10,*" RowDefinitions="Auto,Auto,Auto,Auto">
+                    <StackPanel><TextBlock Classes="label" Text="Code" /><TextBox Text="{Binding Doctor.Code}" /></StackPanel>
+                    <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Full name (without Dr.)" /><TextBox Text="{Binding Doctor.FullName}" /></StackPanel>
+                    <StackPanel Grid.Column="4"><TextBlock Classes="label" Text="Department" />
+                      <ComboBox ItemsSource="{Binding Departments}" SelectedItem="{Binding DoctorDepartment}" HorizontalAlignment="Stretch"><ComboBox.ItemTemplate><DataTemplate x:DataType="s:DepartmentDto"><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox></StackPanel>
+                    <StackPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="0,8,0,0"><TextBlock Classes="label" Text="Qualification" /><TextBox Text="{Binding Doctor.Qualification}" /></StackPanel>
+                    <StackPanel Grid.Row="1" Grid.Column="4" Margin="0,8,0,0"><TextBlock Classes="label" Text="Specialization" /><TextBox Text="{Binding Doctor.Specialization}" /></StackPanel>
+                    <StackPanel Grid.Row="2" Grid.ColumnSpan="3" Margin="0,8,0,0"><TextBlock Classes="label" Text="Medical council reg. no." /><TextBox Text="{Binding Doctor.RegistrationNo}" /></StackPanel>
+                    <StackPanel Grid.Row="2" Grid.Column="4" Margin="0,8,0,0"><TextBlock Classes="label" Text="Phone / email" /><StackPanel Orientation="Horizontal" Spacing="6"><TextBox Text="{Binding Doctor.Phone}" Width="140" /><TextBox Text="{Binding Doctor.Email}" Width="200" /></StackPanel></StackPanel>
+                    <StackPanel Grid.Row="3" Grid.ColumnSpan="5" Margin="0,8,0,0" Orientation="Horizontal" Spacing="12">
+                      <StackPanel><TextBlock Classes="label" Text="Consultation fee ₹" /><NumericUpDown Value="{Binding Doctor.ConsultationFee}" Minimum="0" FormatString="0" Width="130" /></StackPanel>
+                      <StackPanel><TextBlock Classes="label" Text="Follow-up fee ₹" /><NumericUpDown Value="{Binding Doctor.FollowUpFee}" Minimum="0" FormatString="0" Width="130" /></StackPanel>
+                      <StackPanel><TextBlock Classes="label" Text="Free follow-up (days)" /><NumericUpDown Value="{Binding Doctor.FreeFollowUpDays}" Minimum="0" FormatString="0" Width="130" /></StackPanel>
+                      <StackPanel><TextBlock Classes="label" Text="Follow-up valid (days)" /><NumericUpDown Value="{Binding Doctor.FollowUpValidDays}" Minimum="0" FormatString="0" Width="130" /></StackPanel>
+                      <StackPanel IsVisible="{Binding CanEditUsers}"><TextBlock Classes="label" Text="Login (Doctor role)" />
+                        <ComboBox ItemsSource="{Binding DoctorLogins}" SelectedItem="{Binding DoctorLogin}" Width="170"><ComboBox.ItemTemplate><DataTemplate x:DataType="s:UserDto"><TextBlock Text="{Binding FullName}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox></StackPanel>
+                      <CheckBox Content="Active" IsChecked="{Binding Doctor.IsActive}" VerticalAlignment="Bottom" />
+                    </StackPanel>
+                  </Grid>
+                </StackPanel>
+              </Border>
+              <Border Classes="card">
+                <StackPanel Spacing="6">
+                  <Grid ColumnDefinitions="*,Auto,Auto"><TextBlock Classes="h2" Text="OP schedule" /><Button Grid.Column="1" Content="Copy first row to Mon–Sat" Command="{Binding MonToSatCommand}" Margin="0,0,6,0" /><Button Grid.Column="2" Content="+ Add session" Command="{Binding AddScheduleCommand}" /></Grid>
+                  <ItemsControl ItemsSource="{Binding Schedules}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:ScheduleRow">
+                        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2">
+                          <ComboBox ItemsSource="{x:Static vm:MastersViewModel.Days}" SelectedItem="{Binding Day}" Width="130" />
+                          <TimePicker SelectedTime="{Binding Start}" MinuteIncrement="15" />
+                          <TextBlock Text="to" VerticalAlignment="Center" />
+                          <TimePicker SelectedTime="{Binding End}" MinuteIncrement="15" />
+                          <NumericUpDown Value="{Binding SlotMinutes}" Minimum="5" Maximum="120" FormatString="0' min'" Width="110" ToolTip.Tip="Slot length" />
+                          <NumericUpDown Value="{Binding MaxPatients}" Minimum="1" FormatString="0' pts'" Width="105" ToolTip.Tip="Max patients" />
+                          <TextBox Text="{Binding Room}" Watermark="Room" Width="80" />
+                          <Button Content="✕" Command="{Binding $parent[UserControl].((vm:MastersViewModel)DataContext).RemoveScheduleCommand}" CommandParameter="{Binding}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Classes="muted" FontSize="12" Text="Save the doctor after changing the schedule." />
+                </StackPanel>
+              </Border>
+              <Border Classes="card">
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="h2" Text="Leave" />
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <CalendarDatePicker SelectedDate="{Binding LeaveFrom}" Watermark="From" />
+                    <CalendarDatePicker SelectedDate="{Binding LeaveTo}" Watermark="To" />
+                    <TextBox Text="{Binding LeaveReason}" Watermark="Reason" Width="220" />
+                    <Button Content="Add leave" Command="{Binding AddLeaveCommand}" />
+                  </StackPanel>
+                  <ItemsControl ItemsSource="{Binding Leaves}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="s:DoctorLeaveDto">
+                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2">
+                          <TextBlock VerticalAlignment="Center"><Run Text="{Binding FromDate, Mode=OneWay, StringFormat='{}{0:dd-MM-yyyy}'}" /><Run Text=" → " /><Run Text="{Binding ToDate, Mode=OneWay, StringFormat='{}{0:dd-MM-yyyy}'}" /><Run Text="   " /><Run Text="{Binding Reason, Mode=OneWay}" Foreground="Gray" /></TextBlock>
+                          <Button Content="Remove" Padding="6,1" Command="{Binding $parent[UserControl].((vm:MastersViewModel)DataContext).DeleteLeaveCommand}" CommandParameter="{Binding}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+      </TabItem>
+
+      <!-- ============ Services ============ -->
+      <TabItem Header="Services &amp; tariffs">
+        <Grid ColumnDefinitions="*,16,420" Margin="0,10,0,0">
+          <Border Classes="card">
+            <DockPanel>
+              <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                <TextBox Text="{Binding ServiceFilter}" Watermark="Filter by name / code" />
+                <Button Grid.Column="1" Classes="primary" Content="+ New service" Command="{Binding NewServiceCommand}" Margin="6,0,0,0" />
+              </Grid>
+              <DataGrid ItemsSource="{Binding Services}" SelectedItem="{Binding SelectedService}">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Code" Binding="{Binding Code, Mode=OneWay}" Width="90" />
+                  <DataGridTextColumn Header="Name" Binding="{Binding Name, Mode=OneWay}" Width="*" />
+                  <DataGridTextColumn Header="Category" Binding="{Binding Category, Mode=OneWay}" Width="110" />
+                  <DataGridTextColumn Header="Rate ₹" Binding="{Binding Rate, Mode=OneWay, StringFormat='{}{0:0.00}'}" Width="85" />
+                  <DataGridTextColumn Header="Tax %" Binding="{Binding TaxPercent, Mode=OneWay, StringFormat='{}{0:0.##}'}" Width="65" />
+                  <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive, Mode=OneWay}" Width="60" />
+                </DataGrid.Columns>
+              </DataGrid>
+            </DockPanel>
+          </Border>
+          <Border Grid.Column="2" Classes="card">
+            <ScrollViewer>
+              <StackPanel Spacing="8">
+                <TextBlock Classes="h2" Text="Service" />
+                <Grid ColumnDefinitions="110,10,*"><StackPanel><TextBlock Classes="label" Text="Code" /><TextBox Text="{Binding Service.Code}" /></StackPanel><StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Name" /><TextBox Text="{Binding Service.Name}" /></StackPanel></Grid>
+                <Grid ColumnDefinitions="*,10,*">
+                  <StackPanel><TextBlock Classes="label" Text="Category" /><ComboBox ItemsSource="{x:Static vm:Lookups.ServiceCategories}" SelectedItem="{Binding Service.Category}" HorizontalAlignment="Stretch" /></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Department" /><ComboBox ItemsSource="{Binding Departments}" SelectedItem="{Binding ServiceDepartment}" HorizontalAlignment="Stretch"><ComboBox.ItemTemplate><DataTemplate x:DataType="s:DepartmentDto"><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox></StackPanel>
+                </Grid>
+                <Grid ColumnDefinitions="*,10,*,10,*">
+                  <StackPanel><TextBlock Classes="label" Text="Rate ₹ (general)" /><NumericUpDown Value="{Binding Service.Rate}" Minimum="0" FormatString="0.00" ShowButtonSpinner="False" /></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="GST %" /><NumericUpDown Value="{Binding Service.TaxPercent}" Minimum="0" Maximum="28" FormatString="0.##" ShowButtonSpinner="False" /></StackPanel>
+                  <StackPanel Grid.Column="4"><TextBlock Classes="label" Text="HSN / SAC" /><TextBox Text="{Binding Service.HsnSac}" /></StackPanel>
+                </Grid>
+                <StackPanel Orientation="Horizontal" Spacing="16"><CheckBox Content="Discount allowed" IsChecked="{Binding Service.DiscountAllowed}" /><CheckBox Content="Active" IsChecked="{Binding Service.IsActive}" /></StackPanel>
+                <TextBlock Classes="h2" Text="Special rates by patient category" Margin="0,8,0,0" />
+                <TextBlock Classes="muted" FontSize="12" Text="Leave empty to use the general rate." />
+                <ItemsControl ItemsSource="{Binding Tariffs}">
+                  <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:TariffRow"><Grid ColumnDefinitions="*,120" Margin="0,2"><TextBlock Text="{Binding CategoryName}" VerticalAlignment="Center" /><TextBox Grid.Column="1" Text="{Binding Rate}" Watermark="₹" /></Grid></DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Classes="primary" Content="Save service" Command="{Binding SaveServiceCommand}" HorizontalAlignment="Right" />
+              </StackPanel>
+            </ScrollViewer>
+          </Border>
+        </Grid>
+      </TabItem>
+
+      <!-- ============ Departments ============ -->
+      <TabItem Header="Departments">
+        <Grid ColumnDefinitions="*,16,380" Margin="0,10,0,0">
+          <Border Classes="card">
+            <DockPanel>
+              <Button DockPanel.Dock="Top" Classes="primary" Content="+ New department" Command="{Binding NewDepartmentCommand}" HorizontalAlignment="Left" Margin="0,0,0,8" />
+              <DataGrid ItemsSource="{Binding Departments}" SelectedItem="{Binding SelectedDepartment}">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Code" Binding="{Binding Code, Mode=OneWay}" Width="80" />
+                  <DataGridTextColumn Header="Name" Binding="{Binding Name, Mode=OneWay}" Width="*" />
+                  <DataGridTextColumn Header="Type" Binding="{Binding Type, Mode=OneWay}" Width="120" />
+                  <DataGridTextColumn Header="Location" Binding="{Binding Location, Mode=OneWay}" Width="*" />
+                  <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive, Mode=OneWay}" Width="60" />
+                </DataGrid.Columns>
+              </DataGrid>
+            </DockPanel>
+          </Border>
+          <Border Grid.Column="2" Classes="card">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="h2" Text="Department" />
+              <TextBlock Classes="label" Text="Code" /><TextBox Text="{Binding Department.Code}" />
+              <TextBlock Classes="label" Text="Name" /><TextBox Text="{Binding Department.Name}" />
+              <TextBlock Classes="label" Text="Type" /><ComboBox ItemsSource="{x:Static vm:Lookups.DepartmentTypes}" SelectedItem="{Binding Department.Type}" HorizontalAlignment="Stretch" />
+              <TextBlock Classes="label" Text="Location (block / floor)" /><TextBox Text="{Binding Department.Location}" />
+              <TextBlock Classes="label" Text="Extension / phone" /><TextBox Text="{Binding Department.Phone}" />
+              <CheckBox Content="Active" IsChecked="{Binding Department.IsActive}" />
+              <Button Classes="primary" Content="Save department" Command="{Binding SaveDepartmentCommand}" HorizontalAlignment="Right" />
+            </StackPanel>
+          </Border>
+        </Grid>
+      </TabItem>
+
+      <!-- ============ Categories ============ -->
+      <TabItem Header="Patient categories">
+        <Grid ColumnDefinitions="*,16,380" Margin="0,10,0,0">
+          <Border Classes="card">
+            <DockPanel>
+              <Button DockPanel.Dock="Top" Classes="primary" Content="+ New category" Command="{Binding NewCategoryCommand}" HorizontalAlignment="Left" Margin="0,0,0,8" />
+              <DataGrid ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Code" Binding="{Binding Code, Mode=OneWay}" Width="80" />
+                  <DataGridTextColumn Header="Name" Binding="{Binding Name, Mode=OneWay}" Width="*" />
+                  <DataGridTextColumn Header="Default discount %" Binding="{Binding DefaultDiscountPercent, Mode=OneWay, StringFormat='{}{0:0.##}'}" Width="150" />
+                  <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive, Mode=OneWay}" Width="60" />
+                </DataGrid.Columns>
+              </DataGrid>
+            </DockPanel>
+          </Border>
+          <Border Grid.Column="2" Classes="card">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="h2" Text="Category" />
+              <TextBlock Classes="label" Text="Code" /><TextBox Text="{Binding Category.Code}" />
+              <TextBlock Classes="label" Text="Name" /><TextBox Text="{Binding Category.Name}" />
+              <TextBlock Classes="label" Text="Default discount % (applied automatically on bills)" /><NumericUpDown Value="{Binding Category.DefaultDiscountPercent}" Minimum="0" Maximum="100" FormatString="0.##" />
+              <CheckBox Content="Active" IsChecked="{Binding Category.IsActive}" />
+              <Button Classes="primary" Content="Save category" Command="{Binding SaveCategoryCommand}" HorizontalAlignment="Right" />
+            </StackPanel>
+          </Border>
+        </Grid>
+      </TabItem>
+
+      <!-- ============ Hospital ============ -->
+      <TabItem Header="Hospital details">
+        <Border Classes="card" Margin="0,10,0,0" MaxWidth="760" HorizontalAlignment="Left">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="muted" Text="Shown on every bill, receipt, token and OP sheet." />
+            <TextBlock Classes="label" Text="Hospital name" /><TextBox Text="{Binding Settings.Name}" />
+            <TextBlock Classes="label" Text="Tagline" /><TextBox Text="{Binding Settings.Tagline}" />
+            <TextBlock Classes="label" Text="Address" /><TextBox Text="{Binding Settings.Address}" />
+            <Grid ColumnDefinitions="*,10,*,10,*">
+              <StackPanel><TextBlock Classes="label" Text="Phone" /><TextBox Text="{Binding Settings.Phone}" /></StackPanel>
+              <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Email" /><TextBox Text="{Binding Settings.Email}" /></StackPanel>
+              <StackPanel Grid.Column="4"><TextBlock Classes="label" Text="Website" /><TextBox Text="{Binding Settings.Website}" /></StackPanel>
+            </Grid>
+            <Grid ColumnDefinitions="*,10,*,10,*">
+              <StackPanel><TextBlock Classes="label" Text="GSTIN" /><TextBox Text="{Binding Settings.Gstin}" /></StackPanel>
+              <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Hospital registration no." /><TextBox Text="{Binding Settings.RegistrationNo}" /></StackPanel>
+              <StackPanel Grid.Column="4"><TextBlock Classes="label" Text="UHID prefix" /><TextBox Text="{Binding Settings.UhidPrefix}" MaxLength="6" /></StackPanel>
+            </Grid>
+            <TextBlock Classes="label" Text="Footer on bills" /><TextBox Text="{Binding Settings.ReceiptFooter}" />
+            <Button Classes="primary" Content="Save hospital details" Command="{Binding SaveSettingsCommand}" HorizontalAlignment="Right" />
+          </StackPanel>
+        </Border>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</UserControl>

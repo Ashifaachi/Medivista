@@ -1,0 +1,37 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:MediVista.Desktop.ViewModels"
+        x:Class="MediVista.Desktop.Views.LoginWindow"
+        x:DataType="vm:LoginViewModel"
+        Title="MediVista Hospital ERP - Login" Width="900" Height="560" CanResize="False"
+        WindowStartupLocation="CenterScreen" Icon="avares://MediVista/Assets/medivista.ico">
+  <Grid ColumnDefinitions="*,*">
+    <Border Background="{StaticResource Brand}">
+      <StackPanel VerticalAlignment="Center" Margin="48" Spacing="14">
+        <Image Source="avares://MediVista/Assets/medivista.png" Width="84" Height="84" HorizontalAlignment="Left" />
+        <TextBlock Text="MediVista" FontSize="38" FontWeight="Bold" Foreground="White" />
+        <TextBlock Text="Hospital ERP" FontSize="20" Foreground="#CFE7E7" />
+        <TextBlock TextWrapping="Wrap" Foreground="#CFE7E7" Margin="0,16,0,0"
+                   Text="Registration · Appointments · OP · Billing · Reports · Multi-speciality departments" />
+      </StackPanel>
+    </Border>
+    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="56,0" Spacing="10">
+      <TextBlock Classes="h1" Text="Sign in" />
+      <TextBlock Classes="muted" Text="Use the login given by your hospital administrator." Margin="0,0,0,10" />
+      <TextBlock Classes="label" Text="Username" />
+      <TextBox Text="{Binding Username}" Watermark="username" Name="UserBox" />
+      <TextBlock Classes="label" Text="Password" />
+      <TextBox Text="{Binding Password}" PasswordChar="●" Watermark="password" Name="PassBox" />
+      <Button Classes="primary" Content="Login" Command="{Binding LoginCommand}" IsDefault="True"
+              HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" IsEnabled="{Binding !IsBusy}" Margin="0,8,0,0" />
+      <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
+      <TextBlock Text="{Binding Error}" Foreground="{StaticResource Danger}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <Button Content="Server settings" Command="{Binding ToggleServerCommand}" Background="Transparent"
+              Foreground="{StaticResource Brand}" Padding="0" Margin="0,10,0,0" />
+      <StackPanel IsVisible="{Binding ShowServer}" Spacing="4">
+        <TextBlock Classes="label" Text="Server address (online API)" />
+        <TextBox Text="{Binding ServerUrl}" Watermark="https://api.yourhospital.com" />
+      </StackPanel>
+    </StackPanel>
+  </Grid>
+</Window>

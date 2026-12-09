@@ -1,0 +1,118 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediVista.Desktop.ViewModels"
+             xmlns:s="using:MediVista.Shared"
+             xmlns:c="using:MediVista.Desktop.Views.Controls"
+             x:Class="MediVista.Desktop.Views.PatientsView"
+             x:DataType="vm:PatientsViewModel">
+  <Grid ColumnDefinitions="500,16,*">
+    <!-- search -->
+    <Border Classes="card">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Spacing="8">
+          <Grid ColumnDefinitions="*,Auto,Auto">
+            <TextBox Text="{Binding Query}" Watermark="Search UHID / name / phone / ID no." />
+            <Button Grid.Column="1" Content="Search" Command="{Binding SearchCommand}" IsDefault="True" Margin="6,0,0,0" />
+            <Button Grid.Column="2" Classes="primary" Content="+ New" Command="{Binding NewCommand}" Margin="6,0,0,0" IsVisible="{Binding CanEdit}" />
+          </Grid>
+          <TextBlock Classes="muted" Text="{Binding Total, StringFormat='{}{0} patient(s) found'}" FontSize="12" />
+        </StackPanel>
+        <DataGrid ItemsSource="{Binding Results}" SelectedItem="{Binding Selected}" Margin="0,8,0,0">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="UHID" Binding="{Binding Uhid, Mode=OneWay}" Width="112" />
+            <DataGridTextColumn Header="Name" Binding="{Binding FullName, Mode=OneWay}" Width="*" MinWidth="140" />
+            <DataGridTextColumn Header="Age" Binding="{Binding AgeText, Mode=OneWay}" Width="62" />
+            <DataGridTextColumn Header="Phone" Binding="{Binding Phone, Mode=OneWay}" Width="105" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </DockPanel>
+    </Border>
+
+    <!-- form -->
+    <Border Classes="card" Grid.Column="2">
+      <Grid RowDefinitions="Auto,*">
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="h2" Text="{Binding FormTitle}" FontSize="17" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+              <Button Content="New OP visit" Command="{Binding StartVisitCommand}" IsVisible="{Binding CanEdit}" IsEnabled="{Binding HasPatient}" />
+              <Button Content="Create bill" Command="{Binding CreateBillCommand}" IsVisible="{Binding CanBill}" IsEnabled="{Binding HasPatient}" />
+              <Button Classes="primary" Content="Save" Command="{Binding SaveCommand}" IsVisible="{Binding CanEdit}" IsEnabled="{Binding !IsBusy}" />
+            </StackPanel>
+          </Grid>
+          <c:MessageBar />
+        </StackPanel>
+        <ScrollViewer Grid.Row="1" Margin="0,8,0,0">
+          <StackPanel Spacing="14">
+            <TextBlock Classes="h2" Text="Personal details" />
+            <Grid ColumnDefinitions="110,12,*,12,*,12,140" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
+              <StackPanel><TextBlock Classes="label" Text="Title" /><ComboBox ItemsSource="{x:Static vm:Lookups.Titles}" SelectedItem="{Binding Form.Title}" HorizontalAlignment="Stretch" /></StackPanel>
+              <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="First name *" /><TextBox Text="{Binding Form.FirstName}" /></StackPanel>
+              <StackPanel Grid.Column="4"><TextBlock Classes="label" Text="Last name" /><TextBox Text="{Binding Form.LastName}" /></StackPanel>
+              <StackPanel Grid.Column="6"><TextBlock Classes="label" Text="Gender *" /><ComboBox ItemsSource="{x:Static vm:Lookups.Genders}" SelectedItem="{Binding Form.Gender}" HorizontalAlignment="Stretch" /></StackPanel>
+
+              <StackPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="0,10,0,0"><TextBlock Classes="label" Text="Date of birth" /><CalendarDatePicker SelectedDate="{Binding Dob}" HorizontalAlignment="Stretch" /></StackPanel>
+              <StackPanel Grid.Row="1" Grid.Column="4" Margin="0,10,0,0"><TextBlock Classes="label" Text="or Age (years) *" /><TextBox Text="{Binding Age}" Watermark="if DOB not known" /></StackPanel>
+              <StackPanel Grid.Row="1" Grid.Column="6" Margin="0,10,0,0"><TextBlock Classes="label" Text="Blood group" /><ComboBox ItemsSource="{x:Static vm:Lookups.BloodGroups}" SelectedItem="{Binding Form.BloodGroup}" HorizontalAlignment="Stretch" /></StackPanel>
+
+              <StackPanel Grid.Row="2" Grid.ColumnSpan="3" Margin="0,10,0,0"><TextBlock Classes="label" Text="Mobile *" /><TextBox Text="{Binding Form.Phone}" MaxLength="15" /></StackPanel>
+              <StackPanel Grid.Row="2" Grid.Column="4" Margin="0,10,0,0"><TextBlock Classes="label" Text="Alternate phone" /><TextBox Text="{Binding Form.AltPhone}" MaxLength="15" /></StackPanel>
+              <StackPanel Grid.Row="2" Grid.Column="6" Margin="0,10,0,0"><TextBlock Classes="label" Text="Marital status" /><ComboBox ItemsSource="{x:Static vm:Lookups.MaritalStatuses}" SelectedItem="{Binding Form.MaritalStatus}" HorizontalAlignment="Stretch" /></StackPanel>
+
+              <StackPanel Grid.Row="3" Grid.ColumnSpan="3" Margin="0,10,0,0"><TextBlock Classes="label" Text="Email" /><TextBox Text="{Binding Form.Email}" /></StackPanel>
+              <StackPanel Grid.Row="3" Grid.Column="4" Margin="0,10,0,0"><TextBlock Classes="label" Text="Occupation" /><TextBox Text="{Binding Form.Occupation}" /></StackPanel>
+              <StackPanel Grid.Row="3" Grid.Column="6" Margin="0,10,0,0"><TextBlock Classes="label" Text="Patient category *" /><ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}" HorizontalAlignment="Stretch"><ComboBox.ItemTemplate><DataTemplate x:DataType="s:PatientCategoryDto"><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox></StackPanel>
+            </Grid>
+
+            <TextBlock Classes="h2" Text="Address" />
+            <Grid ColumnDefinitions="*,12,*,12,*,12,120" RowDefinitions="Auto,Auto">
+              <StackPanel Grid.ColumnSpan="7"><TextBlock Classes="label" Text="House / street" /><TextBox Text="{Binding Form.Address}" /></StackPanel>
+              <StackPanel Grid.Row="1" Margin="0,10,0,0"><TextBlock Classes="label" Text="City / town" /><TextBox Text="{Binding Form.City}" /></StackPanel>
+              <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,10,0,0"><TextBlock Classes="label" Text="District" /><TextBox Text="{Binding Form.District}" /></StackPanel>
+              <StackPanel Grid.Row="1" Grid.Column="4" Margin="0,10,0,0"><TextBlock Classes="label" Text="State" /><TextBox Text="{Binding Form.State}" /></StackPanel>
+              <StackPanel Grid.Row="1" Grid.Column="6" Margin="0,10,0,0"><TextBlock Classes="label" Text="PIN code" /><TextBox Text="{Binding Form.Pincode}" MaxLength="6" /></StackPanel>
+            </Grid>
+
+            <TextBlock Classes="h2" Text="Identity, guardian &amp; emergency contact" />
+            <Grid ColumnDefinitions="*,12,*,12,*,12,*" RowDefinitions="Auto,Auto">
+              <StackPanel><TextBlock Classes="label" Text="ID proof" /><ComboBox ItemsSource="{x:Static vm:Lookups.IdProofs}" SelectedItem="{Binding Form.IdProofType}" HorizontalAlignment="Stretch" /></StackPanel>
+              <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="ID number" /><TextBox Text="{Binding Form.IdProofNumber}" /></StackPanel>
+              <StackPanel Grid.Column="4"><TextBlock Classes="label" Text="Guardian / spouse name" /><TextBox Text="{Binding Form.GuardianName}" /></StackPanel>
+              <StackPanel Grid.Column="6"><TextBlock Classes="label" Text="Relation" /><TextBox Text="{Binding Form.GuardianRelation}" /></StackPanel>
+              <StackPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="0,10,0,0"><TextBlock Classes="label" Text="Emergency contact name" /><TextBox Text="{Binding Form.EmergencyContactName}" /></StackPanel>
+              <StackPanel Grid.Row="1" Grid.Column="4" Grid.ColumnSpan="3" Margin="0,10,0,0"><TextBlock Classes="label" Text="Emergency contact phone" /><TextBox Text="{Binding Form.EmergencyContactPhone}" /></StackPanel>
+            </Grid>
+
+            <TextBlock Classes="h2" Text="Clinical alerts &amp; guest preferences" />
+            <Grid ColumnDefinitions="*,12,*,12,Auto" RowDefinitions="Auto,Auto,Auto">
+              <StackPanel Grid.ColumnSpan="5"><TextBlock Classes="label" Text="Known allergies" /><TextBox Text="{Binding Form.Allergies}" Watermark="e.g. Penicillin, Sulpha drugs" Foreground="{StaticResource Danger}" /></StackPanel>
+              <StackPanel Grid.Row="1" Margin="0,10,0,0"><TextBlock Classes="label" Text="Preferred language" /><TextBox Text="{Binding Form.PreferredLanguage}" Watermark="Malayalam / English / Hindi / Arabic" /></StackPanel>
+              <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,10,0,0"><TextBlock Classes="label" Text="Diet preference" /><TextBox Text="{Binding Form.DietPreference}" Watermark="Veg / Non-veg / Diabetic / Jain" /></StackPanel>
+              <CheckBox Grid.Row="1" Grid.Column="4" Content="VIP guest" IsChecked="{Binding Form.IsVip}" VerticalAlignment="Bottom" Margin="0,0,0,4" />
+              <StackPanel Grid.Row="2" Grid.ColumnSpan="5" Margin="0,10,0,0"><TextBlock Classes="label" Text="Notes" /><TextBox Text="{Binding Form.Notes}" AcceptsReturn="True" Height="60" TextWrapping="Wrap" /></StackPanel>
+            </Grid>
+
+            <TextBlock Classes="h2" Text="Visit history" IsVisible="{Binding HasPatient}" />
+            <DataGrid ItemsSource="{Binding History}" IsVisible="{Binding HasPatient}" MaxHeight="260">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Date" Binding="{Binding VisitDate, Mode=OneWay, StringFormat='{}{0:dd-MM-yyyy}'}" Width="95" />
+                <DataGridTextColumn Header="Visit No" Binding="{Binding VisitNo, Mode=OneWay}" Width="120" />
+                <DataGridTextColumn Header="Doctor" Binding="{Binding DoctorName, Mode=OneWay}" Width="*" />
+                <DataGridTextColumn Header="Type" Binding="{Binding VisitType, Mode=OneWay}" Width="110" />
+                <DataGridTextColumn Header="Diagnosis" Binding="{Binding Diagnosis, Mode=OneWay}" Width="*" />
+                <DataGridTextColumn Header="Status" Binding="{Binding Status, Mode=OneWay}" Width="105" />
+                <DataGridTemplateColumn Width="80">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="s:OpVisitDto">
+                      <Button Content="Print" Padding="8,2" Command="{Binding $parent[UserControl].((vm:PatientsViewModel)DataContext).PrintSheetCommand}" CommandParameter="{Binding}" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+              </DataGrid.Columns>
+            </DataGrid>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

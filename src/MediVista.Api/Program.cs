@@ -37,7 +37,7 @@ builder.Services.AddScoped<PrintService>();
 var jwtKey = cfg["Jwt:Key"];
 if (string.IsNullOrWhiteSpace(jwtKey) || jwtKey.Length < 32)
     throw new InvalidOperationException("Jwt:Key must be set to a secret of at least 32 characters.");
-if (!builder.Environment.IsDevelopment() && jwtKey.StartsWith("CHANGE-THIS"))
+if (!builder.Environment.IsDevelopment() && (jwtKey.StartsWith("CHANGE-THIS", StringComparison.OrdinalIgnoreCase) || jwtKey.StartsWith("change-me", StringComparison.OrdinalIgnoreCase)))
     throw new InvalidOperationException("Set a real Jwt:Key (environment variable Jwt__Key) before running in production.");
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
@@ -88,7 +88,22 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
 }));
 builder.Services.AddHealthChecks();
 
+// Behind a cloud load balancer / reverse proxy (Render, Azure, Nginx, Caddy) the real client
+// IP and scheme arrive in X-Forwarded-* headers. Only trust them when told to, otherwise a
+// client could spoof its IP to dodge the login rate limit.
+var trustProxy = cfg.GetValue("Proxy:TrustForwardedHeaders", false);
+if (trustProxy)
+    builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(o =>
+    {
+        o.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
+                           | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto;
+        o.KnownNetworks.Clear();
+        o.KnownProxies.Clear();
+        o.ForwardLimit = 1;
+    });
+
 var app = builder.Build();
+if (trustProxy) app.UseForwardedHeaders();
 
 // ---------- Database migrate + seed ----------
 if (cfg.GetValue("Database:AutoMigrate", true))
@@ -112,7 +127,9 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 app.MapHealthChecks("/health").AllowAnonymous();
-app.MapGet("/", () => Results.Redirect("/swagger")).AllowAnonymous().ExcludeFromDescription();
+var swaggerOn = cfg.GetValue("Swagger:Enabled", true);
+app.MapGet("/", () => swaggerOn ? Results.Redirect("/swagger") : Results.Ok(new { service = "MediVista Hospital ERP API", status = "running" }))
+   .AllowAnonymous().ExcludeFromDescription();
 
 app.Run();
 

@@ -1,0 +1,132 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediVista.Desktop.ViewModels"
+             xmlns:s="using:MediVista.Shared"
+             xmlns:c="using:MediVista.Desktop.Views.Controls"
+             x:Class="MediVista.Desktop.Views.BillingView"
+             x:DataType="vm:BillingViewModel">
+  <Grid ColumnDefinitions="360,16,*">
+    <Grid RowDefinitions="Auto,12,*">
+      <Border Classes="card">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="h2" Text="Patient" />
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBox Text="{Binding PatientQuery}" Watermark="UHID / name / phone" />
+            <Button Grid.Column="1" Content="Find" Command="{Binding SearchPatientCommand}" Margin="6,0,0,0" IsDefault="True" />
+          </Grid>
+          <ListBox ItemsSource="{Binding PatientResults}" SelectedItem="{Binding SelectedPatientResult}" MaxHeight="130">
+            <ListBox.ItemTemplate><DataTemplate x:DataType="s:PatientListItem"><TextBlock><Run Text="{Binding Uhid, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding FullName, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding AgeText, Mode=OneWay}" Foreground="Gray" /></TextBlock></DataTemplate></ListBox.ItemTemplate>
+          </ListBox>
+          <StackPanel IsVisible="{Binding HasPatient}" Spacing="2">
+            <TextBlock FontWeight="SemiBold" FontSize="15" Text="{Binding Patient.FullName}" />
+            <TextBlock Classes="muted"><Run Text="{Binding Patient.Uhid, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding Patient.PatientCategoryName, Mode=OneWay}" /></TextBlock>
+            <TextBlock Text="{Binding Account.AdvanceBalance, StringFormat='Advance balance: ₹ {0:#,##0.00}'}" Foreground="{StaticResource Brand}" />
+            <TextBlock Text="{Binding Account.OutstandingDue, StringFormat='Outstanding dues: ₹ {0:#,##0.00}'}" Foreground="#B54708" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+      <Border Grid.Row="2" Classes="card">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Top" Spacing="6">
+            <TextBlock Classes="h2" Text="Services" />
+            <TextBox Text="{Binding ServiceQuery}" Watermark="Search service name / code" />
+          </StackPanel>
+          <Button DockPanel.Dock="Bottom" Content="+ Manual item" Command="{Binding AddManualCommand}" Margin="0,8,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+          <ListBox ItemsSource="{Binding ServiceResults}" SelectedItem="{Binding SelectedService}" Margin="0,8,0,0" DoubleTapped="OnServiceDoubleTapped">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="s:ServiceItemDto">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel><TextBlock Text="{Binding Name}" /><TextBlock Classes="muted" FontSize="11"><Run Text="{Binding Code, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Category, Mode=OneWay}" /></TextBlock></StackPanel>
+                  <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Rate, StringFormat='₹{0:0}'}" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+      </Border>
+    </Grid>
+
+    <ScrollViewer Grid.Column="2">
+      <StackPanel Spacing="12">
+        <c:MessageBar />
+        <Border Classes="card" IsVisible="{Binding HasResult}" Background="#F0FAF7" BorderBrush="#9FD8C8">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel>
+              <TextBlock FontWeight="SemiBold" Text="{Binding Result.BillNo, StringFormat='Last bill: {0}'}" />
+              <TextBlock Classes="muted"><Run Text="{Binding Result.Status, Mode=OneWay}" /><Run Text="  ·  Net ₹ " /><Run Text="{Binding Result.NetAmount, Mode=OneWay, StringFormat='{}{0:#,##0.00}'}" /><Run Text="  ·  Balance ₹ " /><Run Text="{Binding Result.Balance, Mode=OneWay, StringFormat='{}{0:#,##0.00}'}" /></TextBlock>
+            </StackPanel>
+            <Button Grid.Column="1" Classes="primary" Content="🖨 Print bill" Command="{Binding PrintBillCommand}" />
+          </Grid>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h2" Text="Bill items" />
+            <Grid ColumnDefinitions="*,70,100,80,100,40" Margin="0,0,0,2">
+              <TextBlock Classes="label" Text="Particulars" />
+              <TextBlock Grid.Column="1" Classes="label" Text="Qty" />
+              <TextBlock Grid.Column="2" Classes="label" Text="Rate ₹" />
+              <TextBlock Grid.Column="3" Classes="label" Text="Disc %" />
+              <TextBlock Grid.Column="4" Classes="label" Text="Amount ₹" HorizontalAlignment="Right" />
+            </Grid>
+            <ItemsControl ItemsSource="{Binding Lines}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:BillLine">
+                  <Grid ColumnDefinitions="*,70,100,80,100,40" Margin="0,2">
+                    <TextBox Text="{Binding Description}" Margin="0,0,6,0" />
+                    <NumericUpDown Grid.Column="1" Value="{Binding Quantity}" Minimum="0.5" Increment="1" FormatString="0.##" ShowButtonSpinner="False" Margin="0,0,6,0" />
+                    <NumericUpDown Grid.Column="2" Value="{Binding Rate}" Minimum="0" FormatString="0.00" ShowButtonSpinner="False" Margin="0,0,6,0" />
+                    <NumericUpDown Grid.Column="3" Value="{Binding DiscountPercent}" Minimum="0" Maximum="100" FormatString="0.##" ShowButtonSpinner="False" IsEnabled="{Binding DiscountAllowed}" Margin="0,0,6,0" />
+                    <TextBlock Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="SemiBold" Text="{Binding Amount, StringFormat='{}{0:#,##0.00}'}" />
+                    <Button Grid.Column="5" Content="✕" Padding="6,2" HorizontalAlignment="Right" Command="{Binding $parent[UserControl].((vm:BillingViewModel)DataContext).RemoveLineCommand}" CommandParameter="{Binding}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="muted" FontSize="12" Text="Double-click a service on the left to add it. Category discounts (staff, senior citizen) are applied by the server automatically." TextWrapping="Wrap" />
+            <TextBlock Classes="label" Text="Discount reason (needed when you give a discount; above 20% needs Manager)" />
+            <TextBox Text="{Binding DiscountReason}" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="h2" Text="Payment" />
+              <Button Grid.Column="1" Content="+ Add payment" Command="{Binding AddPaymentCommand}" />
+            </Grid>
+            <ItemsControl ItemsSource="{Binding Payments}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:PaymentLine">
+                  <Grid ColumnDefinitions="150,8,140,8,*,8,40" Margin="0,2">
+                    <ComboBox ItemsSource="{x:Static vm:Lookups.PayModes}" SelectedItem="{Binding Mode}" HorizontalAlignment="Stretch" />
+                    <NumericUpDown Grid.Column="2" Value="{Binding Amount}" Minimum="0" FormatString="0.00" ShowButtonSpinner="False" />
+                    <TextBox Grid.Column="4" Text="{Binding Reference}" Watermark="Card / UPI reference" />
+                    <Button Grid.Column="6" Content="✕" Padding="6,2" Command="{Binding $parent[UserControl].((vm:BillingViewModel)DataContext).RemovePaymentCommand}" CommandParameter="{Binding}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock FontWeight="SemiBold" FontSize="14" Text="{Binding TotalText}" />
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+              <Button Content="Save as draft" Command="{Binding SaveDraftCommand}" IsEnabled="{Binding !IsBusy}" />
+              <Button Classes="primary" Content="Finalize bill" Command="{Binding FinalizeBillCommand}" IsEnabled="{Binding !IsBusy}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" IsVisible="{Binding HasPatient}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h2" Text="Advance / deposit" />
+            <Grid ColumnDefinitions="150,8,140,8,*,8,Auto">
+              <ComboBox ItemsSource="{x:Static vm:Lookups.RefundModes}" SelectedItem="{Binding AdvanceMode}" HorizontalAlignment="Stretch" />
+              <NumericUpDown Grid.Column="2" Value="{Binding AdvanceAmount}" Minimum="0" FormatString="0.00" ShowButtonSpinner="False" />
+              <TextBox Grid.Column="4" Text="{Binding AdvanceReference}" Watermark="Reference" />
+              <Button Grid.Column="6" Content="Receive advance" Command="{Binding DepositAdvanceCommand}" />
+            </Grid>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

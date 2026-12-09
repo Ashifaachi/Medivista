@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediVista.Desktop.ViewModels"
+             xmlns:s="using:MediVista.Shared"
+             xmlns:c="using:MediVista.Desktop.Views.Controls"
+             x:Class="MediVista.Desktop.Views.UsersView"
+             x:DataType="vm:UsersViewModel">
+  <Grid ColumnDefinitions="*,16,400">
+    <Border Classes="card">
+      <DockPanel>
+        <Button DockPanel.Dock="Top" Classes="primary" Content="+ New user" Command="{Binding NewCommand}" HorizontalAlignment="Left" Margin="0,0,0,8" />
+        <DataGrid ItemsSource="{Binding Users}" SelectedItem="{Binding Selected}">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Username" Binding="{Binding Username, Mode=OneWay}" Width="130" />
+            <DataGridTextColumn Header="Name" Binding="{Binding FullName, Mode=OneWay}" Width="*" />
+            <DataGridTextColumn Header="Role" Binding="{Binding Role, Mode=OneWay}" Width="110" />
+            <DataGridTextColumn Header="Department" Binding="{Binding DepartmentName, Mode=OneWay}" Width="*" />
+            <DataGridTextColumn Header="Last login" Binding="{Binding LastLoginAt, Mode=OneWay, StringFormat='{}{0:dd-MM-yy HH:mm}'}" Width="120" />
+            <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive, Mode=OneWay}" Width="60" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </DockPanel>
+    </Border>
+    <Border Grid.Column="2" Classes="card">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="h2" Text="Staff login" />
+        <c:MessageBar />
+        <TextBlock Classes="label" Text="Username" /><TextBox Text="{Binding Form.Username}" IsReadOnly="{Binding !IsNew}" />
+        <StackPanel IsVisible="{Binding IsNew}"><TextBlock Classes="label" Text="Temporary password" /><TextBox Text="{Binding Form.Password}" PasswordChar="●" /></StackPanel>
+        <TextBlock Classes="label" Text="Full name" /><TextBox Text="{Binding Form.FullName}" />
+        <TextBlock Classes="label" Text="Role" /><ComboBox ItemsSource="{x:Static vm:Lookups.RoleList}" SelectedItem="{Binding Form.Role}" HorizontalAlignment="Stretch" />
+        <TextBlock Classes="label" Text="Department" />
+        <ComboBox ItemsSource="{Binding Departments}" SelectedItem="{Binding Department}" HorizontalAlignment="Stretch"><ComboBox.ItemTemplate><DataTemplate x:DataType="s:DepartmentDto"><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
+        <Grid ColumnDefinitions="*,8,*"><StackPanel><TextBlock Classes="label" Text="Phone" /><TextBox Text="{Binding Form.Phone}" /></StackPanel><StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Email" /><TextBox Text="{Binding Form.Email}" /></StackPanel></Grid>
+        <CheckBox Content="Active (can log in)" IsChecked="{Binding Form.IsActive}" />
+        <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="Doctor role: after creating, link the login to the doctor in Masters → Doctors." />
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+          <Button Content="Reset password" Command="{Binding ResetPasswordCommand}" IsVisible="{Binding !IsNew}" />
+          <Button Classes="primary" Content="Save" Command="{Binding SaveCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>

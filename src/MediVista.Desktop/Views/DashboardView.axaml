@@ -1,0 +1,55 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediVista.Desktop.ViewModels"
+             xmlns:s="using:MediVista.Shared"
+             xmlns:c="using:MediVista.Desktop.Views.Controls"
+             x:Class="MediVista.Desktop.Views.DashboardView"
+             x:DataType="vm:DashboardViewModel">
+  <ScrollViewer>
+    <StackPanel Spacing="16">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel>
+          <TextBlock Classes="h2" Text="{Binding Greeting}" FontSize="18" />
+          <TextBlock Classes="muted" Text="{Binding Data.Date, StringFormat='Today: {0:dddd, dd MMMM yyyy}'}" />
+        </StackPanel>
+        <Button Grid.Column="1" Content="⟳ Refresh" Command="{Binding LoadCommand}" VerticalAlignment="Top" />
+      </Grid>
+      <c:MessageBar />
+      <UniformGrid Columns="4">
+        <Border Classes="card" Margin="0,0,12,12"><StackPanel><TextBlock Classes="label" Text="OP visits today" /><TextBlock Classes="stat" Text="{Binding Data.OpVisits}" /><TextBlock Classes="muted" Text="{Binding Data.OpWaiting, StringFormat='{}{0} waiting'}" /></StackPanel></Border>
+        <Border Classes="card" Margin="0,0,12,12"><StackPanel><TextBlock Classes="label" Text="Consultations completed" /><TextBlock Classes="stat" Text="{Binding Data.OpCompleted}" /></StackPanel></Border>
+        <Border Classes="card" Margin="0,0,12,12"><StackPanel><TextBlock Classes="label" Text="New registrations" /><TextBlock Classes="stat" Text="{Binding Data.NewRegistrations}" /></StackPanel></Border>
+        <Border Classes="card" Margin="0,0,0,12"><StackPanel><TextBlock Classes="label" Text="Appointments today" /><TextBlock Classes="stat" Text="{Binding Data.AppointmentsToday}" /><TextBlock Classes="muted" Text="{Binding Data.AppointmentsPending, StringFormat='{}{0} yet to arrive'}" /></StackPanel></Border>
+        <Border Classes="card" Margin="0,0,12,12"><StackPanel><TextBlock Classes="label" Text="Collection today (₹)" /><TextBlock Classes="stat" Text="{Binding Data.CollectionToday, StringFormat='{}{0:#,##0.00}'}" /></StackPanel></Border>
+        <Border Classes="card" Margin="0,0,12,12"><StackPanel><TextBlock Classes="label" Text="Refunds today (₹)" /><TextBlock Classes="stat" Foreground="{StaticResource Danger}" Text="{Binding Data.RefundsToday, StringFormat='{}{0:#,##0.00}'}" /></StackPanel></Border>
+        <Border Classes="card" Margin="0,0,12,12"><StackPanel><TextBlock Classes="label" Text="Outstanding dues (₹)" /><TextBlock Classes="stat" Foreground="#B54708" Text="{Binding Data.OutstandingDues, StringFormat='{}{0:#,##0.00}'}" /></StackPanel></Border>
+      </UniformGrid>
+      <Grid ColumnDefinitions="*,16,*">
+        <Border Classes="card">
+          <StackPanel>
+            <TextBlock Classes="h2" Text="OP visits by department" />
+            <ItemsControl ItemsSource="{Binding Data.VisitsByDepartment}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="s:NameValue">
+                  <Grid ColumnDefinitions="*,Auto" Margin="0,4"><TextBlock Text="{Binding Name}" /><TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding Value, StringFormat='{}{0:0}'}" /></Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+        <Border Classes="card" Grid.Column="2">
+          <StackPanel>
+            <TextBlock Classes="h2" Text="Collection by payment mode (₹)" />
+            <ItemsControl ItemsSource="{Binding Data.CollectionByMode}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="s:NameValue">
+                  <Grid ColumnDefinitions="*,Auto" Margin="0,4"><TextBlock Text="{Binding Name}" /><TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding Value, StringFormat='{}{0:#,##0.00}'}" /></Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

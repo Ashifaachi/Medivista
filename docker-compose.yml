@@ -1,0 +1,76 @@
+# MediVista Hospital ERP - server stack (PostgreSQL + API + automatic HTTPS)
+#
+#   1. cp .env.example .env      and fill in every value
+#   2. docker compose up -d --build
+#
+# The API is then served at https://$DOMAIN  (Caddy gets a free Let's Encrypt
+# certificate automatically; the domain's DNS A record must point at this server).
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: medivista
+      POSTGRES_USER: medivista
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      TZ: Asia/Kolkata
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U medivista -d medivista"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    image: medivista-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Default: Host=db;Port=5432;Database=medivista;Username=medivista;Password=${DB_PASSWORD}
+      Jwt__Key: ${JWT_KEY:?set JWT_KEY in .env}
+      Seed__AdminPassword: ${ADMIN_PASSWORD:-Admin@123}
+      Seed__DemoData: ${DEMO_DATA:-false}
+      Swagger__Enabled: ${SWAGGER:-false}
+      Proxy__TrustForwardedHeaders: "true"
+    expose:
+      - "8080"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [api]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  # Nightly database backup kept for 14 days in ./backups
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ./backups:/backups
+    entrypoint: >
+      sh -c 'while true; do
+        pg_dump -h db -U medivista -d medivista -Fc -f /backups/medivista-$$(date +%Y%m%d-%H%M).dump;
+        find /backups -name "*.dump" -mtime +14 -delete;
+        sleep 86400; done'
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

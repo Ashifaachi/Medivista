@@ -1,0 +1,115 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediVista.Desktop.ViewModels"
+             xmlns:s="using:MediVista.Shared"
+             xmlns:c="using:MediVista.Desktop.Views.Controls"
+             x:Class="MediVista.Desktop.Views.OpRegistrationView"
+             x:DataType="vm:OpRegistrationViewModel">
+  <Grid ColumnDefinitions="470,16,*">
+    <Border Classes="card">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Spacing="8">
+          <TextBlock Classes="h2" Text="1. Find patient" />
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBox Text="{Binding Query}" Watermark="UHID / name / phone" />
+            <Button Grid.Column="1" Content="Search" Command="{Binding SearchCommand}" IsDefault="True" Margin="6,0,0,0" />
+          </Grid>
+        </StackPanel>
+        <DataGrid ItemsSource="{Binding Results}" SelectedItem="{Binding SelectedResult}" Margin="0,8,0,0">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="UHID" Binding="{Binding Uhid, Mode=OneWay}" Width="112" />
+            <DataGridTextColumn Header="Name" Binding="{Binding FullName, Mode=OneWay}" Width="*" MinWidth="140" />
+            <DataGridTextColumn Header="Age" Binding="{Binding AgeText, Mode=OneWay}" Width="62" />
+            <DataGridTextColumn Header="Phone" Binding="{Binding Phone, Mode=OneWay}" Width="100" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </DockPanel>
+    </Border>
+
+    <ScrollViewer Grid.Column="2">
+      <StackPanel Spacing="14">
+        <c:MessageBar />
+
+        <!-- success panel -->
+        <Border Classes="card" IsVisible="{Binding HasCreated}" Background="#F0FAF7" BorderBrush="#9FD8C8">
+          <Grid ColumnDefinitions="Auto,24,*">
+            <Border Background="{StaticResource Brand}" CornerRadius="10" Width="130" Height="120">
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="TOKEN" Foreground="#CFE7E7" HorizontalAlignment="Center" />
+                <TextBlock Text="{Binding Created.Visit.TokenNo}" Foreground="White" FontSize="52" FontWeight="Bold" HorizontalAlignment="Center" />
+              </StackPanel>
+            </Border>
+            <StackPanel Grid.Column="2" Spacing="4" VerticalAlignment="Center">
+              <TextBlock Classes="h2" Text="OP visit created" Margin="0" />
+              <TextBlock Text="{Binding Created.Visit.VisitNo, StringFormat='Visit: {0}'}" />
+              <TextBlock Text="{Binding Created.Visit.DoctorName}" FontWeight="SemiBold" />
+              <TextBlock Text="{Binding Created.Bill.BillNo, StringFormat='Bill: {0}'}" />
+              <TextBlock Text="{Binding Created.Bill.Balance, StringFormat='Balance due: ₹ {0:0.00}'}" />
+              <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+                <Button Classes="primary" Content="🖨 Print token" Command="{Binding PrintTokenCommand}" />
+                <Button Content="Print OP sheet" Command="{Binding PrintSheetCommand}" />
+                <Button Content="Print bill" Command="{Binding PrintBillCommand}" />
+                <Button Content="Next patient →" Command="{Binding NextCommand}" />
+              </StackPanel>
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <Border Classes="card" IsVisible="{Binding HasPatient}">
+          <StackPanel Spacing="4">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Classes="h2" Text="{Binding Patient.FullName}" Margin="0" FontSize="18" />
+              <Border Background="#FEF0C7" CornerRadius="4" Padding="6,1" IsVisible="{Binding Patient.IsVip}"><TextBlock Text="★ VIP" Foreground="#93370D" FontWeight="SemiBold" /></Border>
+            </StackPanel>
+            <TextBlock Classes="muted">
+              <Run Text="{Binding Patient.Uhid, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding Patient.AgeText, Mode=OneWay}" /><Run Text=" / " /><Run Text="{Binding Patient.Gender, Mode=OneWay}" />
+              <Run Text="  ·  " /><Run Text="{Binding Patient.Phone, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding Patient.PatientCategoryName, Mode=OneWay}" />
+            </TextBlock>
+            <TextBlock IsVisible="{Binding HasAllergy}" Foreground="{StaticResource Danger}" FontWeight="SemiBold" Text="{Binding Patient.Allergies, StringFormat='⚠ Allergies: {0}'}" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" IsEnabled="{Binding !HasCreated}">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="h2" Text="2. Doctor &amp; visit" />
+            <Grid ColumnDefinitions="*,12,2*">
+              <StackPanel><TextBlock Classes="label" Text="Department" />
+                <ComboBox ItemsSource="{Binding Departments}" SelectedItem="{Binding Department}" HorizontalAlignment="Stretch">
+                  <ComboBox.ItemTemplate><DataTemplate x:DataType="s:DepartmentDto"><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox></StackPanel>
+              <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Doctor *" />
+                <ComboBox ItemsSource="{Binding Doctors}" SelectedItem="{Binding Doctor}" HorizontalAlignment="Stretch">
+                  <ComboBox.ItemTemplate><DataTemplate x:DataType="s:DoctorDto"><TextBlock><Run Text="{Binding DisplayName, Mode=OneWay}" /><Run Text="  –  " Foreground="Gray" /><Run Text="{Binding DepartmentName, Mode=OneWay}" Foreground="Gray" /></TextBlock></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox></StackPanel>
+            </Grid>
+            <Border Background="{StaticResource BrandLight}" CornerRadius="6" Padding="12,8" IsVisible="{Binding Preview, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel>
+                  <TextBlock FontWeight="SemiBold" Text="{Binding Preview.VisitType}" />
+                  <TextBlock Classes="muted" Text="{Binding Preview.Message}" />
+                  <TextBlock Foreground="{StaticResource Brand}" IsVisible="{Binding Appointment, Converter={x:Static ObjectConverters.IsNotNull}}"
+                             Text="{Binding Appointment.SlotTime, StringFormat='✓ Has appointment today at {0:hh\\:mm}'}" />
+                </StackPanel>
+                <TextBlock Grid.Column="1" FontSize="22" FontWeight="Bold" Foreground="{StaticResource Brand}" Text="{Binding Fee}" VerticalAlignment="Center" />
+              </Grid>
+            </Border>
+            <Grid ColumnDefinitions="2*,12,*,12,Auto">
+              <StackPanel><TextBlock Classes="label" Text="Chief complaint" /><TextBox Text="{Binding ChiefComplaint}" /></StackPanel>
+              <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Referred by" /><TextBox Text="{Binding ReferredBy}" /></StackPanel>
+              <CheckBox Grid.Column="4" Content="Emergency" IsChecked="{Binding IsEmergency}" VerticalAlignment="Bottom" Foreground="{StaticResource Danger}" />
+            </Grid>
+
+            <TextBlock Classes="h2" Text="3. Consultation fee" Margin="0,8,0,0" />
+            <CheckBox Content="Collect payment now" IsChecked="{Binding CollectPayment}" />
+            <Grid ColumnDefinitions="*,12,*,12,2*" IsVisible="{Binding CollectPayment}">
+              <StackPanel><TextBlock Classes="label" Text="Mode" /><ComboBox ItemsSource="{x:Static vm:Lookups.PayModes}" SelectedItem="{Binding PayMode}" HorizontalAlignment="Stretch" /></StackPanel>
+              <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Amount (₹)" /><NumericUpDown Value="{Binding PayAmount}" Minimum="0" FormatString="0.00" Increment="10" /></StackPanel>
+              <StackPanel Grid.Column="4"><TextBlock Classes="label" Text="Reference (card / UPI txn no.)" /><TextBox Text="{Binding PayReference}" /></StackPanel>
+            </Grid>
+            <Button Classes="primary" Content="Create OP visit &amp; token" Command="{Binding CreateCommand}" HorizontalAlignment="Right" IsEnabled="{Binding !IsBusy}" Margin="0,6,0,0" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

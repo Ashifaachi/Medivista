@@ -1,0 +1,108 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediVista.Desktop.ViewModels"
+             xmlns:s="using:MediVista.Shared"
+             xmlns:c="using:MediVista.Desktop.Views.Controls"
+             x:Class="MediVista.Desktop.Views.ReportsView"
+             x:DataType="vm:ReportsViewModel">
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="0,0,0,12">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <TextBlock Text="From" VerticalAlignment="Center" />
+        <CalendarDatePicker SelectedDate="{Binding From}" Width="150" />
+        <TextBlock Text="to" VerticalAlignment="Center" IsVisible="{Binding FullReports}" />
+        <CalendarDatePicker SelectedDate="{Binding To}" Width="150" IsVisible="{Binding FullReports}" />
+        <Button Classes="primary" Content="Show" Command="{Binding RunCommand}" />
+        <Button Content="Export to Excel (CSV)" Command="{Binding ExportCommand}" />
+      </StackPanel>
+      <c:MessageBar />
+    </StackPanel>
+    <TabControl SelectedIndex="{Binding Tab}">
+      <TabItem Header="Collection">
+        <Grid ColumnDefinitions="300,16,*" Margin="0,10,0,0">
+          <StackPanel Spacing="12">
+            <Border Classes="card">
+              <StackPanel Spacing="4">
+                <TextBlock Classes="label" Text="Net collection" />
+                <TextBlock Classes="stat" Text="{Binding Collection.NetCollection, StringFormat='₹ {0:#,##0.00}'}" />
+                <TextBlock Text="{Binding Collection.TotalReceipts, StringFormat='Bill receipts: ₹ {0:#,##0.00}'}" />
+                <TextBlock Text="{Binding Collection.AdvanceDeposits, StringFormat='Advances: ₹ {0:#,##0.00}'}" />
+                <TextBlock Foreground="{StaticResource Danger}" Text="{Binding Collection.TotalRefunds, StringFormat='Refunds: ₹ {0:#,##0.00}'}" />
+                <TextBlock Foreground="{StaticResource Danger}" Text="{Binding Collection.AdvanceRefunds, StringFormat='Advance refunds: ₹ {0:#,##0.00}'}" />
+              </StackPanel>
+            </Border>
+            <Border Classes="card">
+              <StackPanel>
+                <TextBlock Classes="h2" Text="By payment mode" />
+                <ItemsControl ItemsSource="{Binding Collection.ByMode}">
+                  <ItemsControl.ItemTemplate><DataTemplate x:DataType="s:NameValue"><Grid ColumnDefinitions="*,Auto" Margin="0,3"><TextBlock Text="{Binding Name}" /><TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding Value, StringFormat='{}{0:#,##0.00}'}" /></Grid></DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+            <Border Classes="card">
+              <StackPanel>
+                <TextBlock Classes="h2" Text="By cashier" />
+                <ItemsControl ItemsSource="{Binding Collection.ByUser}">
+                  <ItemsControl.ItemTemplate><DataTemplate x:DataType="s:NameValue"><Grid ColumnDefinitions="*,Auto" Margin="0,3"><TextBlock Text="{Binding Name}" /><TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding Value, StringFormat='{}{0:#,##0.00}'}" /></Grid></DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+          <Border Grid.Column="2" Classes="card">
+            <DataGrid ItemsSource="{Binding Collection.Transactions}">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Receipt" Binding="{Binding ReceiptNo, Mode=OneWay}" Width="125" />
+                <DataGridTextColumn Header="Time" Binding="{Binding ReceivedAt, Mode=OneWay, StringFormat='{}{0:dd-MM hh:mm tt}'}" Width="115" />
+                <DataGridTextColumn Header="Type" Binding="{Binding Type, Mode=OneWay}" Width="120" />
+                <DataGridTextColumn Header="Mode" Binding="{Binding Mode, Mode=OneWay}" Width="90" />
+                <DataGridTextColumn Header="Amount ₹" Binding="{Binding Amount, Mode=OneWay, StringFormat='{}{0:#,##0.00}'}" Width="100" />
+                <DataGridTextColumn Header="Patient" Binding="{Binding PatientName, Mode=OneWay}" Width="*" />
+                <DataGridTextColumn Header="Bill" Binding="{Binding BillNo, Mode=OneWay}" Width="120" />
+                <DataGridTextColumn Header="By" Binding="{Binding ReceivedBy, Mode=OneWay}" Width="90" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </Border>
+        </Grid>
+      </TabItem>
+      <TabItem Header="OP census" IsVisible="{Binding FullReports}">
+        <Border Classes="card" Margin="0,10,0,0">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Bottom" FontWeight="SemiBold" Margin="0,8,0,0" Text="{Binding CensusTotal}" />
+            <DataGrid ItemsSource="{Binding Census}">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Department" Binding="{Binding Department, Mode=OneWay}" Width="*" />
+                <DataGridTextColumn Header="Doctor" Binding="{Binding Doctor, Mode=OneWay}" Width="*" />
+                <DataGridTextColumn Header="New" Binding="{Binding NewVisits, Mode=OneWay}" Width="80" />
+                <DataGridTextColumn Header="Follow-up" Binding="{Binding FollowUps, Mode=OneWay}" Width="90" />
+                <DataGridTextColumn Header="Free F/U" Binding="{Binding FreeFollowUps, Mode=OneWay}" Width="90" />
+                <DataGridTextColumn Header="Emergency" Binding="{Binding Emergency, Mode=OneWay}" Width="95" />
+                <DataGridTextColumn Header="Total" Binding="{Binding Total, Mode=OneWay}" Width="80" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </DockPanel>
+        </Border>
+      </TabItem>
+      <TabItem Header="Revenue" IsVisible="{Binding FullReports}">
+        <Border Classes="card" Margin="0,10,0,0">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+              <TextBlock Text="Group by" VerticalAlignment="Center" />
+              <ComboBox ItemsSource="{Binding RevenueGroups}" SelectedItem="{Binding RevenueGroup}" Width="160" />
+            </StackPanel>
+            <TextBlock DockPanel.Dock="Bottom" FontWeight="SemiBold" Margin="0,8,0,0" Text="{Binding RevenueTotal}" />
+            <DataGrid ItemsSource="{Binding Revenue}">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Name" Binding="{Binding Name, Mode=OneWay}" Width="*" />
+                <DataGridTextColumn Header="Items" Binding="{Binding Count, Mode=OneWay}" Width="80" />
+                <DataGridTextColumn Header="Gross ₹" Binding="{Binding Gross, Mode=OneWay, StringFormat='{}{0:#,##0.00}'}" Width="120" />
+                <DataGridTextColumn Header="Discount ₹" Binding="{Binding Discount, Mode=OneWay, StringFormat='{}{0:#,##0.00}'}" Width="120" />
+                <DataGridTextColumn Header="Tax ₹" Binding="{Binding Tax, Mode=OneWay, StringFormat='{}{0:#,##0.00}'}" Width="100" />
+                <DataGridTextColumn Header="Net ₹" Binding="{Binding Net, Mode=OneWay, StringFormat='{}{0:#,##0.00}'}" Width="120" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </DockPanel>
+        </Border>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</UserControl>

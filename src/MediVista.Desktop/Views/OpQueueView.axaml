@@ -1,0 +1,104 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediVista.Desktop.ViewModels"
+             xmlns:s="using:MediVista.Shared"
+             xmlns:c="using:MediVista.Desktop.Views.Controls"
+             x:Class="MediVista.Desktop.Views.OpQueueView"
+             x:DataType="vm:OpQueueViewModel">
+  <Grid ColumnDefinitions="*,16,400">
+    <Border Classes="card">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Spacing="8">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <CalendarDatePicker SelectedDate="{Binding Date}" Width="150" />
+            <ComboBox ItemsSource="{Binding Doctors}" SelectedItem="{Binding Doctor}" Width="260" IsVisible="{Binding ShowDoctorFilter}">
+              <ComboBox.ItemTemplate><DataTemplate x:DataType="s:DoctorDto"><TextBlock Text="{Binding FullName}" /></DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox>
+            <ComboBox ItemsSource="{Binding StatusFilters}" SelectedItem="{Binding StatusFilter}" Width="150" />
+            <Button Content="⟳" Command="{Binding RefreshCommand}" ToolTip.Tip="Refresh (auto every 30 s)" />
+          </StackPanel>
+          <TextBlock Classes="muted" Text="{Binding Summary}" FontSize="12" />
+        </StackPanel>
+        <DataGrid ItemsSource="{Binding Visits}" SelectedItem="{Binding Selected}" Margin="0,8,0,0">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="#" Binding="{Binding TokenNo, Mode=OneWay}" Width="42" />
+            <DataGridTextColumn Header="Patient" Binding="{Binding PatientName, Mode=OneWay}" Width="2*" MinWidth="150" />
+            <DataGridTextColumn Header="Age/Sex" Binding="{Binding PatientAgeGender, Mode=OneWay}" Width="78" />
+            <DataGridTextColumn Header="Doctor" Binding="{Binding DoctorName, Mode=OneWay}" Width="*" MinWidth="120" />
+            <DataGridTextColumn Header="Type" Binding="{Binding VisitType, Mode=OneWay}" Width="84" />
+            <DataGridTextColumn Header="Time" Binding="{Binding VisitTime, Mode=OneWay, StringFormat='{}{0:HH:mm}'}" Width="62" />
+            <DataGridTextColumn Header="Status" Binding="{Binding Status, Mode=OneWay}" Width="96" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </DockPanel>
+    </Border>
+
+    <ScrollViewer Grid.Column="2">
+      <StackPanel Spacing="12">
+        <c:MessageBar />
+        <Border Classes="card" IsVisible="{Binding !HasSelection}">
+          <TextBlock Classes="muted" Text="Select a patient from the queue." TextWrapping="Wrap" />
+        </Border>
+        <Border Classes="card" IsVisible="{Binding HasSelection}">
+          <StackPanel Spacing="4">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Border Background="{StaticResource Brand}" CornerRadius="6" Padding="10,4"><TextBlock Foreground="White" FontWeight="Bold" FontSize="18" Text="{Binding Selected.TokenNo}" /></Border>
+              <TextBlock Classes="h2" Margin="0" VerticalAlignment="Center" Text="{Binding Selected.PatientName}" />
+              <TextBlock Text="★" Foreground="#DC6803" FontSize="16" VerticalAlignment="Center" IsVisible="{Binding Selected.IsVip}" />
+            </StackPanel>
+            <TextBlock Classes="muted"><Run Text="{Binding Selected.Uhid, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding Selected.PatientAgeGender, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding Selected.VisitNo, Mode=OneWay}" /></TextBlock>
+            <TextBlock Text="{Binding Selected.ChiefComplaint, StringFormat='Complaint: {0}'}" TextWrapping="Wrap" />
+            <TextBlock Foreground="#B54708" IsVisible="{Binding Selected.BillBalance, Converter={x:Static ObjectConverters.IsNotNull}}" Text="{Binding Selected.BillBalance, StringFormat='Bill balance: ₹ {0:0.00}'}" />
+            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,6,0,0">
+              <Button Content="Print OP sheet" Command="{Binding PrintSheetCommand}" />
+              <Button Content="Reprint token" Command="{Binding PrintTokenCommand}" />
+              <Button Classes="danger" Content="Cancel visit" Command="{Binding CancelVisitCommand}" IsVisible="{Binding CanCancel}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" IsVisible="{Binding HasSelection}">
+          <StackPanel Spacing="8" IsEnabled="{Binding CanVitals}">
+            <TextBlock Classes="h2" Text="Vitals" />
+            <Grid ColumnDefinitions="*,8,*,8,*" RowDefinitions="Auto,Auto,Auto">
+              <StackPanel><TextBlock Classes="label" Text="Temp (°F)" /><NumericUpDown Value="{Binding Vitals.TemperatureF}" FormatString="0.0" Increment="0.1" ShowButtonSpinner="False" /></StackPanel>
+              <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Pulse (/min)" /><NumericUpDown Value="{Binding Vitals.Pulse}" FormatString="0" ShowButtonSpinner="False" /></StackPanel>
+              <StackPanel Grid.Column="4"><TextBlock Classes="label" Text="Resp. rate" /><NumericUpDown Value="{Binding Vitals.RespiratoryRate}" FormatString="0" ShowButtonSpinner="False" /></StackPanel>
+              <StackPanel Grid.Row="1" Margin="0,6,0,0"><TextBlock Classes="label" Text="BP systolic" /><NumericUpDown Value="{Binding Vitals.BpSystolic}" FormatString="0" ShowButtonSpinner="False" /></StackPanel>
+              <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,6,0,0"><TextBlock Classes="label" Text="BP diastolic" /><NumericUpDown Value="{Binding Vitals.BpDiastolic}" FormatString="0" ShowButtonSpinner="False" /></StackPanel>
+              <StackPanel Grid.Row="1" Grid.Column="4" Margin="0,6,0,0"><TextBlock Classes="label" Text="SpO2 (%)" /><NumericUpDown Value="{Binding Vitals.SpO2}" FormatString="0" ShowButtonSpinner="False" /></StackPanel>
+              <StackPanel Grid.Row="2" Margin="0,6,0,0"><TextBlock Classes="label" Text="Weight (kg)" /><NumericUpDown Value="{Binding Vitals.WeightKg}" FormatString="0.0" ShowButtonSpinner="False" /></StackPanel>
+              <StackPanel Grid.Row="2" Grid.Column="2" Margin="0,6,0,0"><TextBlock Classes="label" Text="Height (cm)" /><NumericUpDown Value="{Binding Vitals.HeightCm}" FormatString="0" ShowButtonSpinner="False" /></StackPanel>
+              <StackPanel Grid.Row="2" Grid.Column="4" Margin="0,6,0,0"><TextBlock Classes="label" Text="Blood sugar (RBS)" /><NumericUpDown Value="{Binding Vitals.BloodSugar}" FormatString="0" ShowButtonSpinner="False" /></StackPanel>
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="muted" VerticalAlignment="Center" Text="{Binding Vitals.Bmi, StringFormat='BMI: {0}'}" />
+              <Button Grid.Column="1" Classes="primary" Content="Save vitals" Command="{Binding SaveVitalsCommand}" />
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" IsVisible="{Binding CanConsult}">
+          <StackPanel Spacing="8" IsVisible="{Binding HasSelection}">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="h2" Text="Consultation" />
+              <Button Grid.Column="1" Content="Call patient in" Command="{Binding StartConsultCommand}" />
+            </Grid>
+            <TextBlock Classes="label" Text="Diagnosis" />
+            <TextBox Text="{Binding Consult.Diagnosis}" />
+            <TextBlock Classes="label" Text="Clinical notes / examination" />
+            <TextBox Text="{Binding Consult.ClinicalNotes}" AcceptsReturn="True" TextWrapping="Wrap" Height="90" />
+            <TextBlock Classes="label" Text="Prescription &amp; advice" />
+            <TextBox Text="{Binding Consult.Advice}" AcceptsReturn="True" TextWrapping="Wrap" Height="120" FontFamily="Consolas,monospace" />
+            <Grid ColumnDefinitions="Auto,8,*,Auto,8,Auto">
+              <TextBlock Classes="label" Text="Review on" VerticalAlignment="Center" />
+              <CalendarDatePicker Grid.Column="2" SelectedDate="{Binding FollowUp}" />
+              <Button Grid.Column="3" Content="Save" Command="{Binding SaveConsultCommand}" />
+              <Button Grid.Column="5" Classes="primary" Content="Complete ✓" Command="{Binding CompleteConsultCommand}" />
+            </Grid>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

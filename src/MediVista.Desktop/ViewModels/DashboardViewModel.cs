@@ -1,0 +1,14 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using MediVista.Shared;
+
+namespace MediVista.Desktop.ViewModels;
+
+public partial class DashboardViewModel : ViewModelBase
+{
+    [ObservableProperty] private DashboardDto _data = new();
+    public string Greeting => $"{(DateTime.Now.Hour < 12 ? "Good morning" : DateTime.Now.Hour < 17 ? "Good afternoon" : "Good evening")}, {Services.Session.User?.FullName}";
+
+    [RelayCommand]
+    public override Task LoadAsync() => RunAsync(async () => Data = await Api.GetAsync<DashboardDto>("api/reports/dashboard"));
+}

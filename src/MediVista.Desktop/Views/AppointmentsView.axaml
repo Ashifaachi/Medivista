@@ -1,0 +1,84 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediVista.Desktop.ViewModels"
+             xmlns:s="using:MediVista.Shared"
+             xmlns:c="using:MediVista.Desktop.Views.Controls"
+             x:Class="MediVista.Desktop.Views.AppointmentsView"
+             x:DataType="vm:AppointmentsViewModel">
+  <Grid ColumnDefinitions="520,16,*">
+    <ScrollViewer>
+      <StackPanel Spacing="12">
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h2" Text="Book an appointment" />
+            <Grid ColumnDefinitions="150,8,*">
+              <CalendarDatePicker SelectedDate="{Binding Date}" HorizontalAlignment="Stretch" />
+              <ComboBox Grid.Column="2" ItemsSource="{Binding Doctors}" SelectedItem="{Binding Doctor}" HorizontalAlignment="Stretch" PlaceholderText="Choose doctor">
+                <ComboBox.ItemTemplate><DataTemplate x:DataType="s:DoctorDto"><TextBlock Text="{Binding DisplayName}" /></DataTemplate></ComboBox.ItemTemplate>
+              </ComboBox>
+            </Grid>
+            <TextBlock Classes="muted" Text="{Binding SlotInfo}" FontSize="12" />
+            <ItemsControl ItemsSource="{Binding Slots}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="s:SlotDto">
+                  <Button Margin="0,0,6,6" Width="70" HorizontalContentAlignment="Center" IsEnabled="{Binding IsAvailable}"
+                          Content="{Binding Time, StringFormat='{}{0:hh\\:mm}'}"
+                          Command="{Binding $parent[UserControl].((vm:AppointmentsViewModel)DataContext).PickSlotCommand}" CommandParameter="{Binding}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+        <Border Classes="card" IsVisible="{Binding HasSlot}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h2" Text="{Binding Slot.Time, StringFormat='Patient for {0:hh\\:mm}'}" />
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBox Text="{Binding PatientQuery}" Watermark="UHID / phone of registered patient" />
+              <Button Grid.Column="1" Content="Find" Command="{Binding FindPatientCommand}" Margin="6,0,0,0" />
+            </Grid>
+            <TextBlock IsVisible="{Binding HasPatient}" Foreground="{StaticResource Brand}" Text="{Binding Patient.Uhid, StringFormat='✓ Registered patient {0}'}" />
+            <Grid ColumnDefinitions="*,8,*">
+              <StackPanel><TextBlock Classes="label" Text="Name" /><TextBox Text="{Binding Name}" IsReadOnly="{Binding HasPatient}" /></StackPanel>
+              <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Phone" /><TextBox Text="{Binding Phone}" IsReadOnly="{Binding HasPatient}" /></StackPanel>
+            </Grid>
+            <Grid ColumnDefinitions="*,8,2*">
+              <StackPanel><TextBlock Classes="label" Text="Booked via" /><ComboBox ItemsSource="{Binding Sources}" SelectedItem="{Binding Source}" HorizontalAlignment="Stretch" /></StackPanel>
+              <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Remarks" /><TextBox Text="{Binding Remarks}" /></StackPanel>
+            </Grid>
+            <Button Classes="primary" Content="Book appointment" Command="{Binding BookCommand}" HorizontalAlignment="Right" />
+          </StackPanel>
+        </Border>
+        <c:MessageBar />
+      </StackPanel>
+    </ScrollViewer>
+    <Border Classes="card" Grid.Column="2">
+      <DockPanel>
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto">
+          <TextBlock Classes="h2" Text="Appointments for the day" />
+          <Button Grid.Column="1" Content="⟳" Command="{Binding LoadListCommand}" />
+        </Grid>
+        <DataGrid ItemsSource="{Binding Appointments}" SelectedItem="{Binding Selected}" Margin="0,8,0,0">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Time" Binding="{Binding SlotTime, Mode=OneWay, StringFormat='{}{0:hh\\:mm}'}" Width="65" />
+            <DataGridTextColumn Header="Patient" Binding="{Binding PatientName, Mode=OneWay}" Width="*" />
+            <DataGridTextColumn Header="Phone" Binding="{Binding Phone, Mode=OneWay}" Width="105" />
+            <DataGridTextColumn Header="Doctor" Binding="{Binding DoctorName, Mode=OneWay}" Width="*" />
+            <DataGridTextColumn Header="Status" Binding="{Binding Status, Mode=OneWay}" Width="95" />
+            <DataGridTemplateColumn Width="230">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate x:DataType="s:AppointmentDto">
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <Button Content="Check in" Padding="6,2" Command="{Binding $parent[UserControl].((vm:AppointmentsViewModel)DataContext).CheckInCommand}" CommandParameter="{Binding}" />
+                    <Button Content="No-show" Padding="6,2" Command="{Binding $parent[UserControl].((vm:AppointmentsViewModel)DataContext).NoShowCommand}" CommandParameter="{Binding}" />
+                    <Button Classes="danger" Content="Cancel" Padding="6,2" Command="{Binding $parent[UserControl].((vm:AppointmentsViewModel)DataContext).CancelCommand}" CommandParameter="{Binding}" />
+                  </StackPanel>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+          </DataGrid.Columns>
+        </DataGrid>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>
