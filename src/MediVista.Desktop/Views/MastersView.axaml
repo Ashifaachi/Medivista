@@ -146,6 +146,89 @@
         </Grid>
       </TabItem>
 
+      <!-- ============ Lab tests ============ -->
+      <TabItem Header="Lab tests">
+        <Grid ColumnDefinitions="280,16,*" Margin="0,10,0,0">
+          <Border Classes="card">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Top" Classes="muted" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6" Text="Lab tests come from Services (category Laboratory). Add the test there first, then set its parameters here." />
+              <ListBox ItemsSource="{Binding LabTests}" SelectedItem="{Binding SelectedLabTest}">
+                <ListBox.ItemTemplate><DataTemplate x:DataType="s:LabTestDto"><StackPanel><TextBlock Text="{Binding Name}" /><TextBlock Text="{Binding Code}" FontSize="11" Foreground="Gray" /></StackPanel></DataTemplate></ListBox.ItemTemplate>
+              </ListBox>
+            </DockPanel>
+          </Border>
+          <Border Grid.Column="2" Classes="card" IsVisible="{Binding HasLabTest}">
+            <Grid ColumnDefinitions="250,16,*" RowDefinitions="Auto,*,Auto">
+              <StackPanel Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="10" Margin="0,0,0,8">
+                <TextBlock Classes="h2" Margin="0" VerticalAlignment="Center" Text="{Binding SelectedLabTest.Name}" />
+                <TextBlock Classes="label" Text="Sample" VerticalAlignment="Center" />
+                <TextBox Text="{Binding LabSampleType}" Width="160" Watermark="Blood (EDTA)" />
+                <TextBlock Classes="label" Text="Report in (hours)" VerticalAlignment="Center" />
+                <NumericUpDown Value="{Binding LabTurnaround}" Minimum="0" Maximum="720" FormatString="0" Width="90" ShowButtonSpinner="False" />
+              </StackPanel>
+              <DockPanel Grid.Row="1">
+                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="6" Margin="0,6,0,0">
+                  <Button Content="+ Parameter" Command="{Binding AddParamCommand}" />
+                  <Button Content="↑" Command="{Binding MoveParamCommand}" CommandParameter="up" />
+                  <Button Content="↓" Command="{Binding MoveParamCommand}" CommandParameter="down" />
+                </StackPanel>
+                <ListBox ItemsSource="{Binding LabParams}" SelectedItem="{Binding SelectedParam}">
+                  <ListBox.ItemTemplate><DataTemplate x:DataType="vm:ParamRow"><StackPanel><TextBlock Text="{Binding Display}" /><TextBlock Text="{Binding Section}" FontSize="10" Foreground="Gray" /></StackPanel></DataTemplate></ListBox.ItemTemplate>
+                </ListBox>
+              </DockPanel>
+              <ScrollViewer Grid.Row="1" Grid.Column="2" IsVisible="{Binding HasParam}">
+                <StackPanel Spacing="6" DataContext="{Binding SelectedParam}" x:DataType="vm:ParamRow">
+                  <Grid ColumnDefinitions="2*,8,*,8,1.4*">
+                    <StackPanel><TextBlock Classes="label" Text="Parameter name" /><TextBox Text="{Binding Name}" /></StackPanel>
+                    <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Unit" /><TextBox Text="{Binding Unit}" /></StackPanel>
+                    <StackPanel Grid.Column="4"><TextBlock Classes="label" Text="Section (report heading)" /><TextBox Text="{Binding Section}" /></StackPanel>
+                  </Grid>
+                  <Grid ColumnDefinitions="*,8,*,8,Auto">
+                    <StackPanel><TextBlock Classes="label" Text="Result type" /><ComboBox ItemsSource="{Binding $parent[UserControl].((vm:MastersViewModel)DataContext).ResultTypes}" SelectedItem="{Binding ResultType}" HorizontalAlignment="Stretch" /></StackPanel>
+                    <StackPanel Grid.Column="2" IsVisible="{Binding IsNumeric}"><TextBlock Classes="label" Text="Decimal places" /><NumericUpDown Value="{Binding DecimalPlaces}" Minimum="0" Maximum="4" FormatString="0" /></StackPanel>
+                    <CheckBox Grid.Column="4" Content="Active" IsChecked="{Binding IsActive}" VerticalAlignment="Bottom" />
+                  </Grid>
+                  <StackPanel IsVisible="{Binding !IsNumeric}" Spacing="4">
+                    <TextBlock Classes="label" Text="Choices (comma separated, for Option results)" IsVisible="{Binding IsOption}" />
+                    <TextBox Text="{Binding Options}" IsVisible="{Binding IsOption}" Watermark="Negative,Trace,1+,2+,3+" />
+                    <TextBlock Classes="label" Text="Normal values (comma separated; others are flagged *)" />
+                    <TextBox Text="{Binding NormalValues}" Watermark="Negative,Nil" />
+                  </StackPanel>
+                  <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
+                    <TextBlock Classes="h2" Margin="0" Text="Normal ranges" />
+                    <Button Grid.Column="1" Content="+ Range" Command="{Binding $parent[UserControl].((vm:MastersViewModel)DataContext).AddRangeCommand}" />
+                  </Grid>
+                  <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" Text="The most specific matching row is used (gender, then the narrowest age band). Ages in years; use 0.08 for 1 month. Leave critical limits empty if not needed." />
+                  <Grid ColumnDefinitions="80,4,*,4,*,4,*,4,*,4,*,4,*,4,1.6*,4,Auto">
+                    <TextBlock Classes="label" Text="Gender" /><TextBlock Classes="label" Grid.Column="2" Text="Age from" /><TextBlock Classes="label" Grid.Column="4" Text="Age to" />
+                    <TextBlock Classes="label" Grid.Column="6" Text="Low" /><TextBlock Classes="label" Grid.Column="8" Text="High" />
+                    <TextBlock Classes="label" Grid.Column="10" Text="Crit. low" /><TextBlock Classes="label" Grid.Column="12" Text="Crit. high" /><TextBlock Classes="label" Grid.Column="14" Text="Normal text" />
+                  </Grid>
+                  <ItemsControl ItemsSource="{Binding Ranges}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:RangeRow">
+                        <Grid ColumnDefinitions="80,4,*,4,*,4,*,4,*,4,*,4,*,4,1.6*,4,Auto" Margin="0,1">
+                          <ComboBox ItemsSource="{x:Static vm:RangeRow.Genders}" SelectedItem="{Binding Gender}" HorizontalAlignment="Stretch" />
+                          <TextBox Grid.Column="2" Text="{Binding AgeFrom}" /><TextBox Grid.Column="4" Text="{Binding AgeTo}" />
+                          <TextBox Grid.Column="6" Text="{Binding Low}" /><TextBox Grid.Column="8" Text="{Binding High}" />
+                          <TextBox Grid.Column="10" Text="{Binding CriticalLow}" /><TextBox Grid.Column="12" Text="{Binding CriticalHigh}" />
+                          <TextBox Grid.Column="14" Text="{Binding NormalText}" />
+                          <Button Grid.Column="16" Content="✕" Padding="6,0" Command="{Binding $parent[UserControl].((vm:MastersViewModel)DataContext).RemoveRangeCommand}" CommandParameter="{Binding}" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </ScrollViewer>
+              <StackPanel Grid.Row="2" Grid.ColumnSpan="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,8,0,0">
+                <TextBlock Classes="muted" FontSize="11" VerticalAlignment="Center" Text="To remove a parameter, untick Active (old reports keep it)." />
+                <Button Classes="primary" Content="Save lab test" Command="{Binding SaveLabTestCommand}" />
+              </StackPanel>
+            </Grid>
+          </Border>
+        </Grid>
+      </TabItem>
+
       <!-- ============ Drugs ============ -->
       <TabItem Header="Drugs">
         <Grid ColumnDefinitions="*,16,420" Margin="0,10,0,0">

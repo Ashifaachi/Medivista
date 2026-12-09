@@ -81,6 +81,19 @@ async Task Run()
         var file = Path.Combine(outDir, $"{i++:00}-{string.Concat(nav.Title.Where(char.IsLetterOrDigit))}.png");
         main.CaptureRenderedFrame()?.Save(file);
         Console.WriteLine($"{file}  error={vm.Page?.Error}");
+        if (vm.Page is MastersViewModel mv)
+        {
+            var tabs = main.GetVisualDescendants().OfType<Avalonia.Controls.TabControl>().FirstOrDefault();
+            if (tabs != null)
+                foreach (var ti in tabs.Items.OfType<Avalonia.Controls.TabItem>().Where(t => t.Header as string is "Lab tests" or "Drugs").ToList())
+                {
+                    tabs.SelectedItem = ti; await Settle(800);
+                    if (ti.Header as string == "Lab tests" && mv.LabTests.Count > 0) { mv.SelectedLabTest = mv.LabTests.FirstOrDefault(t => t.Code == "CBC") ?? mv.LabTests[0]; await Settle(); }
+                    if (ti.Header as string == "Drugs" && mv.Drugs.Count > 0) { mv.SelectedDrug = mv.Drugs[0]; await Settle(500); }
+                    main.CaptureRenderedFrame()?.Save(file.Replace(".png", "-" + string.Concat(((string)ti.Header!).Where(char.IsLetter)) + ".png"));
+                }
+            tabs!.SelectedIndex = 0; await Settle(300);
+        }
         // long right-hand panels: save a second picture scrolled to the bottom
         foreach (var sv in main.GetVisualDescendants().OfType<Avalonia.Controls.ScrollViewer>().Where(x => x.Extent.Height > x.Viewport.Height + 40 && x.Viewport.Height > 300))
         {
