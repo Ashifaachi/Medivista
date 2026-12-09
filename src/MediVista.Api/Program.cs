@@ -110,7 +110,23 @@ if (cfg.GetValue("Database:AutoMigrate", true))
 {
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    await db.Database.MigrateAsync();
+    try
+    {
+        await db.Database.MigrateAsync();
+    }
+    catch (Npgsql.NpgsqlException ex)
+    {
+        // Plain message instead of a stack trace: this is what someone starting the server sees.
+        var reason = ex is Npgsql.PostgresException pg && pg.SqlState == "28P01"
+            ? "the database password is wrong (check DB_PASSWORD / ConnectionStrings__Default)."
+            : "PostgreSQL is not running or cannot be reached (check it is installed and started, port 5432).";
+        Console.Error.WriteLine();
+        Console.Error.WriteLine($"  MediVista cannot connect to the database: {reason}");
+        Console.Error.WriteLine($"  Details: {ex.Message}");
+        Console.Error.WriteLine();
+        Environment.ExitCode = 1;
+        return;
+    }
     await DataSeeder.SeedEssentialsAsync(db, cfg["Seed:AdminPassword"] ?? "Admin@123");
     if (cfg.GetValue("Seed:DemoData", false)) await DataSeeder.SeedDemoAsync(db);
 }
