@@ -57,6 +57,8 @@ public class PrescriptionItemDto
 public class PatientEmrDto
 {
     public int PatientId { get; set; }
+    /// <summary>Free-text allergy note from the registration form.</summary>
+    public string? AllergyNote { get; set; }
     public List<AllergyDto> Allergies { get; set; } = new();
     public List<ProblemDto> Problems { get; set; } = new();
     public List<PastVisitDto> PastVisits { get; set; } = new();

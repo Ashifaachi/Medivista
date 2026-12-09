@@ -48,7 +48,16 @@ public class OpVisitService
         if (departmentId is { } dep) q = q.Where(v => v.DepartmentId == dep);
         if (status is { } s) q = q.Where(v => v.Status == s);
         var list = await q.OrderBy(v => v.DoctorId).ThenBy(v => v.TokenNo).ToListAsync();
-        return list.Select(v => v.ToDto(_clock)).ToList();
+        var dtos = list.Select(v => v.ToDto(_clock)).ToList();
+        var ids = dtos.Select(v => v.Id).ToList();
+        var rx = await _db.PrescriptionItems.AsNoTracking().Where(p => ids.Contains(p.OpVisitId)).OrderBy(p => p.SortOrder).ToListAsync();
+        foreach (var v in dtos)
+            v.Prescription = rx.Where(p => p.OpVisitId == v.Id).Select(p => new PrescriptionItemDto
+            {
+                DrugId = p.DrugId, DrugName = p.DrugName, Dose = p.Dose, Frequency = p.Frequency, Duration = p.Duration,
+                Route = p.Route, Instructions = p.Instructions
+            }).ToList();
+        return dtos;
     }
 
     private async Task<int> OwnDoctorIdAsync() =>

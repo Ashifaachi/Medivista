@@ -5,7 +5,7 @@
              xmlns:c="using:MediVista.Desktop.Views.Controls"
              x:Class="MediVista.Desktop.Views.OpQueueView"
              x:DataType="vm:OpQueueViewModel">
-  <Grid ColumnDefinitions="*,16,400">
+  <Grid ColumnDefinitions="*,16,520">
     <Border Classes="card">
       <DockPanel>
         <StackPanel DockPanel.Dock="Top" Spacing="8">
@@ -57,6 +57,77 @@
           </StackPanel>
         </Border>
 
+
+        <Border Classes="card" IsVisible="{Binding ShowRecord}">
+          <StackPanel Spacing="6">
+            <Border CornerRadius="6" Padding="10,6" Background="#FEF3F2" IsVisible="{Binding HasAllergy}">
+              <TextBlock Text="{Binding AllergyText}" Foreground="#B42318" FontWeight="Bold" TextWrapping="Wrap" />
+            </Border>
+            <TextBlock Text="{Binding AllergyText}" Foreground="#067647" IsVisible="{Binding !HasAllergy}" />
+            <ItemsControl ItemsSource="{Binding Allergies}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="s:AllergyDto">
+                  <Grid ColumnDefinitions="*,Auto" Margin="0,1">
+                    <TextBlock Text="{Binding Display}" VerticalAlignment="Center" FontSize="12" TextWrapping="Wrap" />
+                    <Button Grid.Column="1" Content="✕" Padding="6,0" ToolTip.Tip="Remove"
+                            IsVisible="{Binding $parent[UserControl].((vm:OpQueueViewModel)DataContext).CanEditRecord}"
+                            Command="{Binding $parent[UserControl].((vm:OpQueueViewModel)DataContext).RemoveAllergyCommand}" CommandParameter="{Binding}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <StackPanel Spacing="4" IsVisible="{Binding CanEditRecord}">
+              <Grid ColumnDefinitions="*,6,*">
+                <TextBox Text="{Binding NewAllergen}" Watermark="Allergic to (e.g. Penicillin)" />
+                <TextBox Grid.Column="2" Text="{Binding NewReaction}" Watermark="Reaction (rash, swelling...)" />
+              </Grid>
+              <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                <ComboBox ItemsSource="{Binding AllergyTypes}" SelectedItem="{Binding NewAllergyType}" Width="100" />
+                <ComboBox ItemsSource="{Binding Severities}" SelectedItem="{Binding NewSeverity}" Width="120" />
+                <Button Content="Add allergy" Command="{Binding AddAllergyCommand}" />
+              </StackPanel>
+            </StackPanel>
+
+            <TextBlock Classes="label" Text="Problem list" Margin="0,6,0,0" />
+            <ItemsControl ItemsSource="{Binding Problems}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="s:ProblemDto">
+                  <Grid ColumnDefinitions="*,Auto" Margin="0,1">
+                    <TextBlock Text="{Binding Display}" VerticalAlignment="Center" FontSize="12" TextWrapping="Wrap" />
+                    <Button Grid.Column="1" Content="Resolved / active" Padding="6,0" FontSize="11"
+                            IsVisible="{Binding $parent[UserControl].((vm:OpQueueViewModel)DataContext).CanEditRecord}"
+                            Command="{Binding $parent[UserControl].((vm:OpQueueViewModel)DataContext).ToggleProblemCommand}" CommandParameter="{Binding}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Grid ColumnDefinitions="*,6,90,6,Auto" IsVisible="{Binding CanEditRecord}">
+              <TextBox Text="{Binding NewProblem}" Watermark="Problem (e.g. Hypertension)" />
+              <TextBox Grid.Column="2" Text="{Binding NewIcd}" Watermark="ICD-10" />
+              <Button Grid.Column="4" Content="Add" Command="{Binding AddProblemCommand}" />
+            </Grid>
+
+            <Expander Header="Previous visits" IsVisible="{Binding HasPastVisits}" HorizontalAlignment="Stretch" Margin="0,6,0,0">
+              <ItemsControl ItemsSource="{Binding PastVisits}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="s:PastVisitDto">
+                    <StackPanel Margin="0,0,0,6">
+                      <TextBlock Text="{Binding Display}" FontWeight="SemiBold" FontSize="12" TextWrapping="Wrap" />
+                      <ItemsControl ItemsSource="{Binding Prescription}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="s:PrescriptionItemDto">
+                            <TextBlock FontSize="11" Foreground="Gray" TextWrapping="Wrap"><Run Text="• " /><Run Text="{Binding DrugName, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Dose, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Frequency, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Duration, Mode=OneWay}" /></TextBlock>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Expander>
+          </StackPanel>
+        </Border>
+
         <Border Classes="card" IsVisible="{Binding HasSelection}">
           <StackPanel Spacing="8" IsEnabled="{Binding CanVitals}">
             <TextBlock Classes="h2" Text="Vitals" />
@@ -88,8 +159,36 @@
             <TextBox Text="{Binding Consult.Diagnosis}" />
             <TextBlock Classes="label" Text="Clinical notes / examination" />
             <TextBox Text="{Binding Consult.ClinicalNotes}" AcceptsReturn="True" TextWrapping="Wrap" Height="90" />
-            <TextBlock Classes="label" Text="Prescription &amp; advice" />
-            <TextBox Text="{Binding Consult.Advice}" AcceptsReturn="True" TextWrapping="Wrap" Height="120" FontFamily="Consolas,monospace" />
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="label" Text="Medicines (℞)" VerticalAlignment="Center" />
+              <Button Grid.Column="1" Content="Copy last prescription" Padding="8,2" FontSize="11" Command="{Binding CopyLastPrescriptionCommand}" IsVisible="{Binding HasPastVisits}" />
+            </Grid>
+            <Grid ColumnDefinitions="*,6,Auto">
+              <TextBox Text="{Binding DrugQuery}" Watermark="Search medicine (name or generic)" />
+              <Button Grid.Column="2" Content="Add ↓" Command="{Binding AddDrugCommand}" CommandParameter="{x:Null}" />
+            </Grid>
+            <ListBox ItemsSource="{Binding DrugChoices}" SelectedItem="{Binding SelectedDrug}" MaxHeight="110" DoubleTapped="OnDrugDoubleTapped">
+              <ListBox.ItemTemplate><DataTemplate x:DataType="s:DrugDto"><TextBlock><Run Text="{Binding Name, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding GenericName, Mode=OneWay}" Foreground="Gray" FontSize="11" /><Run Text="  " /><Run Text="{Binding Form, Mode=OneWay}" Foreground="Gray" FontSize="11" /></TextBlock></DataTemplate></ListBox.ItemTemplate>
+            </ListBox>
+            <ItemsControl ItemsSource="{Binding Rx}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:RxLine">
+                  <Border BorderBrush="#E4E7EC" BorderThickness="0,0,0,1" Padding="0,4">
+                    <Grid ColumnDefinitions="*,6,*,6,*,6,1.4*" RowDefinitions="Auto,4,Auto">
+                      <TextBox Grid.ColumnSpan="5" Text="{Binding DrugName}" FontWeight="SemiBold" Watermark="Medicine" />
+                      <Button Grid.Column="6" HorizontalAlignment="Right" Content="✕ Remove" Padding="8,2" FontSize="11"
+                              Command="{Binding $parent[UserControl].((vm:OpQueueViewModel)DataContext).RemoveRxCommand}" CommandParameter="{Binding}" />
+                      <TextBox Grid.Row="2" Text="{Binding Dose}" Watermark="Dose" FontSize="12" />
+                      <TextBox Grid.Row="2" Grid.Column="2" Text="{Binding Frequency}" Watermark="1-0-1" FontSize="12" />
+                      <TextBox Grid.Row="2" Grid.Column="4" Text="{Binding Duration}" Watermark="Days" FontSize="12" />
+                      <TextBox Grid.Row="2" Grid.Column="6" Text="{Binding Instructions}" Watermark="after food..." FontSize="12" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="label" Text="Advice" />
+            <TextBox Text="{Binding Consult.Advice}" AcceptsReturn="True" TextWrapping="Wrap" Height="70" />
             <Grid ColumnDefinitions="Auto,8,*,Auto,8,Auto">
               <TextBlock Classes="label" Text="Review on" VerticalAlignment="Center" />
               <CalendarDatePicker Grid.Column="2" SelectedDate="{Binding FollowUp}" />

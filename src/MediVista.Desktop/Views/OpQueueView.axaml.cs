@@ -13,4 +13,9 @@ public partial class OpQueueView : UserControl
     {
         if (DataContext is OpQueueViewModel vm && sender is ListBox { SelectedItem: ServiceItemDto t }) vm.AddTestCommand.Execute(t);
     }
+
+    private void OnDrugDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (DataContext is OpQueueViewModel vm && sender is ListBox { SelectedItem: DrugDto d }) vm.AddDrugCommand.Execute(d);
+    }
 }

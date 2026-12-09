@@ -75,6 +75,7 @@ public partial class MastersViewModel : ViewModelBase
         Categories.Clear();
         foreach (var c in await Api.GetAsync<List<PatientCategoryDto>>("api/patient-categories")) Categories.Add(c);
         await LoadServices();
+        await LoadDrugs();
         if (CanEditUsers)
         {
             DoctorLogins.Clear();

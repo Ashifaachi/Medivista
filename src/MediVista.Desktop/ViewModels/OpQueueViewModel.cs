@@ -49,6 +49,7 @@ public partial class OpQueueViewModel : ViewModelBase
     public OpQueueViewModel()
     {
         _timer.Tick += async (_, _) => { if (!IsBusy) await Refresh(); };
+        Rx.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasRx));
     }
 
     public override async Task LoadAsync()
@@ -148,16 +149,34 @@ public partial class OpQueueViewModel : ViewModelBase
         Visits.Clear();
         foreach (var v in list) Visits.Add(v);
         Summary = $"{list.Count} patient(s)  ·  waiting {list.Count(v => v.Status == VisitStatus.Waiting)}  ·  vitals done {list.Count(v => v.Status == VisitStatus.VitalsDone)}  ·  with doctor {list.Count(v => v.Status == VisitStatus.InConsultation)}";
-        if (keep != null) Selected = Visits.FirstOrDefault(v => v.Id == keep);
+        if (keep != null)
+        {
+            // background refresh: keep what the user is typing for the same patient
+            _keepEdits = true;
+            try { Selected = Visits.FirstOrDefault(v => v.Id == keep); }
+            finally { _keepEdits = false; }
+        }
     });
+
+    private bool _keepEdits;
+    private int? _shownVisitId;
 
     partial void OnSelectedChanged(OpVisitDto? value)
     {
+        if (_keepEdits && value != null && value.Id == _shownVisitId)
+        {
+            _ = LoadVisitTests();
+            return;
+        }
+        _shownVisitId = value?.Id;
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(ShowTests));
         OnPropertyChanged(nameof(ShowConsult));
+        OnPropertyChanged(nameof(ShowRecord));
         TestsToOrder.Clear();
         _ = LoadVisitTests();
+        LoadPrescription(value);
+        _ = LoadEmr();
         if (value == null) return;
         Vitals = value.Vitals ?? new VitalsDto();
         Consult = new ConsultationRequest { Diagnosis = value.Diagnosis, ClinicalNotes = value.ClinicalNotes, Advice = value.Advice };
@@ -198,8 +217,25 @@ public partial class OpQueueViewModel : ViewModelBase
         if (Selected == null) return;
         Consult.Complete = complete;
         Consult.FollowUpDate = FollowUp is { } f ? DateOnly.FromDateTime(f.Date) : null;
-        await RunAsync(async () => Replace(await Api.PutAsync<OpVisitDto>($"api/op-visits/{Selected.Id}/consultation", Consult)),
-            complete ? "Consultation completed." : "Notes saved.");
+        Consult.Prescription = Rx.Where(r => !string.IsNullOrWhiteSpace(r.DrugName)).Select(r => r.ToDto()).ToList();
+        Consult.AllergyOverride = false;
+        var id = Selected.Id;
+        var message = complete ? "Consultation completed." : "Notes saved.";
+        try
+        {
+            IsBusy = true; Error = null; Info = null;
+            Replace(await Api.PutAsync<OpVisitDto>($"api/op-visits/{id}/consultation", Consult));
+            Info = message;
+        }
+        catch (ApiException ex) when (ex.Message.Contains("ALLERGY WARNING"))
+        {
+            IsBusy = false;
+            if (!await Dialogs.ConfirmAsync("Allergy warning", ex.Message.Replace("ALLERGY WARNING: ", "") + "\n\nPrescribe anyway? This is recorded in the audit log.", "Prescribe anyway")) return;
+            Consult.AllergyOverride = true;
+            await RunAsync(async () => Replace(await Api.PutAsync<OpVisitDto>($"api/op-visits/{id}/consultation", Consult)), message);
+        }
+        catch (Exception ex) { Error = ex.Message; }
+        finally { IsBusy = false; }
     }
 
     [RelayCommand]

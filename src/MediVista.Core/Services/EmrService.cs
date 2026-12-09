@@ -20,7 +20,8 @@ public class EmrService
 
     public async Task<PatientEmrDto> GetSummaryAsync(int patientId, int? excludeVisitId = null)
     {
-        if (!await _db.Patients.AnyAsync(p => p.Id == patientId)) throw new NotFoundException("Patient");
+        var patient = await _db.Patients.AsNoTracking().Where(p => p.Id == patientId).Select(p => new { p.Allergies }).FirstOrDefaultAsync()
+                      ?? throw new NotFoundException("Patient");
         var allergies = await _db.PatientAllergies.AsNoTracking().Where(a => a.PatientId == patientId && a.IsActive)
             .OrderByDescending(a => a.Severity).ThenBy(a => a.Allergen).ToListAsync();
         var problems = await _db.PatientProblems.AsNoTracking().Where(p => p.PatientId == patientId)
@@ -33,6 +34,7 @@ public class EmrService
         return new PatientEmrDto
         {
             PatientId = patientId,
+            AllergyNote = string.IsNullOrWhiteSpace(patient.Allergies) || IsNoAllergyText(patient.Allergies) ? null : patient.Allergies.Trim(),
             Allergies = allergies.Select(ToDto).ToList(),
             Problems = problems.Select(ToDto).ToList(),
             PastVisits = visits.Select(v => new PastVisitDto

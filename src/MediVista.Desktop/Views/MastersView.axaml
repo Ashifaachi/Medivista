@@ -146,6 +146,53 @@
         </Grid>
       </TabItem>
 
+      <!-- ============ Drugs ============ -->
+      <TabItem Header="Drugs">
+        <Grid ColumnDefinitions="*,16,420" Margin="0,10,0,0">
+          <Border Classes="card">
+            <DockPanel>
+              <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                <TextBox Text="{Binding DrugFilter}" Watermark="Filter by name / generic" />
+                <Button Grid.Column="1" Classes="primary" Content="+ New drug" Command="{Binding NewDrugCommand}" Margin="6,0,0,0" />
+              </Grid>
+              <DataGrid ItemsSource="{Binding Drugs}" SelectedItem="{Binding SelectedDrug}">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Name" Binding="{Binding Name, Mode=OneWay}" Width="*" />
+                  <DataGridTextColumn Header="Generic" Binding="{Binding GenericName, Mode=OneWay}" Width="*" />
+                  <DataGridTextColumn Header="Form" Binding="{Binding Form, Mode=OneWay}" Width="90" />
+                  <DataGridTextColumn Header="Strength" Binding="{Binding Strength, Mode=OneWay}" Width="100" />
+                  <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive, Mode=OneWay}" Width="60" />
+                </DataGrid.Columns>
+              </DataGrid>
+            </DockPanel>
+          </Border>
+          <Border Grid.Column="2" Classes="card">
+            <ScrollViewer>
+              <StackPanel Spacing="8">
+                <TextBlock Classes="h2" Text="Drug" />
+                <TextBlock Classes="label" Text="Brand / display name" /><TextBox Text="{Binding Drug.Name}" />
+                <TextBlock Classes="label" Text="Generic name (used for allergy checks)" /><TextBox Text="{Binding Drug.GenericName}" />
+                <Grid ColumnDefinitions="*,10,*">
+                  <StackPanel><TextBlock Classes="label" Text="Form" /><ComboBox ItemsSource="{Binding DrugForms}" SelectedItem="{Binding Drug.Form}" HorizontalAlignment="Stretch" /></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Strength" /><TextBox Text="{Binding Drug.Strength}" Watermark="500 mg" /></StackPanel>
+                </Grid>
+                <TextBlock Classes="label" Text="Defaults filled in when a doctor adds this medicine" />
+                <Grid ColumnDefinitions="*,8,*,8,*">
+                  <StackPanel><TextBlock Classes="label" Text="Dose" /><TextBox Text="{Binding Drug.DefaultDose}" Watermark="1 tab" /></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Frequency" /><TextBox Text="{Binding Drug.DefaultFrequency}" Watermark="1-0-1" /></StackPanel>
+                  <StackPanel Grid.Column="4"><TextBlock Classes="label" Text="Duration" /><TextBox Text="{Binding Drug.DefaultDuration}" Watermark="5 days" /></StackPanel>
+                </Grid>
+                <TextBlock Classes="label" Text="Route" /><TextBox Text="{Binding Drug.Route}" Watermark="Oral" />
+                <CheckBox Content="Active" IsChecked="{Binding Drug.IsActive}" />
+                <Button Classes="primary" Content="Save drug" Command="{Binding SaveDrugCommand}" HorizontalAlignment="Right" />
+                <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" Text="Stock, batches and prices come with the Pharmacy module (Phase 3)." />
+              </StackPanel>
+            </ScrollViewer>
+          </Border>
+        </Grid>
+      </TabItem>
+
+
       <!-- ============ Departments ============ -->
       <TabItem Header="Departments">
         <Grid ColumnDefinitions="*,16,380" Margin="0,10,0,0">
