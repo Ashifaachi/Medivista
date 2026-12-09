@@ -9,6 +9,8 @@ namespace MediVista.Desktop.ViewModels;
 public partial class BillLine : ObservableObject
 {
     public int? ServiceItemId { get; init; }
+    /// <summary>Set when this line bills a test the doctor ordered.</summary>
+    public int? OrderItemId { get; init; }
     public string Code { get; init; } = "";
     public ServiceCategory Category { get; init; }
     public decimal TaxPercent { get; init; }
@@ -49,6 +51,10 @@ public partial class BillingViewModel : ViewModelBase
     public ObservableCollection<ServiceItemDto> ServiceResults { get; } = new();
     public ObservableCollection<BillLine> Lines { get; } = new();
     public ObservableCollection<PaymentLine> Payments { get; } = new();
+    /// <summary>Lab / radiology tests the doctor ordered that are not billed yet.</summary>
+    public ObservableCollection<OrderItemDto> PendingOrders { get; } = new();
+    public bool HasPendingOrders => PendingOrders.Count > 0;
+    public string PendingOrdersText => $"Doctor's orders not billed: {string.Join(", ", PendingOrders.Select(o => o.TestName))}";
 
     [ObservableProperty] private string _patientQuery = "";
     [ObservableProperty] private PatientListItem? _selectedPatientResult;
@@ -110,9 +116,39 @@ public partial class BillingViewModel : ViewModelBase
         Patient = await Api.GetAsync<PatientDto>($"api/patients/{id}");
         Account = await Api.GetAsync<PatientAccountDto>($"api/patients/{id}/account");
         OnPropertyChanged(nameof(HasPatient));
+        await LoadPendingOrders();
         // Re-price lines already added for the new patient's category.
         foreach (var l in Lines.Where(l => l.ServiceItemId != null))
             if (_services.FirstOrDefault(s => s.Id == l.ServiceItemId) is { } s) l.Rate = RateFor(s);
+    }
+
+    private async Task LoadPendingOrders()
+    {
+        PendingOrders.Clear();
+        if (Patient != null)
+            foreach (var o in await Api.GetAsync<List<OrderItemDto>>($"api/orders/pending-billing?patientId={Patient.Id}"))
+                PendingOrders.Add(o);
+        OnPropertyChanged(nameof(HasPendingOrders));
+        OnPropertyChanged(nameof(PendingOrdersText));
+    }
+
+    [RelayCommand]
+    private void AddOrderedTests()
+    {
+        foreach (var o in PendingOrders)
+        {
+            if (Lines.Any(l => l.OrderItemId == o.Id)) continue;
+            var s = _services.FirstOrDefault(x => x.Id == o.ServiceItemId);
+            if (s == null) continue;
+            var line = new BillLine
+            {
+                ServiceItemId = s.Id, OrderItemId = o.Id, Code = s.Code, Category = s.Category, TaxPercent = s.TaxPercent,
+                DiscountAllowed = s.DiscountAllowed, Description = s.Name, Rate = RateFor(s)
+            };
+            Watch(line);
+            Lines.Add(line);
+        }
+        Recalc();
     }
 
     private decimal RateFor(ServiceItemDto s) =>
@@ -123,7 +159,7 @@ public partial class BillingViewModel : ViewModelBase
     {
         s ??= SelectedService;
         if (s == null) return;
-        var existing = Lines.FirstOrDefault(l => l.ServiceItemId == s.Id);
+        var existing = Lines.FirstOrDefault(l => l.ServiceItemId == s.Id && l.OrderItemId == null);
         if (existing != null) { existing.Quantity += 1; return; }
         var line = new BillLine
         {
@@ -185,7 +221,7 @@ public partial class BillingViewModel : ViewModelBase
             Items = Lines.Select(l => new BillItemInput
             {
                 ServiceItemId = l.ServiceItemId, Description = l.Description, Category = l.Category,
-                Quantity = l.Quantity, Rate = l.Rate, DiscountPercent = l.DiscountPercent
+                Quantity = l.Quantity, Rate = l.Rate, DiscountPercent = l.DiscountPercent, OrderItemId = l.OrderItemId
             }).ToList(),
             Payments = Payments.Where(p => p.Amount > 0).Select(p => new PaymentInput { Mode = p.Mode, Amount = p.Amount, Reference = p.Reference }).ToList()
         };
@@ -196,6 +232,7 @@ public partial class BillingViewModel : ViewModelBase
             Lines.Clear(); Payments.Clear(); DiscountReason = null;
             Recalc();
             Account = await Api.GetAsync<PatientAccountDto>($"api/patients/{Patient.Id}/account");
+            await LoadPendingOrders();
         }
     }
 

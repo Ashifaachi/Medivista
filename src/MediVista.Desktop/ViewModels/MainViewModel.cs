@@ -38,6 +38,8 @@ public partial class MainViewModel : ViewModelBase
         Add("New OP Visit", "＋", () => new OpRegistrationViewModel(), Session.Can(Policies.FrontOffice));
         Add(Session.IsDoctor ? "My Patients" : "OP Queue", "☰", () => new OpQueueViewModel(), Session.Can(Policies.ClinicalQueue));
         Add("Appointments", "🗓", () => new AppointmentsViewModel(), Session.Can(Policies.FrontOffice));
+        Add("Laboratory", "🧪", () => new LabViewModel(), Session.Can(Policies.Lab) || Session.Can(Policies.LabValidate));
+        Add("Radiology", "🩻", () => new RadiologyViewModel(), Session.Can(Policies.Radiology));
         Add("New Bill", "₹", () => new BillingViewModel(), Session.Can(Policies.Billing));
         Add("Bills & Receipts", "🧾", () => new BillsViewModel(), Session.Can(Policies.Billing) || Session.Can(Policies.Reports));
         Add("Reports", "📊", () => new ReportsViewModel(), Session.Can(Policies.Reports) || Session.Can(Policies.Billing));

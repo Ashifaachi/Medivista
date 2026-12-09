@@ -95,7 +95,27 @@ public class OrderItemDto
     public string PatientName { get; set; } = "";
     public string PatientAgeGender { get; set; } = "";
     public string? DoctorName { get; set; }
+    public string? ClinicalNotes { get; set; }
     public DateTime OrderedAt { get; set; }
+
+    /// <summary>The report is final and can be printed.</summary>
+    public bool ReportReady => Status == OrderItemStatus.Validated;
+
+    /// <summary>Status in the words each department uses.</summary>
+    public string StatusText => (Type, Status) switch
+    {
+        (_, OrderItemStatus.Ordered) => "Not billed",
+        (_, OrderItemStatus.Cancelled) => "Cancelled",
+        (InvestigationType.Laboratory, OrderItemStatus.Billed) => "Awaiting sample",
+        (InvestigationType.Laboratory, OrderItemStatus.SampleCollected) => "Sample collected",
+        (InvestigationType.Laboratory, OrderItemStatus.ResultEntered) => "Result entered",
+        (InvestigationType.Laboratory, OrderItemStatus.Validated) => "Validated",
+        (InvestigationType.Radiology, OrderItemStatus.Billed) => "Awaiting scan",
+        (InvestigationType.Radiology, OrderItemStatus.Performed) => "Scan done",
+        (InvestigationType.Radiology, OrderItemStatus.ResultEntered) => "Report draft",
+        (InvestigationType.Radiology, OrderItemStatus.Validated) => "Report final",
+        _ => Status.ToString()
+    };
 }
 
 public class OrderDto

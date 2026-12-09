@@ -1,0 +1,101 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediVista.Desktop.ViewModels"
+             xmlns:s="using:MediVista.Shared"
+             xmlns:c="using:MediVista.Desktop.Views.Controls"
+             x:Class="MediVista.Desktop.Views.LabView"
+             x:DataType="vm:LabViewModel">
+  <Grid ColumnDefinitions="*,16,470">
+    <Border Classes="card">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Spacing="8">
+          <WrapPanel>
+            <WrapPanel.Styles><Style Selector="WrapPanel > :is(Control)"><Setter Property="Margin" Value="0,0,8,6" /></Style></WrapPanel.Styles>
+            <CheckBox Content="Pending only" IsChecked="{Binding PendingOnly}" />
+            <CalendarDatePicker SelectedDate="{Binding Date}" Width="150" IsVisible="{Binding ShowDate}" />
+            <ComboBox ItemsSource="{Binding StatusFilters}" SelectedItem="{Binding StatusFilter}" Width="160" />
+            <TextBox Text="{Binding Query}" Watermark="UHID / name / sample no" Width="200" />
+            <Button Content="Search" Command="{Binding RefreshCommand}" IsDefault="True" />
+          </WrapPanel>
+          <TextBlock Classes="muted" Text="{Binding Summary}" FontSize="12" />
+        </StackPanel>
+        <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" Margin="0,8,0,0">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Priority" Binding="{Binding Priority, Mode=OneWay}" Width="72" />
+            <DataGridTextColumn Header="Sample" Binding="{Binding SampleNo, Mode=OneWay}" Width="112" />
+            <DataGridTextColumn Header="Patient" Binding="{Binding PatientName, Mode=OneWay}" Width="*" MinWidth="130" />
+            <DataGridTextColumn Header="Age/Sex" Binding="{Binding PatientAgeGender, Mode=OneWay}" Width="74" />
+            <DataGridTextColumn Header="Test" Binding="{Binding TestName, Mode=OneWay}" Width="*" MinWidth="130" />
+            <DataGridTextColumn Header="Ordered" Binding="{Binding OrderedAt, Mode=OneWay, StringFormat='{}{0:dd-MM HH:mm}'}" Width="88" />
+            <DataGridTextColumn Header="Status" Binding="{Binding StatusText, Mode=OneWay}" Width="122" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </DockPanel>
+    </Border>
+
+    <ScrollViewer Grid.Column="2">
+      <StackPanel Spacing="12">
+        <c:MessageBar />
+        <Border Classes="card" IsVisible="{Binding !HasSelection}">
+          <TextBlock Classes="muted" Text="Select a test from the worklist." TextWrapping="Wrap" />
+        </Border>
+        <Border Classes="card" IsVisible="{Binding HasSelection}">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="h2" Margin="0" Text="{Binding Selected.TestName}" />
+            <TextBlock FontWeight="SemiBold" Text="{Binding Selected.PatientName}" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"><Run Text="{Binding Selected.Uhid, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding Selected.PatientAgeGender, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding Selected.OrderNo, Mode=OneWay}" /></TextBlock>
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Selected.SampleType, StringFormat='Sample: {0}'}" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding Selected.DoctorName, Converter={x:Static ObjectConverters.IsNotNull}}" Text="{Binding Selected.DoctorName, StringFormat='Referred by: {0}'}" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding Selected.ClinicalNotes, Converter={x:Static ObjectConverters.IsNotNull}}" Text="{Binding Selected.ClinicalNotes, StringFormat='Clinical notes: {0}'}" />
+            <TextBlock Text="{Binding Selected.StatusText}" Foreground="{StaticResource Brand}" FontWeight="SemiBold" />
+            <TextBlock Foreground="#B54708" TextWrapping="Wrap" IsVisible="{Binding Selected.RejectionReason, Converter={x:Static ObjectConverters.IsNotNull}}" Text="{Binding Selected.RejectionReason, StringFormat='Last sample rejected: {0}'}" />
+            <WrapPanel Margin="0,6,0,0">
+              <Button Classes="primary" Content="Collect sample" Command="{Binding CollectSampleCommand}" IsVisible="{Binding CanCollect}" Margin="0,0,6,6" />
+              <Button Classes="danger" Content="Reject sample" Command="{Binding RejectSampleCommand}" IsVisible="{Binding CanReject}" Margin="0,0,6,6" />
+              <Button Content="Print report" Command="{Binding PrintReportCommand}" IsVisible="{Binding CanPrint}" Margin="0,0,6,6" />
+              <Button Content="Amend" Command="{Binding AmendCommand}" IsVisible="{Binding CanAmend}" Margin="0,0,6,6" />
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" IsVisible="{Binding ShowResults}">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="h2" Text="Results" />
+            <Grid ColumnDefinitions="2*,1.4*,70,1.3*,74" Margin="0,0,0,2">
+              <TextBlock Classes="label" Text="Investigation" />
+              <TextBlock Classes="label" Grid.Column="1" Text="Result" />
+              <TextBlock Classes="label" Grid.Column="2" Text="Unit" Margin="6,0,0,0" />
+              <TextBlock Classes="label" Grid.Column="3" Text="Reference" />
+              <TextBlock Classes="label" Grid.Column="4" Text="Flag" />
+            </Grid>
+            <ItemsControl ItemsSource="{Binding Results}" IsEnabled="{Binding CanEditResults}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:LabResultRow">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Section}" FontWeight="SemiBold" Foreground="{StaticResource Brand}" Margin="0,6,0,2" IsVisible="{Binding ShowSection}" />
+                    <Grid ColumnDefinitions="2*,1.4*,70,1.3*,74" Margin="0,1">
+                      <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                      <TextBox Grid.Column="1" Text="{Binding Value}" IsVisible="{Binding IsFree}" />
+                      <ComboBox Grid.Column="1" ItemsSource="{Binding Choices}" SelectedItem="{Binding Value}" IsVisible="{Binding IsOption}" HorizontalAlignment="Stretch" />
+                      <TextBlock Grid.Column="2" Text="{Binding Unit}" VerticalAlignment="Center" FontSize="11" Margin="6,0,0,0" TextWrapping="Wrap" />
+                      <TextBlock Grid.Column="3" Text="{Binding ReferenceText}" VerticalAlignment="Center" FontSize="11" Foreground="Gray" TextWrapping="Wrap" />
+                      <TextBlock Grid.Column="4" Text="{Binding FlagText}" VerticalAlignment="Center" FontWeight="Bold" FontSize="11"
+                                 Foreground="{Binding IsCritical, Converter={x:Static vm:Converters.CriticalBrush}}" TextWrapping="Wrap" />
+                    </Grid>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="label" Text="Remarks" />
+            <TextBox Text="{Binding Remarks}" AcceptsReturn="True" TextWrapping="Wrap" Height="54" IsEnabled="{Binding CanEditResults}" />
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+              <Button Content="Save results" Classes="primary" Command="{Binding SaveResultsCommand}" IsVisible="{Binding CanEditResults}" />
+              <Button Content="Validate ✓" Command="{Binding ValidateCommand}" IsVisible="{Binding CanValidateNow}" />
+            </StackPanel>
+            <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" Text="Flags are worked out when you save: H / L = outside the range, CRITICAL = inform the doctor at once, * = abnormal finding." />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

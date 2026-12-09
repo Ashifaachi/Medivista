@@ -22,6 +22,12 @@
             <TextBlock Classes="muted"><Run Text="{Binding Patient.Uhid, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding Patient.PatientCategoryName, Mode=OneWay}" /></TextBlock>
             <TextBlock Text="{Binding Account.AdvanceBalance, StringFormat='Advance balance: ₹ {0:#,##0.00}'}" Foreground="{StaticResource Brand}" />
             <TextBlock Text="{Binding Account.OutstandingDue, StringFormat='Outstanding dues: ₹ {0:#,##0.00}'}" Foreground="#B54708" />
+            <Border IsVisible="{Binding HasPendingOrders}" Background="#FFF6E5" BorderBrush="#F5C26B" BorderThickness="1" CornerRadius="6" Padding="8" Margin="0,6,0,0">
+              <StackPanel Spacing="6">
+                <TextBlock Text="{Binding PendingOrdersText}" TextWrapping="Wrap" Foreground="#93370D" />
+                <Button Content="Add ordered tests to bill" Command="{Binding AddOrderedTestsCommand}" />
+              </StackPanel>
+            </Border>
           </StackPanel>
         </StackPanel>
       </Border>

@@ -78,8 +78,8 @@
           </StackPanel>
         </Border>
 
-        <Border Classes="card" IsVisible="{Binding CanConsult}">
-          <StackPanel Spacing="8" IsVisible="{Binding HasSelection}">
+        <Border Classes="card" IsVisible="{Binding ShowConsult}">
+          <StackPanel Spacing="8">
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Classes="h2" Text="Consultation" />
               <Button Grid.Column="1" Content="Call patient in" Command="{Binding StartConsultCommand}" />
@@ -96,6 +96,46 @@
               <Button Grid.Column="3" Content="Save" Command="{Binding SaveConsultCommand}" />
               <Button Grid.Column="5" Classes="primary" Content="Complete ✓" Command="{Binding CompleteConsultCommand}" />
             </Grid>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" IsVisible="{Binding ShowTests}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h2" Text="Lab &amp; radiology" />
+            <StackPanel Spacing="6" IsVisible="{Binding CanOrder}">
+              <TextBox Text="{Binding TestQuery}" Watermark="Search test (CBC, sugar, X-ray...)" />
+              <ListBox ItemsSource="{Binding TestChoices}" SelectedItem="{Binding SelectedTestChoice}" MaxHeight="130" DoubleTapped="OnTestDoubleTapped">
+                <ListBox.ItemTemplate><DataTemplate x:DataType="s:ServiceItemDto"><TextBlock><Run Text="{Binding Name, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Category, Mode=OneWay}" Foreground="Gray" FontSize="11" /></TextBlock></DataTemplate></ListBox.ItemTemplate>
+              </ListBox>
+              <Button Content="Add selected test ↓" Command="{Binding AddTestCommand}" CommandParameter="{x:Null}" />
+              <ItemsControl ItemsSource="{Binding TestsToOrder}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="s:ServiceItemDto">
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,2">
+                      <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                      <Button Grid.Column="1" Content="✕" Padding="6,0" Command="{Binding $parent[UserControl].((vm:OpQueueViewModel)DataContext).RemoveTestCommand}" CommandParameter="{Binding}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Grid ColumnDefinitions="Auto,8,*,Auto">
+                <TextBlock Classes="label" Text="Priority" VerticalAlignment="Center" />
+                <ComboBox Grid.Column="2" ItemsSource="{Binding Priorities}" SelectedItem="{Binding OrderPriority}" Width="120" />
+                <Button Grid.Column="3" Classes="primary" Content="Order tests" Command="{Binding OrderTestsCommand}" />
+              </Grid>
+            </StackPanel>
+            <TextBlock Classes="label" Text="Tests for this visit" IsVisible="{Binding HasVisitTests}" />
+            <ItemsControl ItemsSource="{Binding VisitTests}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="s:OrderItemDto">
+                  <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,2">
+                    <TextBlock VerticalAlignment="Center" TextWrapping="Wrap"><Run Text="{Binding TestName, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding StatusText, Mode=OneWay}" Foreground="Gray" FontSize="11" /></TextBlock>
+                    <TextBlock Grid.Column="1" Text="⚠ critical" Foreground="#C01048" FontWeight="Bold" Margin="6,0" VerticalAlignment="Center" IsVisible="{Binding HasCritical}" />
+                    <Button Grid.Column="2" Content="Report" Padding="8,2" IsVisible="{Binding ReportReady}" Command="{Binding $parent[UserControl].((vm:OpQueueViewModel)DataContext).OpenTestReportCommand}" CommandParameter="{Binding}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
           </StackPanel>
         </Border>
       </StackPanel>

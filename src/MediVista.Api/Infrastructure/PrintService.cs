@@ -22,6 +22,10 @@ public class PrintService
         _db = db; _billing = billing; _visits = visits; _patients = patients; _inv = inv;
     }
 
+    /// <summary>Staff full name for a username (falls back to the username).</summary>
+    private async Task<string?> FullName(string? username) =>
+        username == null ? null : await _db.Users.AsNoTracking().Where(u => u.Username == username).Select(u => u.FullName).FirstOrDefaultAsync() ?? username;
+
     private static string E(object? s) => WebUtility.HtmlEncode(s?.ToString() ?? "");
     private static string M(decimal v) => v.ToString("#,##0.00");
 
@@ -235,7 +239,7 @@ public class PrintService
             }
             sb.Append("</table>");
             if (!string.IsNullOrWhiteSpace(item.Remarks)) sb.Append($"<div style='margin-top:4px'><b>Remarks:</b> {E(item.Remarks)}</div>");
-            sb.Append($"<div style='font-size:10px;color:#555;margin-top:2px'>Entered by {E(item.ResultEnteredBy)} &middot; Validated by {E(item.ValidatedBy)} on {item.ValidatedAt:dd-MM-yyyy hh:mm tt}</div>");
+            sb.Append($"<div style='font-size:10px;color:#555;margin-top:2px'>Entered by {E(await FullName(item.ResultEnteredBy))} &middot; Validated by {E(await FullName(item.ValidatedBy))} on {item.ValidatedAt:dd-MM-yyyy hh:mm tt}</div>");
         }
         var pending = order.Items.Where(i => i.Status is not (OrderItemStatus.Validated or OrderItemStatus.Cancelled)).ToList();
         if (pending.Count > 0)
@@ -249,6 +253,7 @@ public class PrintService
     public async Task<string> RadiologyReportAsync(int itemId)
     {
         var rep = await _inv.GetRadiologyReportAsync(itemId);
+        var signedBy = await FullName(rep.Item.ValidatedBy);
         if (rep.Item.Status != OrderItemStatus.Validated) throw new BusinessException("The report is not final yet.");
         var p = await _patients.GetAsync(rep.Item.PatientId);
         var h = await Hospital();
@@ -259,7 +264,7 @@ public class PrintService
             {(string.IsNullOrWhiteSpace(rep.Technique) ? "" : $"<p><b>Technique:</b> {E(rep.Technique)}</p>")}
             <p><b>Findings:</b></p><div style="white-space:pre-wrap;margin-left:10px">{E(rep.Findings)}</div>
             <p><b>Impression:</b></p><div style="white-space:pre-wrap;margin-left:10px;font-weight:600">{E(rep.Impression)}</div>
-            <div class="sign"><div></div><div>Dr. {E(rep.Item.ValidatedBy)}<br><small>Radiologist</small></div></div>
+            <div class="sign"><div></div><div>{E(signedBy)}<br><small>Radiologist</small></div></div>
             <div class='c' style='margin-top:8px;font-size:11px'>*** End of report ***</div>
             """;
         return Page("Radiology Report " + rep.Item.OrderNo, body);

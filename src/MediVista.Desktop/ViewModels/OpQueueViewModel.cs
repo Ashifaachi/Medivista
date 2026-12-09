@@ -31,6 +31,21 @@ public partial class OpQueueViewModel : ViewModelBase
     public bool CanCancel => Session.Can(Policies.FrontOffice);
     public bool HasSelection => Selected != null;
 
+    // ---- Investigations (doctor orders lab / radiology tests)
+    private List<ServiceItemDto> _tests = new();
+    public ObservableCollection<ServiceItemDto> TestChoices { get; } = new();
+    public ObservableCollection<ServiceItemDto> TestsToOrder { get; } = new();
+    public ObservableCollection<OrderItemDto> VisitTests { get; } = new();
+    public OrderPriority[] Priorities { get; } = Enum.GetValues<OrderPriority>();
+    [ObservableProperty] private string _testQuery = "";
+    [ObservableProperty] private ServiceItemDto? _selectedTestChoice;
+    [ObservableProperty] private OrderPriority _orderPriority = OrderPriority.Routine;
+    public bool CanOrder => Session.Can(Policies.OrderTests);
+    public bool CanSeeTests => Session.Can(Policies.Investigations);
+    public bool ShowTests => HasSelection && CanSeeTests;
+    public bool ShowConsult => HasSelection && CanConsult;
+    public bool HasVisitTests => VisitTests.Count > 0;
+
     public OpQueueViewModel()
     {
         _timer.Tick += async (_, _) => { if (!IsBusy) await Refresh(); };
@@ -50,6 +65,71 @@ public partial class OpQueueViewModel : ViewModelBase
         });
         await Refresh();
         _timer.Start();
+        if (CanOrder)
+            await RunAsync(async () =>
+            {
+                _tests = (await Lookups.Services())
+                    .Where(x => x.IsActive && x.Category is ServiceCategory.Laboratory or ServiceCategory.Radiology).ToList();
+                FilterTests();
+            });
+    }
+
+    partial void OnTestQueryChanged(string value) => FilterTests();
+
+    private void FilterTests()
+    {
+        TestChoices.Clear();
+        var q = TestQuery.Trim();
+        foreach (var t in _tests.Where(t => q.Length == 0 || t.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                                            t.Code.StartsWith(q, StringComparison.OrdinalIgnoreCase)).Take(40))
+            TestChoices.Add(t);
+    }
+
+    private async Task LoadVisitTests()
+    {
+        VisitTests.Clear();
+        if (Selected != null && CanSeeTests)
+            await RunAsync(async () =>
+            {
+                foreach (var o in await Api.GetAsync<List<OrderDto>>($"api/orders?opVisitId={Selected.Id}"))
+                    foreach (var i in o.Items) VisitTests.Add(i);
+            });
+        OnPropertyChanged(nameof(HasVisitTests));
+    }
+
+    [RelayCommand]
+    private void AddTest(ServiceItemDto? t)
+    {
+        t ??= SelectedTestChoice;
+        if (t != null && TestsToOrder.All(x => x.Id != t.Id)) TestsToOrder.Add(t);
+    }
+
+    [RelayCommand]
+    private void RemoveTest(ServiceItemDto t) => TestsToOrder.Remove(t);
+
+    [RelayCommand]
+    private async Task OrderTests()
+    {
+        if (Selected == null || TestsToOrder.Count == 0) { Error = "Choose the tests to order."; return; }
+        var req = new CreateOrderRequest
+        {
+            PatientId = Selected.PatientId, OpVisitId = Selected.Id, Priority = OrderPriority,
+            ServiceItemIds = TestsToOrder.Select(t => t.Id).ToList(), ClinicalNotes = Consult.Diagnosis
+        };
+        if (await RunAsync(() => Api.PostAsync<List<OrderDto>>("api/orders", req), $"{TestsToOrder.Count} test(s) ordered. The patient can pay at the billing counter."))
+        {
+            TestsToOrder.Clear();
+            await LoadVisitTests();
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenTestReport(OrderItemDto t)
+    {
+        if (t.Status != OrderItemStatus.Validated) { Info = $"{t.TestName}: result not ready yet ({t.Status})."; return; }
+        await RunAsync(() => t.Type == InvestigationType.Laboratory
+            ? Api.OpenPrintAsync($"api/print/lab-report/{t.OrderId}", "Lab" + t.OrderNo)
+            : Api.OpenPrintAsync($"api/print/radiology-report/{t.Id}", "Rad" + t.OrderNo));
     }
 
     partial void OnDateChanged(DateTime? value) => _ = Refresh();
@@ -74,6 +154,10 @@ public partial class OpQueueViewModel : ViewModelBase
     partial void OnSelectedChanged(OpVisitDto? value)
     {
         OnPropertyChanged(nameof(HasSelection));
+        OnPropertyChanged(nameof(ShowTests));
+        OnPropertyChanged(nameof(ShowConsult));
+        TestsToOrder.Clear();
+        _ = LoadVisitTests();
         if (value == null) return;
         Vitals = value.Vitals ?? new VitalsDto();
         Consult = new ConsultationRequest { Diagnosis = value.Diagnosis, ClinicalNotes = value.ClinicalNotes, Advice = value.Advice };

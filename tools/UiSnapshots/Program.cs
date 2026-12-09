@@ -2,6 +2,7 @@
 using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using MediVista.Desktop;
 using MediVista.Desktop.Services;
 using MediVista.Desktop.ViewModels;
@@ -63,12 +64,30 @@ async Task Run()
         Console.WriteLine("   loaded");
         if (vm.Page is PatientsViewModel p && p.Results.Count > 0) { Console.WriteLine("   select patient"); p.Selected = p.Results[0]; await Settle(); }
         if (vm.Page is OpQueueViewModel q && q.Visits.Count > 0) { q.Selected = q.Visits[0]; await Settle(); }
+        if (vm.Page is LabViewModel lab && lab.Items.Count > 0)
+        {
+            lab.Selected = lab.Items.FirstOrDefault(x => x.Status == OrderItemStatus.ResultEntered) ?? lab.Items.FirstOrDefault(x => x.Status == OrderItemStatus.Validated) ?? lab.Items.FirstOrDefault();
+            await Settle();
+        }
+        if (vm.Page is RadiologyViewModel rad && rad.Items.Count > 0)
+        {
+            rad.Selected = rad.Items.FirstOrDefault(x => x.Status is OrderItemStatus.Performed or OrderItemStatus.ResultEntered) ?? rad.Items[0];
+            await Settle();
+        }
+        if (vm.Page is BillingViewModel nb) { nb.PatientQuery = "MV0000003"; nb.SearchPatientCommand.Execute(null); await Settle(2500); }
         if (vm.Page is BillsViewModel b && b.Bills.Count > 0) { b.Selected = b.Bills[0]; await Settle(); }
         if (vm.Page is MastersViewModel m && m.Doctors.Count > 0) { m.SelectedDoctor = m.Doctors[0]; await Settle(); }
         if (vm.Page is AppointmentsViewModel a && a.Doctors.Count > 0) { a.Doctor = a.Doctors[0]; await Settle(); }
         var file = Path.Combine(outDir, $"{i++:00}-{string.Concat(nav.Title.Where(char.IsLetterOrDigit))}.png");
         main.CaptureRenderedFrame()?.Save(file);
         Console.WriteLine($"{file}  error={vm.Page?.Error}");
+        // long right-hand panels: save a second picture scrolled to the bottom
+        foreach (var sv in main.GetVisualDescendants().OfType<Avalonia.Controls.ScrollViewer>().Where(x => x.Extent.Height > x.Viewport.Height + 40 && x.Viewport.Height > 300))
+        {
+            sv.ScrollToEnd(); await Settle(400);
+            main.CaptureRenderedFrame()?.Save(file.Replace(".png", "-b.png"));
+            break;
+        }
     }
     main.Close();
 }

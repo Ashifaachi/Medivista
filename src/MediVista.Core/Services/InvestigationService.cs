@@ -540,7 +540,7 @@ public class InvestigationService
             HasAbnormal = i.Results.Any(r => r.Flag != ResultFlag.None),
             PatientId = o.PatientId, Uhid = o.Patient.Uhid, PatientName = o.Patient.FullName,
             PatientAgeGender = $"{Mapping.AgeText(o.Patient.DateOfBirth, Today)} / {Mapping.GenderShort(o.Patient.Gender)}",
-            DoctorName = o.Doctor?.FullName, OrderedAt = _clock.ToLocal(o.OrderedAt)
+            DoctorName = o.Doctor?.FullName, ClinicalNotes = o.ClinicalNotes, OrderedAt = _clock.ToLocal(o.OrderedAt)
         };
     }
 

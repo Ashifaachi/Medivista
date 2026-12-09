@@ -1,0 +1,85 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediVista.Desktop.ViewModels"
+             xmlns:s="using:MediVista.Shared"
+             xmlns:c="using:MediVista.Desktop.Views.Controls"
+             x:Class="MediVista.Desktop.Views.RadiologyView"
+             x:DataType="vm:RadiologyViewModel">
+  <Grid ColumnDefinitions="*,16,500">
+    <Border Classes="card">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Spacing="8">
+          <WrapPanel>
+            <WrapPanel.Styles><Style Selector="WrapPanel > :is(Control)"><Setter Property="Margin" Value="0,0,8,6" /></Style></WrapPanel.Styles>
+            <CheckBox Content="Pending only" IsChecked="{Binding PendingOnly}" />
+            <CalendarDatePicker SelectedDate="{Binding Date}" Width="150" IsVisible="{Binding ShowDate}" />
+            <ComboBox ItemsSource="{Binding StatusFilters}" SelectedItem="{Binding StatusFilter}" Width="150" />
+            <TextBox Text="{Binding Query}" Watermark="UHID / name / order no" Width="200" />
+            <Button Content="Search" Command="{Binding RefreshCommand}" IsDefault="True" />
+          </WrapPanel>
+          <TextBlock Classes="muted" Text="{Binding Summary}" FontSize="12" />
+        </StackPanel>
+        <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" Margin="0,8,0,0">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Priority" Binding="{Binding Priority, Mode=OneWay}" Width="72" />
+            <DataGridTextColumn Header="Order" Binding="{Binding OrderNo, Mode=OneWay}" Width="118" />
+            <DataGridTextColumn Header="Patient" Binding="{Binding PatientName, Mode=OneWay}" Width="*" MinWidth="130" />
+            <DataGridTextColumn Header="Age/Sex" Binding="{Binding PatientAgeGender, Mode=OneWay}" Width="74" />
+            <DataGridTextColumn Header="Study" Binding="{Binding TestName, Mode=OneWay}" Width="*" MinWidth="130" />
+            <DataGridTextColumn Header="Ordered" Binding="{Binding OrderedAt, Mode=OneWay, StringFormat='{}{0:dd-MM HH:mm}'}" Width="88" />
+            <DataGridTextColumn Header="Status" Binding="{Binding StatusText, Mode=OneWay}" Width="112" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </DockPanel>
+    </Border>
+
+    <ScrollViewer Grid.Column="2">
+      <StackPanel Spacing="12">
+        <c:MessageBar />
+        <Border Classes="card" IsVisible="{Binding !HasSelection}">
+          <TextBlock Classes="muted" Text="Select a study from the worklist." TextWrapping="Wrap" />
+        </Border>
+        <Border Classes="card" IsVisible="{Binding HasSelection}">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="h2" Margin="0" Text="{Binding Selected.TestName}" />
+            <TextBlock FontWeight="SemiBold" Text="{Binding Selected.PatientName}" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"><Run Text="{Binding Selected.Uhid, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding Selected.PatientAgeGender, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding Selected.OrderNo, Mode=OneWay}" /></TextBlock>
+            <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding Selected.DoctorName, Converter={x:Static ObjectConverters.IsNotNull}}" Text="{Binding Selected.DoctorName, StringFormat='Referred by: {0}'}" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding Selected.ClinicalNotes, Converter={x:Static ObjectConverters.IsNotNull}}" Text="{Binding Selected.ClinicalNotes, StringFormat='Clinical notes: {0}'}" />
+            <TextBlock Text="{Binding Selected.StatusText}" Foreground="{StaticResource Brand}" FontWeight="SemiBold" />
+            <WrapPanel Margin="0,6,0,0">
+              <Button Classes="primary" Content="Scan done" Command="{Binding MarkDoneCommand}" IsVisible="{Binding CanMarkDone}" Margin="0,0,6,6" />
+              <Button Content="Print report" Command="{Binding PrintReportCommand}" IsVisible="{Binding CanPrint}" Margin="0,0,6,6" />
+              <Button Content="Amend" Command="{Binding AmendCommand}" IsVisible="{Binding CanAmend}" Margin="0,0,6,6" />
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" IsVisible="{Binding ShowReport}">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="h2" Text="Report" />
+            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding CanEditReport}">
+              <ComboBox ItemsSource="{Binding Templates}" SelectedItem="{Binding Template}" Width="300" PlaceholderText="Choose a template">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="s:RadiologyTemplateDto"><TextBlock Text="{Binding Name}" /></DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <Button Content="Use template" Command="{Binding ApplyTemplateCommand}" />
+            </StackPanel>
+            <TextBlock Classes="label" Text="Technique" />
+            <TextBox Text="{Binding Technique}" AcceptsReturn="True" TextWrapping="Wrap" Height="48" IsReadOnly="{Binding !CanEditReport}" />
+            <TextBlock Classes="label" Text="Findings" />
+            <TextBox Text="{Binding Findings}" AcceptsReturn="True" TextWrapping="Wrap" Height="190" IsReadOnly="{Binding !CanEditReport}" />
+            <TextBlock Classes="label" Text="Impression" />
+            <TextBox Text="{Binding Impression}" AcceptsReturn="True" TextWrapping="Wrap" Height="70" IsReadOnly="{Binding !CanEditReport}" FontWeight="SemiBold" />
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+              <Button Content="Save draft" Command="{Binding SaveDraftCommand}" IsVisible="{Binding CanEditReport}" />
+              <Button Content="Finalize ✓" Classes="primary" Command="{Binding FinalizeReportCommand}" IsVisible="{Binding CanFinalizeNow}" />
+            </StackPanel>
+            <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" Text="A radiographer can save a draft. Only a doctor (radiologist) can finalize; the final report can then be printed." />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>
