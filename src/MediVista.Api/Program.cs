@@ -17,6 +17,10 @@ var cfg = builder.Configuration;
 // ---------- Database ----------
 var connStr = cfg.GetConnectionString("Default")
               ?? throw new InvalidOperationException("ConnectionStrings:Default is not set.");
+// Database:Password (env Database__Password) overrides the password in the connection string,
+// so a password containing ; ' or = needs no escaping by whoever sets it.
+if (cfg["Database:Password"] is { Length: > 0 } dbPassword)
+    connStr = new Npgsql.NpgsqlConnectionStringBuilder(connStr) { Password = dbPassword }.ConnectionString;
 builder.Services.AddDbContext<AppDbContext>(o => o.UseNpgsql(connStr, n => n.EnableRetryOnFailure(3)));
 
 // ---------- App services ----------
@@ -117,14 +121,16 @@ if (cfg.GetValue("Database:AutoMigrate", true))
     catch (Npgsql.NpgsqlException ex)
     {
         // Plain message instead of a stack trace: this is what someone starting the server sees.
-        var reason = ex is Npgsql.PostgresException pg && pg.SqlState == "28P01"
-            ? "the database password is wrong (check DB_PASSWORD / ConnectionStrings__Default)."
+        var wrongPassword = ex is Npgsql.PostgresException pg && pg.SqlState == "28P01";
+        var reason = wrongPassword
+            ? "the database password is wrong."
             : "PostgreSQL is not running or cannot be reached (check it is installed and started, port 5432).";
         Console.Error.WriteLine();
         Console.Error.WriteLine($"  MediVista cannot connect to the database: {reason}");
         Console.Error.WriteLine($"  Details: {ex.Message}");
         Console.Error.WriteLine();
-        Environment.ExitCode = 1;
+        // Distinct exit codes let the Windows launcher react (2 = ask for the password again).
+        Environment.ExitCode = wrongPassword ? 2 : 3;
         return;
     }
     await DataSeeder.SeedEssentialsAsync(db, cfg["Seed:AdminPassword"] ?? "Admin@123");

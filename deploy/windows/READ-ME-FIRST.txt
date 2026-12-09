@@ -1,0 +1,34 @@
+MediVista Hospital ERP - try it on your own Windows PC
+=======================================================
+
+STEP 1 - Install PostgreSQL (one time only)
+  * Download PostgreSQL 16 for Windows: https://www.postgresql.org/download/windows/
+  * During install, set a password (easiest: postgres). Keep port 5432.
+    Untick "Stack Builder" at the end.
+  * Already installed it with another password, or forgot it? No problem -
+    the server will ask for it (see step 2).
+
+STEP 2 - Start the server
+  * Open the MediVista-Server folder and double-click  start-server.bat
+  * If the database password is not "postgres", the window asks for it:
+      - type your PostgreSQL password and press Enter (it is remembered), OR
+      - just press Enter to reset it automatically to "postgres"
+        (Windows asks for administrator permission - click Yes)
+  * The first start creates the database and loads demo data (10-20 seconds).
+  * Keep this window OPEN. Closing it stops the server.
+  * Check: open http://localhost:5080/health in a browser - it should say "Healthy".
+
+STEP 3 - Start the app
+  * Open the MediVista-Windows folder and double-click MediVista.exe
+    (server.txt already says http://localhost:5080)
+  * Login:  admin / Admin@123   (you will be asked to set a new password)
+    Demo staff logins (password Demo@123):
+      reception, nurse, cashier, manager, accounts, dr.anil, dr.fathima
+
+Windows messages you may see
+  * "Windows protected your PC"  -> More info -> Run anyway  (the files are not code-signed)
+  * Windows Firewall asks about MediVista.Api -> Allow (Private network) - needed only
+    if other PCs on your LAN will connect, using http://<this-PC-IP>:5080
+
+This package is for TRIAL / LAN use and loads demo data.
+For real hospital use, follow docs/DEPLOYMENT.md in the source code.
