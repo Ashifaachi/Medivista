@@ -13,7 +13,7 @@ try {
         $dir = Get-ChildItem 'C:\Program Files\PostgreSQL' -Directory |
                Sort-Object { [int]($_.Name -replace '\D', '') } -Descending | Select-Object -First 1
         $base = $dir.FullName; $data = Join-Path $base 'data'
-        $svc = (Get-Service 'postgresql*' | Select-Object -First 1).Name
+        $svc = (Get-Service 'postgresql*' | Where-Object { $_.Name -notlike '*odoo*' } | Select-Object -First 1).Name
     }
     $hba  = Join-Path $data 'pg_hba.conf'
     $psql = Join-Path $base 'bin\psql.exe'
@@ -21,6 +21,7 @@ try {
     if (-not (Test-Path $psql)) { throw "psql.exe not found in $base\bin" }
     if (-not $svc)              { throw 'PostgreSQL Windows service not found' }
 
+    if ($svc -like '*odoo*' -or $base -like '*odoo*') { throw 'This PostgreSQL belongs to Odoo - not resetting it (Odoo would lose its connection). Type the password instead.' }
     Write-Host "PostgreSQL found: $base (service $svc)"
     $backup = "$hba.medivista-backup"
     Copy-Item $hba $backup -Force

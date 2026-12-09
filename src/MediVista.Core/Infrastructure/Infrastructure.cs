@@ -27,7 +27,26 @@ public class HospitalClock : IClock
     private readonly TimeZoneInfo _tz;
     public HospitalClock(string timeZoneId)
     {
-        _tz = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+        _tz = FindTimeZone(timeZoneId);
+    }
+
+    // IANA ids ("Asia/Kolkata") need ICU on Windows, which older Windows 10 builds lack;
+    // fall back to the equivalent Windows id (and vice versa on Linux).
+    private static readonly Dictionary<string, string> Aliases = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Asia/Kolkata"] = "India Standard Time",
+        ["Asia/Calcutta"] = "India Standard Time",
+        ["India Standard Time"] = "Asia/Kolkata",
+    };
+
+    public static TimeZoneInfo FindTimeZone(string id)
+    {
+        try { return TimeZoneInfo.FindSystemTimeZoneById(id); }
+        catch (Exception e) when (e is TimeZoneNotFoundException or InvalidTimeZoneException)
+        {
+            if (Aliases.TryGetValue(id, out var alt)) return TimeZoneInfo.FindSystemTimeZoneById(alt);
+            throw;
+        }
     }
     public virtual DateTime UtcNow => DateTime.UtcNow;
     public DateTime Now => TimeZoneInfo.ConvertTimeFromUtc(UtcNow, _tz);

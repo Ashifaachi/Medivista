@@ -9,13 +9,17 @@ STEP 1 - Install PostgreSQL (one time only)
     the server will ask for it (see step 2).
 
 STEP 2 - Start the server
-  * Open the MediVista-Server folder and double-click  start-server.bat
+  * FIRST extract the zip: right-click it > "Extract All..." > Extract.
+    (Running it from inside the zip does not work.)
+  * Open the extracted MediVista-Server folder and double-click  start-server.bat
   * If the database password is not "postgres", the window asks for it:
       - type your PostgreSQL password and press Enter (it is remembered), OR
       - just press Enter to reset it automatically to "postgres"
         (Windows asks for administrator permission - click Yes)
   * The first start creates the database and loads demo data (10-20 seconds).
+  * The server is READY when the window shows "Application started".
   * Keep this window OPEN. Closing it stops the server.
+  * Any problem? Send the file start-server.log from this folder.
   * Check: open http://localhost:5080/health in a browser - it should say "Healthy".
 
 STEP 3 - Start the app
