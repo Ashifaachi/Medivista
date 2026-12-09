@@ -136,6 +136,7 @@ public class OpVisitDto
     public string? Advice { get; set; }
     public DateOnly? FollowUpDate { get; set; }
     public DateTime? CompletedAt { get; set; }
+    public List<PrescriptionItemDto> Prescription { get; set; } = new();
 }
 
 public class VitalsDto
@@ -184,6 +185,10 @@ public class ConsultationRequest
     public string? Advice { get; set; }
     public DateOnly? FollowUpDate { get; set; }
     public bool Complete { get; set; }
+    /// <summary>Structured prescription; null keeps the saved one.</summary>
+    public List<PrescriptionItemDto>? Prescription { get; set; }
+    /// <summary>The doctor has seen the allergy warning and still wants to prescribe.</summary>
+    public bool AllergyOverride { get; set; }
 }
 
 public class VisitTypePreview

@@ -39,6 +39,10 @@ public class AppDbContext : DbContext
     public DbSet<InvestigationOrderItem> InvestigationOrderItems => Set<InvestigationOrderItem>();
     public DbSet<LabResult> LabResults => Set<LabResult>();
     public DbSet<RadiologyTemplate> RadiologyTemplates => Set<RadiologyTemplate>();
+    public DbSet<PatientAllergy> PatientAllergies => Set<PatientAllergy>();
+    public DbSet<PatientProblem> PatientProblems => Set<PatientProblem>();
+    public DbSet<Drug> Drugs => Set<Drug>();
+    public DbSet<PrescriptionItem> PrescriptionItems => Set<PrescriptionItem>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
@@ -48,6 +52,14 @@ public class AppDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder m)
     {
         m.Entity<Department>().HasIndex(x => x.Code).IsUnique();
+        m.Entity<PatientAllergy>().HasIndex(x => x.PatientId);
+        m.Entity<PatientAllergy>().HasOne(x => x.Patient).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<PatientProblem>().HasIndex(x => x.PatientId);
+        m.Entity<PatientProblem>().HasOne(x => x.Patient).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<Drug>().HasIndex(x => x.Name).IsUnique();
+        m.Entity<PrescriptionItem>().HasIndex(x => x.OpVisitId);
+        m.Entity<PrescriptionItem>().HasOne(x => x.OpVisit).WithMany().OnDelete(DeleteBehavior.Cascade);
+        m.Entity<PrescriptionItem>().HasOne(x => x.Drug).WithMany().OnDelete(DeleteBehavior.SetNull);
         m.Entity<AppUser>().HasIndex(x => x.Username).IsUnique();
         m.Entity<PatientCategory>().HasIndex(x => x.Code).IsUnique();
         m.Entity<Doctor>().HasIndex(x => x.Code).IsUnique();

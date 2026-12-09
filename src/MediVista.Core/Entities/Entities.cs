@@ -417,3 +417,57 @@ public class AuditLog
     [MaxLength(40)] public string? EntityId { get; set; }
     [MaxLength(2000)] public string? Details { get; set; }
 }
+
+// ---------------- Phase 2: EMR ----------------
+
+public class PatientAllergy : Entity
+{
+    public int PatientId { get; set; }
+    public Patient Patient { get; set; } = null!;
+    public AllergyType Type { get; set; }
+    [MaxLength(120)] public string Allergen { get; set; } = "";
+    [MaxLength(200)] public string? Reaction { get; set; }
+    public AllergySeverity Severity { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+public class PatientProblem : Entity
+{
+    public int PatientId { get; set; }
+    public Patient Patient { get; set; } = null!;
+    [MaxLength(200)] public string Problem { get; set; } = "";
+    [MaxLength(20)] public string? IcdCode { get; set; }
+    public DateOnly? OnsetDate { get; set; }
+    public bool IsResolved { get; set; }
+    public DateOnly? ResolvedOn { get; set; }
+    [MaxLength(500)] public string? Notes { get; set; }
+}
+
+/// <summary>Drug master used for structured prescriptions (pharmacy stock comes in Phase 3).</summary>
+public class Drug : Entity
+{
+    [MaxLength(120)] public string Name { get; set; } = "";
+    [MaxLength(160)] public string? GenericName { get; set; }
+    [MaxLength(40)] public string? Form { get; set; }
+    [MaxLength(40)] public string? Strength { get; set; }
+    [MaxLength(60)] public string? DefaultDose { get; set; }
+    [MaxLength(40)] public string? DefaultFrequency { get; set; }
+    [MaxLength(40)] public string? DefaultDuration { get; set; }
+    [MaxLength(30)] public string? Route { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+public class PrescriptionItem : Entity
+{
+    public int OpVisitId { get; set; }
+    public OpVisit OpVisit { get; set; } = null!;
+    public int? DrugId { get; set; }
+    public Drug? Drug { get; set; }
+    [MaxLength(160)] public string DrugName { get; set; } = "";
+    [MaxLength(60)] public string? Dose { get; set; }
+    [MaxLength(40)] public string? Frequency { get; set; }
+    [MaxLength(40)] public string? Duration { get; set; }
+    [MaxLength(30)] public string? Route { get; set; }
+    [MaxLength(200)] public string? Instructions { get; set; }
+    public int SortOrder { get; set; }
+}

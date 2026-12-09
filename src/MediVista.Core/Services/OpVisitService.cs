@@ -15,19 +15,24 @@ public class OpVisitService
     private readonly ICurrentUser _user;
     private readonly BillingService _billing;
     private readonly AppointmentService _appointments;
+    private readonly EmrService _emr;
 
     public OpVisitService(AppDbContext db, NumberingService numbers, AuditService audit, IClock clock,
-        ICurrentUser user, BillingService billing, AppointmentService appointments)
+        ICurrentUser user, BillingService billing, AppointmentService appointments, EmrService emr)
     {
         _db = db; _numbers = numbers; _audit = audit; _clock = clock; _user = user;
-        _billing = billing; _appointments = appointments;
+        _billing = billing; _appointments = appointments; _emr = emr;
     }
 
     private IQueryable<OpVisit> Query() => _db.OpVisits.AsNoTracking()
         .Include(v => v.Patient).Include(v => v.Doctor).Include(v => v.Department).Include(v => v.Bill);
 
-    public async Task<OpVisitDto> GetAsync(int id) =>
-        (await Query().FirstOrDefaultAsync(v => v.Id == id) ?? throw new NotFoundException("OP visit")).ToDto(_clock);
+    public async Task<OpVisitDto> GetAsync(int id)
+    {
+        var dto = (await Query().FirstOrDefaultAsync(v => v.Id == id) ?? throw new NotFoundException("OP visit")).ToDto(_clock);
+        dto.Prescription = await _emr.GetPrescriptionAsync(id);
+        return dto;
+    }
 
     /// <summary>The OP queue. Doctors see only their own patients.</summary>
     public async Task<List<OpVisitDto>> QueueAsync(DateOnly? date, int? doctorId, int? departmentId, VisitStatus? status)
@@ -203,6 +208,7 @@ public class OpVisitService
         visit.Diagnosis = r.Diagnosis; visit.ClinicalNotes = r.ClinicalNotes; visit.Advice = r.Advice;
         visit.FollowUpDate = r.FollowUpDate;
         visit.ConsultStartedAt ??= _clock.UtcNow;
+        if (r.Prescription != null) await _emr.ReplacePrescriptionAsync(visit, r.Prescription, r.AllergyOverride);
         if (r.Complete)
         {
             visit.Status = VisitStatus.Completed;

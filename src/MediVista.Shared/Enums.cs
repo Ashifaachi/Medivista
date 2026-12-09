@@ -76,6 +76,7 @@ public static class Policies
     public const string Radiology = "Radiology";       // mark scans done, draft reports
     public const string RadiologyReport = "RadiologyReport"; // sign radiology reports
     public const string Investigations = "Investigations"; // read results / reports
+    public const string ClinicalRecord = "ClinicalRecord"; // allergies and problem list
 
     public static readonly Dictionary<string, string[]> Map = new()
     {
@@ -93,9 +94,13 @@ public static class Policies
         [LabValidate] = new[] { Roles.Admin, Roles.Doctor, Roles.LabTechnician },
         [Radiology] = new[] { Roles.Admin, Roles.Manager, Roles.Radiographer, Roles.Doctor },
         [RadiologyReport] = new[] { Roles.Admin, Roles.Doctor },
+        [ClinicalRecord] = new[] { Roles.Admin, Roles.Doctor, Roles.Nurse },
         [Investigations] = new[] { Roles.Admin, Roles.Manager, Roles.Receptionist, Roles.Nurse, Roles.Doctor, Roles.LabTechnician, Roles.Radiographer },
     };
 
     public static bool Allows(string policy, string? role) =>
         role != null && Map.TryGetValue(policy, out var roles) && roles.Contains(role);
 }
+
+public enum AllergyType { Drug, Food, Other }
+public enum AllergySeverity { Mild, Moderate, Severe }

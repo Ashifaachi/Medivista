@@ -17,9 +17,11 @@ public class PrintService
     private readonly PatientService _patients;
     private readonly InvestigationService _inv;
 
-    public PrintService(AppDbContext db, BillingService billing, OpVisitService visits, PatientService patients, InvestigationService inv)
+    private readonly EmrService _emr;
+
+    public PrintService(AppDbContext db, BillingService billing, OpVisitService visits, PatientService patients, InvestigationService inv, EmrService emr)
     {
-        _db = db; _billing = billing; _visits = visits; _patients = patients; _inv = inv;
+        _db = db; _billing = billing; _visits = visits; _patients = patients; _inv = inv; _emr = emr;
     }
 
     /// <summary>Staff full name for a username (falls back to the username).</summary>
@@ -177,6 +179,19 @@ public class PrintService
         var h = await Hospital();
         var doc = await _db.Doctors.AsNoTracking().FirstAsync(d => d.Id == v.DoctorId);
         var vt = v.Vitals;
+        var emr = await _emr.GetSummaryAsync(v.PatientId, visitId);
+        var allergyText = string.Join(", ", emr.Allergies.Select(a => a.Allergen + (string.IsNullOrWhiteSpace(a.Reaction) ? "" : $" ({a.Reaction})"))
+            .Concat(string.IsNullOrWhiteSpace(p.Allergies) ? Array.Empty<string>() : new[] { p.Allergies! }));
+        var problems = string.Join(", ", emr.Problems.Where(x => !x.IsResolved).Select(x => x.Problem));
+        var rx = new StringBuilder();
+        if (v.Prescription.Count > 0)
+        {
+            rx.Append("<table class='items' style='margin:4px 0 10px'><tr><th>#</th><th>Medicine</th><th>Dose</th><th>Frequency</th><th>Duration</th><th>Instructions</th></tr>");
+            var n = 0;
+            foreach (var m in v.Prescription)
+                rx.Append($"<tr><td>{++n}</td><td class=b>{E(m.DrugName)}</td><td>{E(m.Dose)}</td><td>{E(m.Frequency)}</td><td>{E(m.Duration)}</td><td>{E(m.Instructions)}</td></tr>");
+            rx.Append("</table>");
+        }
         string Val(object? o, string unit = "") => o == null ? "____" : $"{o}{unit}";
         var body = $"""
             {Header(h)}
@@ -184,7 +199,8 @@ public class PrintService
               <tr><td class=l>Patient</td><td class=b>{E(p.FullName)}{(p.IsVip ? " &#9733; VIP" : "")}</td><td class=l>UHID</td><td class=b>{E(p.Uhid)}</td></tr>
               <tr><td class=l>Age / Sex</td><td>{E(p.AgeText)} / {p.Gender}</td><td class=l>Date</td><td>{v.VisitTime:dd-MM-yyyy hh:mm tt}</td></tr>
               <tr><td class=l>Doctor</td><td>{E(v.DoctorName)}, {E(doc.Qualification)}</td><td class=l>Token / Visit</td><td>{v.TokenNo} / {E(v.VisitNo)}</td></tr>
-              <tr><td class=l>Allergies</td><td colspan=3 style="color:#c00">{E(string.IsNullOrEmpty(p.Allergies) ? "None known" : p.Allergies)}</td></tr>
+              <tr><td class=l>Allergies</td><td colspan=3 style="color:#c00">{E(allergyText.Length == 0 ? "None known" : allergyText)}</td></tr>
+              {(problems.Length == 0 ? "" : $"<tr><td class=l>Problems</td><td colspan=3>{E(problems)}</td></tr>")}
             </table>
             <table class="items" style="margin:8px 0"><tr>
               <td>Temp: {Val(vt?.TemperatureF, "°F")}</td><td>Pulse: {Val(vt?.Pulse, "/min")}</td><td>BP: {(vt?.BpSystolic == null ? "____" : $"{vt.BpSystolic}/{vt.BpDiastolic}")} mmHg</td>
@@ -194,7 +210,8 @@ public class PrintService
             <div style="min-height:60px"><b>Diagnosis:</b> {E(v.Diagnosis)}</div>
             <div style="min-height:80px;white-space:pre-wrap"><b>Notes:</b> {E(v.ClinicalNotes)}</div>
             <div style="font-size:22px;font-weight:700">&#8478;</div>
-            <div style="min-height:260px;white-space:pre-wrap">{E(v.Advice)}</div>
+            {rx}
+            <div style="min-height:{(v.Prescription.Count > 0 ? 80 : 260)}px;white-space:pre-wrap">{(v.Prescription.Count > 0 && !string.IsNullOrWhiteSpace(v.Advice) ? "<b>Advice:</b> " : "")}{E(v.Advice)}</div>
             <div><b>Review on:</b> {(v.FollowUpDate is { } f ? f.ToString("dd-MM-yyyy") : "________")}</div>
             <div class="sign"><div></div><div>{E(v.DoctorName)}<br><small>Reg. No: {E(doc.RegistrationNo)}</small></div></div>
             """;
@@ -205,7 +222,7 @@ public class PrintService
         <table class="info">
           <tr><td class=l>Patient</td><td class=b>{E(p.FullName)}</td><td class=l>UHID</td><td class=b>{E(p.Uhid)}</td></tr>
           <tr><td class=l>Age / Sex</td><td>{E(p.AgeText)} / {p.Gender}</td><td class=l>Order No</td><td>{E(first.OrderNo)}</td></tr>
-          <tr><td class=l>Referred by</td><td>{E(first.DoctorName == null ? "Self" : "Dr. " + first.DoctorName)}</td><td class=l>Ordered</td><td>{first.OrderedAt:dd-MM-yyyy hh:mm tt}</td></tr>
+          <tr><td class=l>Referred by</td><td>{E(first.DoctorName == null ? "Self" : first.DoctorName.StartsWith("Dr", StringComparison.OrdinalIgnoreCase) ? first.DoctorName : "Dr. " + first.DoctorName)}</td><td class=l>Ordered</td><td>{first.OrderedAt:dd-MM-yyyy hh:mm tt}</td></tr>
           {extraRight}
         </table>
         """;
