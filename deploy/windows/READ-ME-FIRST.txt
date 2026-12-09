@@ -1,5 +1,13 @@
 MediVista Hospital ERP - try it on your own Windows PC
 =======================================================
+Version: Phase 2 (OP, billing, laboratory, radiology, EMR / prescriptions)
+
+UPDATING FROM THE EARLIER TRIAL?
+  * Close the old server window and the app.
+  * Extract this zip to a NEW folder (or replace the old folders).
+  * Start the server as in step 2. Your patients and bills stay - the same
+    database is upgraded automatically on first start.
+  * The server asks for the PostgreSQL password once again (type the same one).
 
 STEP 1 - Install PostgreSQL (one time only)
   * Download PostgreSQL 16 for Windows: https://www.postgresql.org/download/windows/
@@ -16,6 +24,8 @@ STEP 2 - Start the server
       - type your PostgreSQL password and press Enter (it is remembered), OR
       - just press Enter to reset it automatically to "postgres"
         (Windows asks for administrator permission - click Yes)
+    If PostgreSQL is shared with another program (for example Odoo),
+    ALWAYS type its existing password. Do not use the reset.
   * The first start creates the database and loads demo data (10-20 seconds).
   * The server is READY when the window shows "Application started".
   * Keep this window OPEN. Closing it stops the server.
@@ -25,9 +35,21 @@ STEP 2 - Start the server
 STEP 3 - Start the app
   * Open the MediVista-Windows folder and double-click MediVista.exe
     (server.txt already says http://localhost:5080)
-  * Login:  admin / Admin@123   (you will be asked to set a new password)
+  * Login:  admin / Admin@123   (9 characters, capital A; you will be asked
+    to set a new password). After 5 wrong tries the login locks for 15 minutes.
     Demo staff logins (password Demo@123):
-      reception, nurse, cashier, manager, accounts, dr.anil, dr.fathima
+      reception, nurse, cashier, manager, accounts, dr.anil, dr.fathima,
+      lab, lab2 (laboratory), radiology (radiographer)
+
+TRY THE NEW PHASE 2 FLOW
+  1. reception: New OP Visit for a patient with Dr. Anil Kumar.
+  2. dr.anil: My Patients > select the patient > add an allergy, medicines,
+     and order tests (e.g. CBC, X-Ray Chest) > Save.
+  3. cashier or reception: New Bill > find the patient > "Add ordered tests to bill".
+  4. lab: Laboratory > Collect sample (labels print) > enter results > Save.
+     lab2: Validate > Print report.
+  5. radiology: Radiology > book a time or "Scan done" > write the report;
+     dr.anil (or admin) finalizes it > Print report.
 
 Windows messages you may see
   * "Windows protected your PC"  -> More info -> Run anyway  (the files are not code-signed)
