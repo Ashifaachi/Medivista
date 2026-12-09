@@ -62,6 +62,7 @@ public partial class OpQueueViewModel
         if (v != null) foreach (var p in v.Prescription) Rx.Add(RxLine.From(p));
         OnPropertyChanged(nameof(ShowRecord));
         if (v != null && CanConsult && DrugChoices.Count == 0) OnDrugQueryChanged(DrugQuery);
+        if (v != null && CanConsult && !_templatesLoaded) _ = RunAsync(LoadTemplates);
     }
 
     private async Task LoadEmr()
@@ -178,6 +179,56 @@ public partial class OpQueueViewModel
 
     [RelayCommand]
     private void RemoveRx(RxLine? line) { if (line != null) Rx.Remove(line); }
+
+    // ---- prescription templates
+    public ObservableCollection<PrescriptionTemplateDto> RxTemplates { get; } = new();
+    [ObservableProperty] private PrescriptionTemplateDto? _rxTemplate;
+    private bool _templatesLoaded;
+
+    private async Task LoadTemplates()
+    {
+        if (!CanConsult) return;
+        var list = await Api.GetAsync<List<PrescriptionTemplateDto>>("api/prescription-templates");
+        RxTemplates.Clear();
+        foreach (var t in list) RxTemplates.Add(t);
+        _templatesLoaded = true;
+    }
+
+    [RelayCommand]
+    private void ApplyTemplate()
+    {
+        if (RxTemplate == null) { Info = "Choose a template first."; return; }
+        foreach (var i in RxTemplate.Items) Rx.Add(RxLine.From(i));
+        if (!string.IsNullOrWhiteSpace(RxTemplate.Advice))
+            Consult = new ConsultationRequest
+            {
+                Diagnosis = Consult.Diagnosis, ClinicalNotes = Consult.ClinicalNotes, FollowUpDate = Consult.FollowUpDate,
+                Advice = string.IsNullOrWhiteSpace(Consult.Advice) ? RxTemplate.Advice : Consult.Advice + "\n" + RxTemplate.Advice
+            };
+        Info = $"Added '{RxTemplate.Name}'. Adjust doses for this patient, then save.";
+    }
+
+    [RelayCommand]
+    private async Task SaveAsTemplate()
+    {
+        if (!HasRx) { Info = "Add medicines first, then save them as a template."; return; }
+        var name = await Dialogs.PromptAsync("Save as template", "Template name (e.g. 'Viral fever - adult'):");
+        if (string.IsNullOrWhiteSpace(name)) return;
+        var dto = new PrescriptionTemplateDto { Name = name, Advice = Consult.Advice, Items = Rx.Select(r => r.ToDto()).ToList() };
+        if (await RunAsync(() => Api.PostAsync<PrescriptionTemplateDto>("api/prescription-templates", dto), $"Template '{name}' saved."))
+            await RunAsync(LoadTemplates);
+    }
+
+    [RelayCommand]
+    private async Task DeleteTemplate()
+    {
+        if (RxTemplate == null) return;
+        if (!await Dialogs.ConfirmAsync("Delete template", $"Delete the template '{RxTemplate.Name}'?", "Delete")) return;
+        var t = RxTemplate;
+        t.IsActive = false;
+        if (await RunAsync(() => Api.PutAsync<PrescriptionTemplateDto>($"api/prescription-templates/{t.Id}", t), "Template deleted."))
+            await RunAsync(LoadTemplates);
+    }
 
     [RelayCommand]
     private void CopyLastPrescription()

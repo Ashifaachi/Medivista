@@ -43,3 +43,19 @@ public class DrugsController : ControllerBase
     [HttpPut("{id:int}"), Authorize(Policy = Policies.Masters)]
     public Task<DrugDto> Update(int id, DrugDto d) => _emr.SaveDrugAsync(id, d);
 }
+
+[ApiController, Route("api/prescription-templates"), Authorize(Policy = Policies.Consultation)]
+public class PrescriptionTemplatesController : ControllerBase
+{
+    private readonly EmrService _emr;
+    public PrescriptionTemplatesController(EmrService emr) => _emr = emr;
+
+    [HttpGet]
+    public Task<List<PrescriptionTemplateDto>> List() => _emr.ListTemplatesAsync();
+
+    [HttpPost]
+    public Task<PrescriptionTemplateDto> Create(PrescriptionTemplateDto d) => _emr.SaveTemplateAsync(null, d);
+
+    [HttpPut("{id:int}")]
+    public Task<PrescriptionTemplateDto> Update(int id, PrescriptionTemplateDto d) => _emr.SaveTemplateAsync(id, d);
+}

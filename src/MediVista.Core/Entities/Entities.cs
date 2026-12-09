@@ -471,3 +471,15 @@ public class PrescriptionItem : Entity
     [MaxLength(200)] public string? Instructions { get; set; }
     public int SortOrder { get; set; }
 }
+
+/// <summary>A saved set of medicines + advice a doctor can apply in one click. DoctorId null = shared with all doctors.</summary>
+public class PrescriptionTemplate : Entity
+{
+    [MaxLength(120)] public string Name { get; set; } = "";
+    public int? DoctorId { get; set; }
+    public Doctor? Doctor { get; set; }
+    [MaxLength(2000)] public string? Advice { get; set; }
+    /// <summary>JSON array of PrescriptionItemDto.</summary>
+    public string ItemsJson { get; set; } = "[]";
+    public bool IsActive { get; set; } = true;
+}

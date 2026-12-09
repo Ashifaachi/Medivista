@@ -132,4 +132,45 @@ public class EmrTests
         await admin.Put($"/api/drugs/{d.Id}", d).Ok<DrugDto>();
         Assert.DoesNotContain(await doctor.GetAsync("/api/drugs?q=zinc 20").Ok<List<DrugDto>>(), x => x.Id == d.Id);
     }
+
+    [Fact]
+    public async Task Prescription_templates_are_private_unless_shared_by_admin()
+    {
+        var anil = await _app.LoginAsync("dr.anil");
+        var mine = await anil.Post("/api/prescription-templates", new PrescriptionTemplateDto
+        {
+            Name = "Viral fever adult " + Guid.NewGuid().ToString("N")[..6], Advice = "Fluids, rest",
+            Items = { new() { DrugName = "Paracetamol 650", Dose = "1 tab", Frequency = "1-0-1", Duration = "3 days" } }
+        }).Ok<PrescriptionTemplateDto>();
+        Assert.False(mine.IsShared);
+        Assert.Contains("Anil Kumar", mine.OwnerName);
+
+        Assert.Contains("Only Admin", await anil.Post("/api/prescription-templates", new PrescriptionTemplateDto
+        {
+            Name = "Shared one", IsShared = true, Items = { new() { DrugName = "ORS" } }
+        }).Fails());
+        Assert.Contains("at least one medicine", await anil.Post("/api/prescription-templates", new PrescriptionTemplateDto { Name = "Empty" }).Fails());
+
+        var admin = await _app.LoginAsync("admin", "Admin@123");
+        var shared = await admin.Post("/api/prescription-templates", new PrescriptionTemplateDto
+        {
+            Name = "Acute gastroenteritis " + Guid.NewGuid().ToString("N")[..6], IsShared = true,
+            Items = { new() { DrugName = "ORS", Dose = "1 sachet", Frequency = "after each loose stool" } }
+        }).Ok<PrescriptionTemplateDto>();
+
+        var fathima = await _app.LoginAsync("dr.fathima");
+        var seen = await fathima.GetAsync("/api/prescription-templates").Ok<List<PrescriptionTemplateDto>>();
+        Assert.Contains(seen, t => t.Id == shared.Id);
+        Assert.DoesNotContain(seen, t => t.Id == mine.Id);
+        Assert.Contains("own templates", await fathima.Put($"/api/prescription-templates/{mine.Id}", mine).Fails());
+
+        // reception cannot use templates at all
+        var front = await _app.LoginAsync("reception");
+        await front.GetAsync("/api/prescription-templates").Fails(HttpStatusCode.Forbidden);
+
+        // owner deletes (deactivates) the template
+        mine.IsActive = false;
+        await anil.Put($"/api/prescription-templates/{mine.Id}", mine).Ok<PrescriptionTemplateDto>();
+        Assert.DoesNotContain(await anil.GetAsync("/api/prescription-templates").Ok<List<PrescriptionTemplateDto>>(), t => t.Id == mine.Id);
+    }
 }

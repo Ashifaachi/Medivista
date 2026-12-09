@@ -43,6 +43,7 @@ public class AppDbContext : DbContext
     public DbSet<PatientProblem> PatientProblems => Set<PatientProblem>();
     public DbSet<Drug> Drugs => Set<Drug>();
     public DbSet<PrescriptionItem> PrescriptionItems => Set<PrescriptionItem>();
+    public DbSet<PrescriptionTemplate> PrescriptionTemplates => Set<PrescriptionTemplate>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
@@ -58,6 +59,8 @@ public class AppDbContext : DbContext
         m.Entity<PatientProblem>().HasOne(x => x.Patient).WithMany().OnDelete(DeleteBehavior.Restrict);
         m.Entity<Drug>().HasIndex(x => x.Name).IsUnique();
         m.Entity<PrescriptionItem>().HasIndex(x => x.OpVisitId);
+        m.Entity<PrescriptionTemplate>().HasIndex(x => x.DoctorId);
+        m.Entity<PrescriptionTemplate>().HasOne(x => x.Doctor).WithMany().OnDelete(DeleteBehavior.Cascade);
         m.Entity<PrescriptionItem>().HasOne(x => x.OpVisit).WithMany().OnDelete(DeleteBehavior.Cascade);
         m.Entity<PrescriptionItem>().HasOne(x => x.Drug).WithMany().OnDelete(DeleteBehavior.SetNull);
         m.Entity<AppUser>().HasIndex(x => x.Username).IsUnique();

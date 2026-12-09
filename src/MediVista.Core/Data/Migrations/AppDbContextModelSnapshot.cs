@@ -1689,6 +1689,54 @@ namespace MediVista.Core.Data.Migrations
                     b.ToTable("PrescriptionItems");
                 });
 
+            modelBuilder.Entity("MediVista.Core.Entities.PrescriptionTemplate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Advice")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<int?>("DoctorId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ItemsJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DoctorId");
+
+                    b.ToTable("PrescriptionTemplates");
+                });
+
             modelBuilder.Entity("MediVista.Core.Entities.RadiologyTemplate", b =>
                 {
                     b.Property<int>("Id")
@@ -2143,6 +2191,16 @@ namespace MediVista.Core.Data.Migrations
                     b.Navigation("Drug");
 
                     b.Navigation("OpVisit");
+                });
+
+            modelBuilder.Entity("MediVista.Core.Entities.PrescriptionTemplate", b =>
+                {
+                    b.HasOne("MediVista.Core.Entities.Doctor", "Doctor")
+                        .WithMany()
+                        .HasForeignKey("DoctorId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Doctor");
                 });
 
             modelBuilder.Entity("MediVista.Core.Entities.ServiceItem", b =>

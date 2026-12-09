@@ -74,3 +74,16 @@ public class PastVisitDto
     public List<PrescriptionItemDto> Prescription { get; set; } = new();
     public string Display => $"{VisitDate:dd-MM-yyyy} · {DoctorName} · {Diagnosis ?? "—"}";
 }
+
+public class PrescriptionTemplateDto
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    /// <summary>Visible to every doctor (only Admin can create shared templates).</summary>
+    public bool IsShared { get; set; }
+    public string? OwnerName { get; set; }
+    public string? Advice { get; set; }
+    public List<PrescriptionItemDto> Items { get; set; } = new();
+    public bool IsActive { get; set; } = true;
+    public string Display => $"{Name}{(IsShared ? "  (shared)" : "")}  ·  {Items.Count} medicine(s)";
+}

@@ -163,6 +163,14 @@
               <TextBlock Classes="label" Text="Medicines (℞)" VerticalAlignment="Center" />
               <Button Grid.Column="1" Content="Copy last prescription" Padding="8,2" FontSize="11" Command="{Binding CopyLastPrescriptionCommand}" IsVisible="{Binding HasPastVisits}" />
             </Grid>
+            <Grid ColumnDefinitions="*,6,Auto,6,Auto,6,Auto">
+              <ComboBox ItemsSource="{Binding RxTemplates}" SelectedItem="{Binding RxTemplate}" PlaceholderText="Templates" HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate><DataTemplate x:DataType="s:PrescriptionTemplateDto"><TextBlock Text="{Binding Display}" /></DataTemplate></ComboBox.ItemTemplate>
+              </ComboBox>
+              <Button Grid.Column="2" Content="Apply" Command="{Binding ApplyTemplateCommand}" />
+              <Button Grid.Column="4" Content="Save as template" Command="{Binding SaveAsTemplateCommand}" />
+              <Button Grid.Column="6" Content="🗑" ToolTip.Tip="Delete selected template" Command="{Binding DeleteTemplateCommand}" />
+            </Grid>
             <Grid ColumnDefinitions="*,6,Auto">
               <TextBox Text="{Binding DrugQuery}" Watermark="Search medicine (name or generic)" />
               <Button Grid.Column="2" Content="Add ↓" Command="{Binding AddDrugCommand}" CommandParameter="{x:Null}" />

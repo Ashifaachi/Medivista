@@ -12,10 +12,11 @@ public class EmrService
     private readonly AppDbContext _db;
     private readonly AuditService _audit;
     private readonly IClock _clock;
+    private readonly ICurrentUser _user;
 
-    public EmrService(AppDbContext db, AuditService audit, IClock clock)
+    public EmrService(AppDbContext db, AuditService audit, IClock clock, ICurrentUser user)
     {
-        _db = db; _audit = audit; _clock = clock;
+        _db = db; _audit = audit; _clock = clock; _user = user;
     }
 
     public async Task<PatientEmrDto> GetSummaryAsync(int patientId, int? excludeVisitId = null)
@@ -230,6 +231,58 @@ public class EmrService
         // "sulfa" written as an allergy should catch "sulfamethoxazole"
         return words.Count > 0 && words.Any(w => w.Length >= 5 && drugText.Split(' ', '+').Any(t => t.Trim().StartsWith(w)));
     }
+
+    // ---------- prescription templates ----------
+
+    private async Task<int?> OwnDoctorIdAsync() =>
+        await _db.Doctors.Where(d => d.UserId == _user.UserId).Select(d => (int?)d.Id).FirstOrDefaultAsync();
+
+    /// <summary>The current doctor's own templates plus the shared ones. Admin sees all.</summary>
+    public async Task<List<PrescriptionTemplateDto>> ListTemplatesAsync()
+    {
+        var own = await OwnDoctorIdAsync();
+        var q = _db.PrescriptionTemplates.AsNoTracking().Include(t => t.Doctor).Where(t => t.IsActive);
+        if (_user.Role != Roles.Admin) q = q.Where(t => t.DoctorId == null || t.DoctorId == own);
+        return (await q.OrderBy(t => t.DoctorId == null).ThenBy(t => t.Name).ToListAsync()).Select(ToDto).ToList();
+    }
+
+    public async Task<PrescriptionTemplateDto> SaveTemplateAsync(int? id, PrescriptionTemplateDto d)
+    {
+        var name = d.Name?.Trim();
+        if (string.IsNullOrEmpty(name)) throw new BusinessException("Give the template a name (e.g. 'Viral fever - adult').");
+        var items = d.Items.Where(i => !string.IsNullOrWhiteSpace(i.DrugName)).ToList();
+        if (items.Count == 0 && d.IsActive) throw new BusinessException("Add at least one medicine to the template.");
+        var own = await OwnDoctorIdAsync();
+        if (d.IsShared && _user.Role != Roles.Admin) throw new BusinessException("Only Admin can create templates shared with all doctors.");
+        if (!d.IsShared && own == null) throw new BusinessException("Your login is not linked to a doctor. Ask Admin to mark it as shared.");
+        PrescriptionTemplate t;
+        if (id is { } tid)
+        {
+            t = await _db.PrescriptionTemplates.FindAsync(tid) ?? throw new NotFoundException("Template");
+            if (_user.Role != Roles.Admin && t.DoctorId != own) throw new BusinessException("You can only change your own templates.");
+        }
+        else
+        {
+            t = new PrescriptionTemplate();
+            _db.PrescriptionTemplates.Add(t);
+        }
+        var doctorId = d.IsShared ? null : (id == null ? own : t.DoctorId ?? own);
+        if (await _db.PrescriptionTemplates.AnyAsync(x => x.Id != t.Id && x.IsActive && x.DoctorId == doctorId && x.Name.ToLower() == name.ToLower()))
+            throw new BusinessException($"A template named '{name}' already exists.");
+        t.Name = name; t.DoctorId = doctorId; t.Advice = Cut(d.Advice, 2000); t.IsActive = d.IsActive;
+        t.ItemsJson = System.Text.Json.JsonSerializer.Serialize(items);
+        await _db.SaveChangesAsync();
+        _audit.Log(id == null ? "Create" : (t.IsActive ? "Update" : "Delete"), "RxTemplate", t.Id, name);
+        await _db.SaveChangesAsync();
+        await _db.Entry(t).Reference(x => x.Doctor).LoadAsync();
+        return ToDto(t);
+    }
+
+    private static PrescriptionTemplateDto ToDto(PrescriptionTemplate t) => new()
+    {
+        Id = t.Id, Name = t.Name, IsShared = t.DoctorId == null, OwnerName = t.Doctor?.FullName, Advice = t.Advice, IsActive = t.IsActive,
+        Items = System.Text.Json.JsonSerializer.Deserialize<List<PrescriptionItemDto>>(t.ItemsJson) ?? new()
+    };
 
     private static bool IsNoAllergyText(string s)
     {
