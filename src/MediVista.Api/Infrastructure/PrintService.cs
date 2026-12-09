@@ -227,6 +227,44 @@ public class PrintService
         </table>
         """;
 
+    /// <summary>Tube labels (about 50 x 25 mm): one per sample type, all with the order's sample number as a barcode.</summary>
+    public async Task<string> SampleLabelsAsync(int orderId)
+    {
+        var order = await _inv.GetOrderAsync(orderId);
+        if (order.Type != InvestigationType.Laboratory) throw new BusinessException("Labels are only for lab samples.");
+        var items = order.Items.Where(i => i.Status is not (OrderItemStatus.Cancelled or OrderItemStatus.Ordered)).ToList();
+        var sampleNo = items.Select(i => i.SampleNo).FirstOrDefault(n => !string.IsNullOrEmpty(n));
+        if (sampleNo == null || items.All(i => i.CollectedAt == null))
+            throw new BusinessException("Collect the sample first; the label carries the sample number.");
+        var p = await _patients.GetAsync(order.PatientId);
+        var sb = new StringBuilder();
+        foreach (var tube in items.GroupBy(i => i.SampleType ?? "Sample"))
+        {
+            var tests = string.Join(", ", tube.Select(i => string.IsNullOrEmpty(i.TestCode) ? i.TestName : i.TestCode));
+            var collected = tube.Max(i => i.CollectedAt);
+            sb.Append($"""
+                <div class="lbl">
+                  <div class="n">{E(p.FullName)}</div>
+                  <div class="m">{E(p.Uhid)} &middot; {E(p.AgeText)}/{p.Gender.ToString()[..1]}{(order.Priority != OrderPriority.Routine ? $" &middot; <b>{order.Priority.ToString().ToUpperInvariant()}</b>" : "")}</div>
+                  <div class="bc">{Barcode128.Svg(sampleNo)}</div>
+                  <div class="m"><b>{E(sampleNo)}</b> &middot; {E(tube.Key)} &middot; {collected:dd-MM HH:mm}</div>
+                  <div class="t">{E(tests)}</div>
+                </div>
+                """);
+        }
+        const string css = """
+            @page { margin: 0; }
+            body { font-family: Arial, sans-serif; }
+            .lbl { width: 48mm; height: 23mm; padding: 1mm; overflow: hidden; page-break-after: always; box-sizing: border-box; }
+            .lbl .n { font-size: 10px; font-weight: 700; white-space: nowrap; overflow: hidden; }
+            .lbl .m { font-size: 8px; white-space: nowrap; overflow: hidden; }
+            .lbl .t { font-size: 7.5px; white-space: nowrap; overflow: hidden; }
+            .lbl .bc svg { width: 46mm; height: 9mm; display: block; margin: 0.5mm 0; }
+            @media screen { .lbl { border: 1px dashed #aaa; margin: 4px auto; } }
+            """;
+        return Page("Labels " + sampleNo, sb.ToString(), "50mm 25mm", css);
+    }
+
     public async Task<string> LabReportAsync(int orderId)
     {
         var order = await _inv.GetOrderAsync(orderId);

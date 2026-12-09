@@ -103,6 +103,9 @@ public class PrintController : ControllerBase
     [HttpGet("prescription/{visitId:int}"), Authorize(Policy = Policies.ClinicalQueue)]
     public async Task<ContentResult> Prescription(int visitId) => Html(await _print.OpSheetAsync(visitId));
 
+    [HttpGet("sample-labels/{orderId:int}"), Authorize(Policy = Policies.Lab)]
+    public async Task<ContentResult> SampleLabels(int orderId) => Html(await _print.SampleLabelsAsync(orderId));
+
     [HttpGet("lab-report/{orderId:int}"), Authorize(Policy = Policies.Investigations)]
     public async Task<ContentResult> LabReport(int orderId) => Html(await _print.LabReportAsync(orderId));
 

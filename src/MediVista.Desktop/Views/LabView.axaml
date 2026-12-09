@@ -52,6 +52,7 @@
             <WrapPanel Margin="0,6,0,0">
               <Button Classes="primary" Content="Collect sample" Command="{Binding CollectSampleCommand}" IsVisible="{Binding CanCollect}" Margin="0,0,6,6" />
               <Button Classes="danger" Content="Reject sample" Command="{Binding RejectSampleCommand}" IsVisible="{Binding CanReject}" Margin="0,0,6,6" />
+              <Button Content="Print labels" Command="{Binding PrintLabelsCommand}" IsVisible="{Binding CanPrintLabels}" Margin="0,0,6,6" />
               <Button Content="Print report" Command="{Binding PrintReportCommand}" IsVisible="{Binding CanPrint}" Margin="0,0,6,6" />
               <Button Content="Amend" Command="{Binding AmendCommand}" IsVisible="{Binding CanAmend}" Margin="0,0,6,6" />
             </WrapPanel>

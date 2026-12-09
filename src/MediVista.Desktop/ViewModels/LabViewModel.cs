@@ -53,6 +53,7 @@ public partial class LabViewModel : ViewModelBase
     public bool CanValidateNow => CanValidate && Selected?.Status == OrderItemStatus.ResultEntered;
     public bool CanAmend => CanValidate && Selected?.Status == OrderItemStatus.Validated;
     public bool CanPrint => Selected?.Status == OrderItemStatus.Validated;
+    public bool CanPrintLabels => CanEnter && Selected?.Status is OrderItemStatus.SampleCollected or OrderItemStatus.ResultEntered or OrderItemStatus.Validated;
     public bool ShowResults => Selected?.Status is OrderItemStatus.SampleCollected or OrderItemStatus.ResultEntered or OrderItemStatus.Validated;
 
     public override Task LoadAsync() => Refresh();
@@ -85,7 +86,7 @@ public partial class LabViewModel : ViewModelBase
     partial void OnSelectedChanged(OrderItemDto? value)
     {
         foreach (var p in new[] { nameof(HasSelection), nameof(CanCollect), nameof(CanReject), nameof(CanEditResults),
-                     nameof(CanValidateNow), nameof(CanAmend), nameof(CanPrint), nameof(ShowResults) })
+                     nameof(CanValidateNow), nameof(CanAmend), nameof(CanPrint), nameof(CanPrintLabels), nameof(ShowResults) })
             OnPropertyChanged(p);
         Results.Clear();
         Remarks = value?.Remarks;
@@ -131,8 +132,13 @@ public partial class LabViewModel : ViewModelBase
         {
             await Refresh();
             Selected = Items.FirstOrDefault(i => i.Id == keep);
+            await RunAsync(() => Api.OpenPrintAsync($"api/print/sample-labels/{orderId}", "Labels" + orderId));
         }
     }
+
+    [RelayCommand]
+    private Task PrintLabels() => Selected == null ? Task.CompletedTask :
+        RunAsync(() => Api.OpenPrintAsync($"api/print/sample-labels/{Selected.OrderId}", "Labels" + Selected.OrderId));
 
     [RelayCommand]
     private async Task RejectSample()
