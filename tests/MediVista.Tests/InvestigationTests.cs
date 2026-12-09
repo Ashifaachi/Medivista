@@ -293,4 +293,45 @@ public class InvestigationTests
         test.Parameters = new() { new LabParameterDto { Name = "Bad", ResultType = LabResultType.Option } };
         Assert.Contains("choices", await admin.Put($"/api/lab/tests/{svc["FBS"]}", test).Fails());
     }
+
+    [Fact]
+    public async Task Radiology_booking_prevents_double_booking_the_same_study()
+    {
+        var svc = await ServiceIds();
+        var cashier = await _app.LoginAsync("cashier");
+        async Task<OrderItemDto> WalkInCt()
+        {
+            var p = await Register(Gender.Male, 55);
+            await cashier.Post("/api/bills", new CreateBillRequest
+            {
+                PatientId = p.Id, BillType = BillType.OP, Finalize = true,
+                Items = { new BillItemInput { ServiceItemId = svc["CT-BR"] } }
+            }).Ok<BillDto>();
+            var orders = await (await _app.LoginAsync("reception")).GetAsync($"/api/orders?patientId={p.Id}").Ok<List<OrderDto>>();
+            return orders.Single().Items.Single();
+        }
+        var first = await WalkInCt();
+        var second = await WalkInCt();
+        var rad = await _app.LoginAsync("radiology");
+        var local = _app.Clock.ToLocal(_app.Clock.UtcNow);
+        var slot = local.Date.AddDays(3).AddHours(15).AddMinutes(30);
+
+        var booked = await rad.Post($"/api/radiology/items/{first.Id}/schedule", new ScheduleScanRequest { ScheduledAt = slot }).Ok<OrderItemDto>();
+        Assert.Equal(slot, booked.ScheduledAt);
+        Assert.StartsWith("Booked", booked.StatusText);
+
+        Assert.Contains("already booked", await rad.Post($"/api/radiology/items/{second.Id}/schedule",
+            new ScheduleScanRequest { ScheduledAt = slot.AddMinutes(10) }).Fails());
+        await rad.Post($"/api/radiology/items/{second.Id}/schedule", new ScheduleScanRequest { ScheduledAt = slot.AddMinutes(15) }).Ok<OrderItemDto>();
+        Assert.Contains("future", await rad.Post($"/api/radiology/items/{second.Id}/schedule",
+            new ScheduleScanRequest { ScheduledAt = local.AddHours(-2) }).Fails());
+
+        // the day's worklist shows bookings for that day
+        var day = await rad.GetAsync($"/api/radiology/worklist?from={slot:yyyy-MM-dd}").Ok<List<OrderItemDto>>();
+        Assert.Contains(day, i => i.Id == first.Id);
+        Assert.Contains(day, i => i.Id == second.Id);
+
+        var front = await _app.LoginAsync("reception");
+        await front.Post($"/api/radiology/items/{first.Id}/schedule", new ScheduleScanRequest { ScheduledAt = slot }).Fails(HttpStatusCode.Forbidden);
+    }
 }

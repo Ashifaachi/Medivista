@@ -199,7 +199,8 @@ public class InvestigationService
             var f = from ?? Today; var t = to ?? f;
             var fu = _clock.ToUtc(f.ToDateTime(TimeOnly.MinValue));
             var tu = _clock.ToUtc(t.AddDays(1).ToDateTime(TimeOnly.MinValue));
-            query = query.Where(i => i.Order.OrderedAt >= fu && i.Order.OrderedAt < tu);
+            query = query.Where(i => (i.Order.OrderedAt >= fu && i.Order.OrderedAt < tu) ||
+                                     (i.ScheduledAt != null && i.ScheduledAt >= fu && i.ScheduledAt < tu));
         }
         if (status is { } s) query = query.Where(i => i.Status == s);
         if (!string.IsNullOrWhiteSpace(q))
@@ -209,7 +210,8 @@ public class InvestigationService
             query = query.Where(i => i.Order.Patient.Uhid == up || i.Order.OrderNo == up || i.Order.SampleNo == up ||
                                      EF.Functions.ILike(i.Order.Patient.FirstName + " " + (i.Order.Patient.LastName ?? ""), $"%{term}%"));
         }
-        var list = await query.OrderByDescending(i => i.Order.Priority).ThenBy(i => i.Order.OrderedAt).ThenBy(i => i.Id)
+        var list = await query.OrderByDescending(i => i.Order.Priority).ThenBy(i => i.ScheduledAt == null).ThenBy(i => i.ScheduledAt)
+            .ThenBy(i => i.Order.OrderedAt).ThenBy(i => i.Id)
             .Take(500).ToListAsync();
         return list.Select(ToDto).ToList();
     }
@@ -396,6 +398,30 @@ public class InvestigationService
         return await GetItemAsync(itemId);
     }
 
+    /// <summary>Books a time for the scan. Two studies of the same kind cannot share a 15-minute slot.</summary>
+    public async Task<OrderItemDto> ScheduleScanAsync(int itemId, DateTime localTime)
+    {
+        var item = await _db.InvestigationOrderItems.Include(i => i.Order).Include(i => i.ServiceItem).FirstOrDefaultAsync(i => i.Id == itemId)
+                   ?? throw new NotFoundException("Test");
+        if (item.Order.Type != InvestigationType.Radiology) throw new BusinessException("Only radiology studies are booked.");
+        if (item.Status == OrderItemStatus.Ordered) throw new BusinessException("Bill the scan before booking a time.");
+        if (item.Status != OrderItemStatus.Billed) throw new BusinessException("The scan is already done.");
+        var utc = _clock.ToUtc(localTime);
+        if (utc < _clock.UtcNow.AddMinutes(-5)) throw new BusinessException("Choose a time in the future.");
+        var from = utc.AddMinutes(-14); var to = utc.AddMinutes(14);
+        var clash = await _db.InvestigationOrderItems.Include(i => i.Order).ThenInclude(o => o.Patient)
+            .Where(i => i.Id != itemId && i.ServiceItemId == item.ServiceItemId && i.Status == OrderItemStatus.Billed &&
+                        i.ScheduledAt != null && i.ScheduledAt > from && i.ScheduledAt < to)
+            .FirstOrDefaultAsync();
+        if (clash != null)
+            throw new BusinessException($"{item.ServiceItem.Name} is already booked at {_clock.ToLocal(clash.ScheduledAt!.Value):HH:mm} for {clash.Order.Patient.FirstName}. Choose another time.");
+        item.ScheduledAt = utc;
+        item.ScheduledBy = _user.Username;
+        _audit.Log("Schedule", "OrderItem", itemId, localTime.ToString("dd-MM-yyyy HH:mm"));
+        await _db.SaveChangesAsync();
+        return await GetItemAsync(itemId);
+    }
+
     public async Task<RadiologyReportDto> GetRadiologyReportAsync(int itemId)
     {
         var item = await ItemQuery().AsNoTracking().FirstOrDefaultAsync(i => i.Id == itemId) ?? throw new NotFoundException("Test");
@@ -533,7 +559,7 @@ public class InvestigationService
             Id = i.Id, OrderId = o.Id, OrderNo = o.OrderNo, Type = o.Type, ServiceItemId = i.ServiceItemId,
             TestCode = i.ServiceItem.Code, TestName = i.ServiceItem.Name, SampleType = i.ServiceItem.SampleType,
             Status = i.Status, Priority = o.Priority, BillId = i.BillId, BillNo = i.Bill?.BillNo, SampleNo = o.SampleNo,
-            CollectedAt = Local(i.CollectedAt), CollectedBy = i.CollectedBy, PerformedAt = Local(i.PerformedAt), PerformedBy = i.PerformedBy,
+            CollectedAt = Local(i.CollectedAt), CollectedBy = i.CollectedBy, PerformedAt = Local(i.PerformedAt), PerformedBy = i.PerformedBy, ScheduledAt = Local(i.ScheduledAt),
             ResultEnteredAt = Local(i.ResultEnteredAt), ResultEnteredBy = i.ResultEnteredBy,
             ValidatedAt = Local(i.ValidatedAt), ValidatedBy = i.ValidatedBy, RejectionReason = i.RejectionReason, Remarks = i.Remarks,
             HasCritical = i.Results.Any(r => r.Flag is ResultFlag.CriticalLow or ResultFlag.CriticalHigh),

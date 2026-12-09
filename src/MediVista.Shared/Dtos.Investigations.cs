@@ -80,6 +80,7 @@ public class OrderItemDto
     public DateTime? CollectedAt { get; set; }
     public string? CollectedBy { get; set; }
     public DateTime? PerformedAt { get; set; }
+    public DateTime? ScheduledAt { get; set; }
     public string? PerformedBy { get; set; }
     public DateTime? ResultEnteredAt { get; set; }
     public string? ResultEnteredBy { get; set; }
@@ -110,7 +111,7 @@ public class OrderItemDto
         (InvestigationType.Laboratory, OrderItemStatus.SampleCollected) => "Sample collected",
         (InvestigationType.Laboratory, OrderItemStatus.ResultEntered) => "Result entered",
         (InvestigationType.Laboratory, OrderItemStatus.Validated) => "Validated",
-        (InvestigationType.Radiology, OrderItemStatus.Billed) => "Awaiting scan",
+        (InvestigationType.Radiology, OrderItemStatus.Billed) => ScheduledAt is { } at ? $"Booked {at:dd-MM HH:mm}" : "Awaiting scan",
         (InvestigationType.Radiology, OrderItemStatus.Performed) => "Scan done",
         (InvestigationType.Radiology, OrderItemStatus.ResultEntered) => "Report draft",
         (InvestigationType.Radiology, OrderItemStatus.Validated) => "Report final",
@@ -206,4 +207,10 @@ public class RadiologyTemplateDto
     public string? Technique { get; set; }
     public string? Findings { get; set; }
     public string? Impression { get; set; }
+}
+
+public class ScheduleScanRequest
+{
+    /// <summary>Local hospital time.</summary>
+    public DateTime ScheduledAt { get; set; }
 }

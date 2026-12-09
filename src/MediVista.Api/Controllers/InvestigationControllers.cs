@@ -83,6 +83,9 @@ public class RadiologyController : ControllerBase
     [HttpPost("items/{itemId:int}/performed"), Authorize(Policy = Policies.Radiology)]
     public Task<OrderItemDto> Performed(int itemId) => _inv.MarkPerformedAsync(itemId);
 
+    [HttpPost("items/{itemId:int}/schedule"), Authorize(Policy = Policies.Radiology)]
+    public Task<OrderItemDto> Schedule(int itemId, ScheduleScanRequest r) => _inv.ScheduleScanAsync(itemId, r.ScheduledAt);
+
     [HttpGet("items/{itemId:int}/report"), Authorize(Policy = Policies.Investigations)]
     public Task<RadiologyReportDto> Report(int itemId) => _inv.GetRadiologyReportAsync(itemId);
 

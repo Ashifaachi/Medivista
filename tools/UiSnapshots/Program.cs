@@ -71,7 +71,7 @@ async Task Run()
         }
         if (vm.Page is RadiologyViewModel rad && rad.Items.Count > 0)
         {
-            rad.Selected = rad.Items.FirstOrDefault(x => x.Status is OrderItemStatus.Performed or OrderItemStatus.ResultEntered) ?? rad.Items[0];
+            rad.Selected = rad.Items.FirstOrDefault(x => x.Status == OrderItemStatus.Billed) ?? rad.Items[0];
             await Settle();
         }
         if (vm.Page is BillingViewModel nb) { nb.PatientQuery = "MV0000003"; nb.SearchPatientCommand.Execute(null); await Settle(2500); }

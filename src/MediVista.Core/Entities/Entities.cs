@@ -285,6 +285,9 @@ public class InvestigationOrderItem : Entity
     public int? BillItemId { get; set; }
     /// <summary>True when billing created this test (walk-in), false when a doctor ordered it.</summary>
     public bool CreatedFromBill { get; set; }
+    /// <summary>Radiology appointment slot (UTC).</summary>
+    public DateTime? ScheduledAt { get; set; }
+    [MaxLength(60)] public string? ScheduledBy { get; set; }
     public DateTime? CollectedAt { get; set; }
     [MaxLength(60)] public string? CollectedBy { get; set; }
     public DateTime? PerformedAt { get; set; }

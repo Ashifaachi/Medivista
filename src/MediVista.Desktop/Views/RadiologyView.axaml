@@ -22,12 +22,12 @@
         <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" Margin="0,8,0,0">
           <DataGrid.Columns>
             <DataGridTextColumn Header="Priority" Binding="{Binding Priority, Mode=OneWay}" Width="72" />
-            <DataGridTextColumn Header="Order" Binding="{Binding OrderNo, Mode=OneWay}" Width="118" />
+            <DataGridTextColumn Header="Order" Binding="{Binding OrderNo, Mode=OneWay}" Width="122" />
             <DataGridTextColumn Header="Patient" Binding="{Binding PatientName, Mode=OneWay}" Width="*" MinWidth="130" />
             <DataGridTextColumn Header="Age/Sex" Binding="{Binding PatientAgeGender, Mode=OneWay}" Width="74" />
             <DataGridTextColumn Header="Study" Binding="{Binding TestName, Mode=OneWay}" Width="*" MinWidth="130" />
-            <DataGridTextColumn Header="Ordered" Binding="{Binding OrderedAt, Mode=OneWay, StringFormat='{}{0:dd-MM HH:mm}'}" Width="88" />
-            <DataGridTextColumn Header="Status" Binding="{Binding StatusText, Mode=OneWay}" Width="112" />
+            
+            <DataGridTextColumn Header="Status" Binding="{Binding StatusText, Mode=OneWay}" Width="130" />
           </DataGrid.Columns>
         </DataGrid>
       </DockPanel>
@@ -47,6 +47,12 @@
             <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding Selected.DoctorName, Converter={x:Static ObjectConverters.IsNotNull}}" Text="{Binding Selected.DoctorName, StringFormat='Referred by: {0}'}" />
             <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding Selected.ClinicalNotes, Converter={x:Static ObjectConverters.IsNotNull}}" Text="{Binding Selected.ClinicalNotes, StringFormat='Clinical notes: {0}'}" />
             <TextBlock Text="{Binding Selected.StatusText}" Foreground="{StaticResource Brand}" FontWeight="SemiBold" />
+            <Grid ColumnDefinitions="Auto,6,140,6,*,6,Auto" Margin="0,6,0,0" IsVisible="{Binding CanMarkDone}">
+              <TextBlock Classes="label" Text="Book for" VerticalAlignment="Center" />
+              <CalendarDatePicker Grid.Column="2" SelectedDate="{Binding BookDate}" HorizontalAlignment="Stretch" />
+              <TimePicker Grid.Column="4" SelectedTime="{Binding BookTime}" MinuteIncrement="15" ClockIdentifier="12HourClock" HorizontalAlignment="Stretch" MinWidth="0" />
+              <Button Grid.Column="6" Content="Book" Command="{Binding BookScanCommand}" />
+            </Grid>
             <WrapPanel Margin="0,6,0,0">
               <Button Classes="primary" Content="Scan done" Command="{Binding MarkDoneCommand}" IsVisible="{Binding CanMarkDone}" Margin="0,0,6,6" />
               <Button Content="Print report" Command="{Binding PrintReportCommand}" IsVisible="{Binding CanPrint}" Margin="0,0,6,6" />

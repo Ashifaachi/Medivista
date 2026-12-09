@@ -22,6 +22,8 @@ public partial class RadiologyViewModel : ViewModelBase
     [ObservableProperty] private string? _findings;
     [ObservableProperty] private string? _impression;
     [ObservableProperty] private string _summary = "";
+    [ObservableProperty] private DateTime? _bookDate = DateTime.Today;
+    [ObservableProperty] private TimeSpan? _bookTime = new(10, 0, 0);
 
     public bool CanWork => Session.Can(Policies.Radiology);
     public bool CanFinalize => Session.Can(Policies.RadiologyReport);
@@ -66,6 +68,7 @@ public partial class RadiologyViewModel : ViewModelBase
                      nameof(CanAmend), nameof(CanPrint), nameof(ShowReport) })
             OnPropertyChanged(p);
         Technique = Findings = Impression = null;
+        if (value?.ScheduledAt is { } at) { BookDate = at.Date; BookTime = at.TimeOfDay; }
         Templates.Clear();
         if (value != null && ShowReport) _ = RunAsync(() => LoadReport(value));
     }
@@ -96,6 +99,16 @@ public partial class RadiologyViewModel : ViewModelBase
         var old = Items.FirstOrDefault(i => i.Id == updated.Id);
         if (old != null) Items[Items.IndexOf(old)] = updated;
         Selected = updated;
+    }
+
+    [RelayCommand]
+    private Task BookScan()
+    {
+        if (Selected == null) return Task.CompletedTask;
+        if (BookDate == null || BookTime == null) { Error = "Choose the date and time."; return Task.CompletedTask; }
+        var at = BookDate.Value.Date + BookTime.Value;
+        return RunAsync(async () => Replace(await Api.PostAsync<OrderItemDto>($"api/radiology/items/{Selected.Id}/schedule", new ScheduleScanRequest { ScheduledAt = at })),
+            $"Booked for {at:dd-MM-yyyy hh:mm tt}. Tell the patient the preparation (fasting, full bladder...).");
     }
 
     [RelayCommand]
