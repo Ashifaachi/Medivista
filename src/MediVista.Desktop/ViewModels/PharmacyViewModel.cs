@@ -73,7 +73,20 @@ public partial class PharmacyViewModel : ViewModelBase
     public bool HasReturnBill => ReturnBill != null;
     /// <summary>Medicines the doctor prescribed in the chosen OP visit: these need no separate prescriber.</summary>
     private HashSet<int> _prescribed = new();
-    public bool NeedsPrescriber => Lines.Any(l => l.IsScheduled && !_prescribed.Contains(l.DrugId));
+    public bool NeedsPrescriber => !ChargeToIp && Lines.Any(l => l.IsScheduled && !_prescribed.Contains(l.DrugId));
+
+    /// <summary>The patient is admitted: medicines can go on the IP account instead of being paid now.</summary>
+    [ObservableProperty] private AdmissionDto? _admission;
+    [ObservableProperty] private bool _chargeToIp;
+    public bool IsInpatient => Admission != null;
+    public bool ShowPayment => !ChargeToIp;
+    public string AdmissionText => Admission == null ? "" : $"In-patient {Admission.IpNo} · {Admission.BedText} · Dr. {Admission.DoctorName}";
+    partial void OnAdmissionChanged(AdmissionDto? value)
+    {
+        ChargeToIp = value != null;
+        OnPropertyChanged(nameof(IsInpatient)); OnPropertyChanged(nameof(AdmissionText));
+    }
+    partial void OnChargeToIpChanged(bool value) { OnPropertyChanged(nameof(ShowPayment)); OnPropertyChanged(nameof(NeedsPrescriber)); }
     public bool NeedsRxNumber => Lines.Any(l => l.Schedule == DrugSchedule.X);
     public decimal Total => Lines.Sum(l => l.Amount);
     public decimal PaidNow => Payments.Sum(p => p.Amount);
@@ -140,6 +153,7 @@ public partial class PharmacyViewModel : ViewModelBase
         Visits.Clear();
         foreach (var v in await Api.GetAsync<List<PrescriptionVisitDto>>($"api/pharmacy/prescription-visits?patientId={id}")) Visits.Add(v);
         Visit = Visits.FirstOrDefault(v => !v.AlreadySold);
+        Admission = await Api.GetAsync<AdmissionDto?>($"api/admissions/patient/{id}/current");
         OnPropertyChanged(nameof(HasPatient));
         OnPropertyChanged(nameof(HasVisits));
         OnPropertyChanged(nameof(AllergyText));
@@ -222,10 +236,11 @@ public partial class PharmacyViewModel : ViewModelBase
         if (Lines.FirstOrDefault(l => l.Short) is { } s) { Error = $"Only {s.Available:0.###} {s.Unit} of '{s.DrugName}' in stock."; return; }
         var req = new PharmacySaleRequest
         {
-            PatientId = Patient.Id, StoreId = Store.Id, OpVisitId = Visit?.OpVisitId, PrescriberName = PrescriberName,
+            PatientId = Patient.Id, StoreId = Store.Id, OpVisitId = ChargeToIp ? null : Visit?.OpVisitId, PrescriberName = PrescriberName,
+            AdmissionId = ChargeToIp ? Admission?.Id : null,
             PrescriptionRef = PrescriptionRef, DiscountReason = DiscountReason,
             Items = Lines.Select(l => new PharmacySaleItemInput { DrugId = l.DrugId, Quantity = l.Quantity, DiscountPercent = l.DiscountPercent }).ToList(),
-            Payments = Payments.Where(p => p.Amount > 0).Select(p => new PaymentInput { Mode = p.Mode, Amount = p.Amount, Reference = p.Reference }).ToList()
+            Payments = ChargeToIp ? new() : Payments.Where(p => p.Amount > 0).Select(p => new PaymentInput { Mode = p.Mode, Amount = p.Amount, Reference = p.Reference }).ToList()
         };
         var saved = false;
         try
@@ -246,7 +261,7 @@ public partial class PharmacyViewModel : ViewModelBase
         finally { IsBusy = false; }
         if (saved)
         {
-            Info = $"Bill {Result!.BillNo} saved. Net ₹ {Result.NetAmount:0.00}" + (Result.Balance > 0 ? $", due ₹ {Result.Balance:0.00} (on the patient's account)." : ", fully paid.");
+            Info = $"Bill {Result!.BillNo} saved. Net ₹ {Result.NetAmount:0.00}" + (req.AdmissionId != null ? $", charged to IP account {Admission?.IpNo}." : Result.Balance > 0 ? $", due ₹ {Result.Balance:0.00} (on the patient's account)." : ", fully paid.");
             OnPropertyChanged(nameof(HasResult));
             Lines.Clear(); Payments.Clear();
             DiscountReason = null; PrescriberName = null; PrescriptionRef = null;
@@ -267,7 +282,7 @@ public partial class PharmacyViewModel : ViewModelBase
     [RelayCommand]
     private void NewSale()
     {
-        Lines.Clear(); Payments.Clear(); Patient = null; Visits.Clear(); Visit = null; Result = null;
+        Lines.Clear(); Payments.Clear(); Patient = null; Visits.Clear(); Visit = null; Result = null; Admission = null;
         PatientResults.Clear(); PatientQuery = ""; PrescriberName = null; PrescriptionRef = null; DiscountReason = null;
         OnPropertyChanged(nameof(HasPatient)); OnPropertyChanged(nameof(HasVisits)); OnPropertyChanged(nameof(HasResult));
         OnPropertyChanged(nameof(AllergyText)); OnPropertyChanged(nameof(HasAllergy));

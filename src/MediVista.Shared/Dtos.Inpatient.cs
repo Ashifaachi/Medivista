@@ -187,8 +187,23 @@ public class IpAccountDto
     public List<IpChargeDto> Charges { get; set; } = new();
     public decimal ChargesTotal { get; set; }
     public decimal AdvanceBalance { get; set; }
+    /// <summary>Medicines issued to the admission from the pharmacy (separate bills, settled at discharge).</summary>
+    public List<IpPharmacyBillDto> PharmacyBills { get; set; } = new();
+    public decimal PharmacyDue => PharmacyBills.Sum(b => b.Balance);
     /// <summary>Estimate before the patient category's discount; the final bill applies it.</summary>
-    public decimal EstimatedDue => ChargesTotal - AdvanceBalance;
+    public decimal EstimatedDue => ChargesTotal + PharmacyDue - AdvanceBalance;
+}
+
+public class IpPharmacyBillDto
+{
+    public int BillId { get; set; }
+    public string BillNo { get; set; } = "";
+    public DateTime BillDate { get; set; }
+    public int Items { get; set; }
+    public decimal NetAmount { get; set; }
+    public decimal ReturnedAmount { get; set; }
+    public decimal PaidAmount { get; set; }
+    public decimal Balance { get; set; }
 }
 
 public class FinalBillRequest

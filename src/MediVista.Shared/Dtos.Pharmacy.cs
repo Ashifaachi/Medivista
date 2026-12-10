@@ -291,6 +291,8 @@ public class PharmacySaleRequest
     public int PatientId { get; set; }
     public int StoreId { get; set; }
     public int? OpVisitId { get; set; }
+    /// <summary>In-patient issue: the bill goes on the admission's account (no payment at the counter; settled at discharge).</summary>
+    public int? AdmissionId { get; set; }
     /// <summary>Needed for Schedule H / H1 / X medicines not prescribed in the linked OP visit.</summary>
     public string? PrescriberName { get; set; }
     public string? PrescriptionRef { get; set; }

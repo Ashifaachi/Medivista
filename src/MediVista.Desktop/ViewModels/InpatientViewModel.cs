@@ -81,7 +81,9 @@ public partial class InpatientViewModel : ViewModelBase
     public bool ShowPrintBill => Billed;
     public bool ShowInterim => IsOpen && !Billed;
     public string AccountText => Account == null ? "" :
-        $"Charges so far ₹ {Account.ChargesTotal:#,##0.00}   ·   Advance ₹ {Account.AdvanceBalance:#,##0.00}   ·   " +
+        $"Charges so far ₹ {Account.ChargesTotal:#,##0.00}   ·   " +
+        (Account.PharmacyBills.Count > 0 ? $"Pharmacy due ₹ {Account.PharmacyDue:#,##0.00} ({Account.PharmacyBills.Count} bills)   ·   " : "") +
+        $"Advance ₹ {Account.AdvanceBalance:#,##0.00}   ·   " +
         (Account.EstimatedDue >= 0 ? $"Estimated due ₹ {Account.EstimatedDue:#,##0.00}" : $"Advance left ₹ {-Account.EstimatedDue:#,##0.00}") +
         "   (category discount on the final bill)";
     public string StatusText => SelectedAdmission == null ? "" : SelectedAdmission.Status switch

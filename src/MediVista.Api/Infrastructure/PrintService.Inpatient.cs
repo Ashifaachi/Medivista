@@ -74,6 +74,13 @@ public partial class PrintService
             sb.Append($"<tr><td colspan=5 class=r>Sub-total</td><td class='r b'>{M(g.Sum(c => c.Amount))}</td></tr>");
         }
         sb.Append("</table>");
+        if (acc.PharmacyBills.Count > 0)
+        {
+            sb.Append("<table class='items' style='margin-top:8px'><tr><th colspan=2>Pharmacy bills</th><th class=r>Net</th><th class=r>Returned</th><th class=r>Paid</th><th class=r>Due</th></tr>");
+            foreach (var b in acc.PharmacyBills)
+                sb.Append($"<tr><td>{E(b.BillNo)}</td><td>{b.BillDate:dd-MM-yy}</td><td class=r>{M(b.NetAmount)}</td><td class=r>{M(b.ReturnedAmount)}</td><td class=r>{M(b.PaidAmount)}</td><td class='r b'>{M(b.Balance)}</td></tr>");
+            sb.Append("</table>");
+        }
         var body = $"""
             {Header(h)}
             <h2>INTERIM BILL (NOT A FINAL BILL)</h2>
@@ -81,11 +88,12 @@ public partial class PrintService
             {sb}
             <table class="tot" style="width:45%;margin-left:auto;margin-top:8px">
               <tr><td>Charges till now</td><td class="r b">&#8377; {M(acc.ChargesTotal)}</td></tr>
+              {(acc.PharmacyBills.Count > 0 ? $"<tr><td>Pharmacy due</td><td class=r>&#8377; {M(acc.PharmacyDue)}</td></tr>" : "")}
               <tr><td>Advance available</td><td class=r>&#8377; {M(acc.AdvanceBalance)}</td></tr>
               <tr><td class=b>{(acc.EstimatedDue >= 0 ? "Estimated due" : "Advance in excess")}</td><td class="r b">&#8377; {M(Math.Abs(acc.EstimatedDue))}</td></tr>
             </table>
-            <div class="foot">Bed and nursing charges are counted till now. Category discounts, pharmacy and pending
-            investigation charges are applied on the final bill.</div>
+            <div class="foot">Bed and nursing charges are counted till now. Category discounts and pending investigation charges
+            are applied on the final bill. Pharmacy bills are settled separately.</div>
             """;
         return Page("Interim bill " + a.IpNo, body);
     }

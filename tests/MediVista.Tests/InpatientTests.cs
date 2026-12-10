@@ -184,4 +184,70 @@ public class InpatientTests
         open.Stays.Add(new BedStay { BedCategory = gen, FromAt = Ist(10, 9) });
         Assert.Equal(3, svc.BedDays(open, Ist(13, 8)).Single().Days);
     }
+
+    [Fact]
+    public async Task Pharmacy_issue_goes_on_the_ip_account_and_must_be_settled_before_discharge()
+    {
+        var admin = await _app.LoginAsync("admin", "Admin@123");
+        var drug = await admin.Post("/api/drugs", new DrugDto
+        {
+            Name = $"Ipmed {Next()}", GenericName = "Ipzolam", Form = "Tablet", Strength = "5 mg", Schedule = DrugSchedule.H,
+            GstPercent = 12, Unit = "Tablet"
+        }).Ok<DrugDto>();
+        var mgr = await _app.LoginAsync("manager");
+        var pharm = (await mgr.GetAsync("/api/stores").Ok<List<StoreDto>>()).Single(s => s.Code == "PHARM").Id;
+        var today = _app.Clock.Today;
+        await mgr.Post("/api/grns", new CreateGrnRequest
+        {
+            VendorId = 1, StoreId = pharm, InvoiceNo = "IPINV" + Next(), InvoiceDate = today,
+            Items = { new GrnItemInput { DrugId = drug.Id, BatchNo = "IPB" + Next(), ExpiryDate = today.AddMonths(18), Quantity = 50, PurchaseRate = 10, Mrp = 20 } }
+        }).Ok<GrnDto>();
+
+        var front = await _app.LoginAsync("reception");
+        var patient = await NewPatient();
+        var a = await front.Post("/api/admissions", new AdmitRequest
+        {
+            PatientId = patient.Id, BedId = (await FreeBed(front, "GW-F")).Id, DoctorId = await DoctorId(front),
+            AttendantName = "Ravi", AttendantPhone = "9447000333",
+            Advance = new PaymentInput { Mode = PaymentMode.Cash, Amount = 2000 }
+        }).Ok<AdmissionDto>();
+
+        var ph = await _app.LoginAsync("pharmacist");
+        var sale = new PharmacySaleRequest
+        {
+            PatientId = patient.Id, StoreId = pharm, AdmissionId = a.Id,
+            Items = { new PharmacySaleItemInput { DrugId = drug.Id, Quantity = 10 } },
+            Payments = { new PaymentInput { Mode = PaymentMode.Cash, Amount = 200 } }
+        };
+        Assert.Contains("IP account", await ph.Post("/api/pharmacy/sales", sale).Fails());
+        sale.Payments.Clear();
+        // Schedule H without a prescriber's name: the admitting consultant's order covers it
+        var bill = await ph.Post("/api/pharmacy/sales", sale).Ok<BillDto>();
+        Assert.Equal(200m, bill.NetAmount);
+        Assert.Contains("Anil", bill.PrescriberName);
+
+        // unused tablets come back: the IP account goes down, nothing is paid out
+        var item = bill.Items.Single();
+        bill = await ph.Post($"/api/pharmacy/sales/{bill.Id}/return", new PharmacyReturnRequest
+        {
+            Reason = "Stopped by doctor", Items = { new PharmacyReturnLine { BillItemId = item.Id, Quantity = 4 } }
+        }).Ok<BillDto>();
+
+        var nurse = await _app.LoginAsync("nurse");
+        var acc = await nurse.GetAsync($"/api/admissions/{a.Id}/account").Ok<IpAccountDto>();
+        Assert.Equal(bill.BillNo, acc.PharmacyBills.Single().BillNo);
+        Assert.Equal(120m, acc.PharmacyDue);
+
+        var doctor = await _app.LoginAsync("dr.anil");
+        await doctor.Post($"/api/admissions/{a.Id}/advise-discharge", new DischargeAdviceRequest { Type = DischargeType.Normal }).Ok<AdmissionDto>();
+        var cashier = await _app.LoginAsync("cashier");
+        var final = await cashier.Post($"/api/admissions/{a.Id}/final-bill", new FinalBillRequest()).Ok<BillDto>();
+        await cashier.Post($"/api/bills/{final.Id}/payments", new PaymentInput { Mode = PaymentMode.Advance, Amount = final.NetAmount }).Ok<BillDto>();
+        Assert.Contains("Pharmacy bills still due", await front.Post($"/api/admissions/{a.Id}/discharge", new DischargeRequest()).Fails());
+        await cashier.Post($"/api/bills/{bill.Id}/payments", new PaymentInput { Mode = PaymentMode.Advance, Amount = 120 }).Ok<BillDto>();
+        a = await front.Post($"/api/admissions/{a.Id}/discharge", new DischargeRequest { Type = DischargeType.Normal }).Ok<AdmissionDto>();
+        Assert.Equal(AdmissionStatus.Discharged, a.Status);
+
+        Assert.Contains("closed", await ph.Post("/api/pharmacy/sales", sale).Fails());
+    }
 }

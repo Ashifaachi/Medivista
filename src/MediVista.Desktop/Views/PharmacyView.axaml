@@ -31,6 +31,12 @@
                 <Border IsVisible="{Binding HasAllergy}" Background="#FEF3F2" BorderBrush="#F04438" BorderThickness="1" CornerRadius="6" Padding="8,4">
                   <TextBlock Text="{Binding AllergyText}" Foreground="#B42318" FontWeight="SemiBold" TextWrapping="Wrap" />
                 </Border>
+                <Border IsVisible="{Binding IsInpatient}" Background="#EEF4FF" BorderBrush="#84ADFF" BorderThickness="1" CornerRadius="6" Padding="8,4">
+                  <StackPanel Spacing="2">
+                    <TextBlock Text="{Binding AdmissionText}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <CheckBox Content="Charge to IP account (pay at discharge)" IsChecked="{Binding ChargeToIp}" />
+                  </StackPanel>
+                </Border>
                 <StackPanel IsVisible="{Binding HasVisits}" Spacing="6" Margin="0,4,0,0">
                   <TextBlock Classes="label" Text="Doctor's prescription (last 7 days)" />
                   <ComboBox ItemsSource="{Binding Visits}" SelectedItem="{Binding Visit}" HorizontalAlignment="Stretch">
@@ -127,7 +133,7 @@
               </StackPanel>
             </Border>
 
-            <Border Classes="card">
+            <Border Classes="card" IsVisible="{Binding ShowPayment}">
               <StackPanel Spacing="8">
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBlock Classes="h2" Text="Payment" />

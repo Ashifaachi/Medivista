@@ -404,8 +404,22 @@ public class InpatientService
         {
             Admission = await GetAsync(id), Charges = list,
             ChargesTotal = list.Where(c => !c.IsCancelled).Sum(c => c.Amount),
-            AdvanceBalance = await _billing.GetAdvanceBalanceAsync(a.PatientId)
+            AdvanceBalance = await _billing.GetAdvanceBalanceAsync(a.PatientId),
+            PharmacyBills = await PharmacyBillsAsync(id)
         };
+    }
+
+    /// <summary>Pharmacy bills charged to the admission (not the final IP bill).</summary>
+    public async Task<List<IpPharmacyBillDto>> PharmacyBillsAsync(int admissionId)
+    {
+        var bills = await _db.Bills.AsNoTracking().Include(b => b.Items)
+            .Where(b => b.AdmissionId == admissionId && b.BillType == BillType.Pharmacy && b.Status == BillStatus.Finalized)
+            .OrderBy(b => b.BillDate).ToListAsync();
+        return bills.Select(b => new IpPharmacyBillDto
+        {
+            BillId = b.Id, BillNo = b.BillNo, BillDate = _clock.ToLocal(b.BillDate), Items = b.Items.Count, NetAmount = b.NetAmount,
+            ReturnedAmount = b.ReturnedAmount, PaidAmount = b.PaidAmount - b.RefundedAmount, Balance = b.Balance
+        }).ToList();
     }
 
     /// <summary>Final IP bill from the bed days and posted charges (patient category discount applies). Then payments are taken on it.</summary>
@@ -459,6 +473,15 @@ public class InpatientService
                 throw new BusinessException($"₹ {bill.Balance:0.00} is still due on bill {bill.BillNo}. Take the payment, or a Manager can allow credit with a reason.");
             if (!Policies.Allows(Policies.BillApproval, _user.Role)) throw new BusinessException("Only a Manager can discharge with an amount due.");
             _audit.Log("DischargeOnCredit", "Admission", a.Id, $"{a.IpNo} due {bill.Balance}: {r.CreditReason.Trim()}");
+        }
+        var medDue = (await PharmacyBillsAsync(a.Id)).Where(b => b.Balance > 0).ToList();
+        if (medDue.Count > 0)
+        {
+            var text = string.Join(", ", medDue.Select(b => $"{b.BillNo} ₹ {b.Balance:0.00}"));
+            if (string.IsNullOrWhiteSpace(r.CreditReason))
+                throw new BusinessException($"Pharmacy bills still due: {text}. Take the payment, or a Manager can allow credit with a reason.");
+            if (!Policies.Allows(Policies.BillApproval, _user.Role)) throw new BusinessException("Only a Manager can discharge with an amount due.");
+            _audit.Log("DischargeOnCredit", "Admission", a.Id, $"{a.IpNo} pharmacy due {text}: {r.CreditReason.Trim()}");
         }
         var now = _clock.UtcNow;
         foreach (var s in a.Stays.Where(s => s.ToAt == null)) s.ToAt = now;

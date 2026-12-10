@@ -47,8 +47,20 @@ public class PharmacyService
             prescribed = (await _db.PrescriptionItems.Where(p => p.OpVisitId == vid && p.DrugId != null)
                 .Select(p => p.DrugId!.Value).ToListAsync()).ToHashSet();
         }
+        Admission? admission = null;
+        if (r.AdmissionId is { } aid)
+        {
+            admission = await _db.Admissions.Include(a => a.Doctor).FirstOrDefaultAsync(a => a.Id == aid && a.PatientId == patient.Id)
+                        ?? throw new BusinessException("The admission does not belong to this patient.");
+            if (admission.Status is not (AdmissionStatus.Admitted or AdmissionStatus.DischargeAdvised))
+                throw new BusinessException($"Admission {admission.IpNo} is closed. Sell as a normal (paid) bill.");
+            if (r.Payments.Any(p => p.Amount > 0))
+                throw new BusinessException("Medicines for an in-patient go on the IP account; take the payment at discharge.");
+        }
         var prescriber = r.PrescriberName?.Trim();
         if (string.IsNullOrEmpty(prescriber) && visit != null) prescriber = "Dr. " + visit.Doctor.FullName;
+        // in-patient: the treating consultant's order covers scheduled medicines
+        if (string.IsNullOrEmpty(prescriber) && admission != null) prescriber = $"Dr. {admission.Doctor.FullName} (IP {admission.IpNo})";
 
         var drugIds = lines.Select(l => l.DrugId).Distinct().ToList();
         var drugs = await _db.Drugs.Where(d => drugIds.Contains(d.Id)).ToDictionaryAsync(d => d.Id);
@@ -57,7 +69,7 @@ public class PharmacyService
             var drug = drugs.GetValueOrDefault(l.DrugId) ?? throw new NotFoundException("Drug");
             if (!drug.IsActive) throw new BusinessException($"'{drug.Name}' is inactive in the drug master.");
             if (drug.Schedule == DrugSchedule.None) continue;
-            if (!prescribed.Contains(drug.Id) && string.IsNullOrWhiteSpace(r.PrescriberName))
+            if (!prescribed.Contains(drug.Id) && admission == null && string.IsNullOrWhiteSpace(r.PrescriberName))
                 throw new BusinessException($"'{drug.Name}' is a Schedule {drug.Schedule} medicine. Enter the prescribing doctor's name (or sell it against the OP visit that prescribed it).");
             if (drug.Schedule == DrugSchedule.X && string.IsNullOrWhiteSpace(r.PrescriptionRef))
                 throw new BusinessException($"'{drug.Name}' is Schedule X. Enter the prescription number; keep the prescription copy for 2 years.");
@@ -77,7 +89,7 @@ public class PharmacyService
         {
             BillType = BillType.Pharmacy, Status = BillStatus.Finalized, PatientId = patient.Id,
             PatientCategoryId = patient.PatientCategoryId, OpVisitId = visit?.Id, BillDate = _clock.UtcNow,
-            StoreId = store.Id, DiscountReason = r.DiscountReason?.Trim(),
+            StoreId = store.Id, DiscountReason = r.DiscountReason?.Trim(), AdmissionId = admission?.Id,
             PrescriberName = Cut(prescriber, 120), PrescriptionRef = Cut(r.PrescriptionRef?.Trim(), 60),
             BillNo = await _billing.NextBillNoAsync(BillType.Pharmacy)
         };
@@ -106,7 +118,7 @@ public class PharmacyService
         foreach (var (batch, qty) in moves) _ledger.Move(batch, StockMovementType.Sale, -qty, bill.BillNo, patient.Uhid);
         _db.Bills.Add(bill);
         await _db.SaveChangesAsync();
-        _audit.Log("Create", "Bill", bill.Id, $"{bill.BillNo} pharmacy net {bill.NetAmount}");
+        _audit.Log("Create", "Bill", bill.Id, $"{bill.BillNo} pharmacy net {bill.NetAmount}" + (admission != null ? $" to {admission.IpNo}" : ""));
         foreach (var p in r.Payments.Where(p => p.Amount > 0)) await _billing.AddPaymentEntityAsync(bill, p);
         await _db.SaveChangesAsync();
         return await _billing.GetAsync(bill.Id);
