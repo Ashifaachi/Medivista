@@ -352,6 +352,13 @@ public partial class InpatientService
         if (c.IsCancelled) throw new BusinessException("This charge is already removed.");
         if (c.CreatedBy != _user.Username && !Policies.Allows(Policies.BillApproval, _user.Role))
             throw new BusinessException("Only the person who posted it or a Manager can remove a charge.");
+        if (c.OrderItemId is { } oi)
+        {
+            // a ward test: removing the charge cancels the test, but only before the sample is taken / scan is done
+            var item = await _db.InvestigationOrderItems.FirstAsync(i => i.Id == oi);
+            if (item.Status != OrderItemStatus.Billed) throw new BusinessException("The sample is already taken or the test is done, so the charge stays.");
+            item.Status = OrderItemStatus.Cancelled; item.Remarks = "Cancelled: " + reason.Trim();
+        }
         c.IsCancelled = true; c.CancelReason = reason.Trim();
         _audit.Log("IpChargeCancel", "Admission", a.Id, $"{a.IpNo} {c.Description}: {reason.Trim()}");
         await _db.SaveChangesAsync();

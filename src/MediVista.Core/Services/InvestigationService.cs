@@ -46,6 +46,7 @@ public class InvestigationService
         if (!await _db.Patients.AnyAsync(p => p.Id == r.PatientId)) throw new NotFoundException("Patient");
         var ids = r.ServiceItemIds.Distinct().ToList();
         if (ids.Count == 0) throw new BusinessException("Select at least one test.");
+        if (r.OpVisitId != null && r.AdmissionId != null) throw new BusinessException("An order is for an OP visit or for an admission, not both.");
 
         int? doctorId = r.DoctorId;
         if (r.OpVisitId is { } vid)
@@ -63,9 +64,19 @@ public class InvestigationService
                 throw new BusinessException("This patient is in another doctor's queue.");
             doctorId = own;
         }
+        Admission? adm = null;
+        if (r.AdmissionId is { } aid)
+        {
+            adm = await _db.Admissions.Include(a => a.Patient).FirstOrDefaultAsync(a => a.Id == aid && a.PatientId == r.PatientId)
+                  ?? throw new BusinessException("The admission does not belong to this patient.");
+            if (adm.Status is not (AdmissionStatus.Admitted or AdmissionStatus.DischargeAdvised)) throw new BusinessException("The patient is not admitted now.");
+            if (adm.FinalBillId is { } fb && await _db.Bills.AnyAsync(b => b.Id == fb && b.Status != BillStatus.Cancelled))
+                throw new BusinessException("The final bill is ready. Cancel it before ordering more tests.");
+            if (_user.Role != Roles.Doctor) doctorId ??= adm.DoctorId;
+        }
         if (doctorId is { } did && !await _db.Doctors.AnyAsync(d => d.Id == did)) throw new NotFoundException("Doctor");
 
-        var services = await _db.ServiceItems.Where(s => ids.Contains(s.Id)).ToListAsync();
+        var services = await _db.ServiceItems.Include(s => s.Tariffs).Where(s => ids.Contains(s.Id)).ToListAsync();
         if (services.Count != ids.Count) throw new NotFoundException("Test");
         foreach (var s in services)
         {
@@ -87,16 +98,27 @@ public class InvestigationService
         {
             var order = new InvestigationOrder
             {
-                Type = group.Key, PatientId = r.PatientId, OpVisitId = r.OpVisitId, DoctorId = doctorId,
+                Type = group.Key, PatientId = r.PatientId, OpVisitId = r.OpVisitId, AdmissionId = adm?.Id, DoctorId = doctorId,
                 Priority = r.Priority, ClinicalNotes = r.ClinicalNotes?.Trim(), OrderedAt = _clock.UtcNow,
                 OrderNo = await InvestigationNumbers.NextOrderNoAsync(_numbers, _clock)
             };
-            foreach (var s in group) order.Items.Add(new InvestigationOrderItem { ServiceItemId = s.Id, Status = OrderItemStatus.Ordered });
+            // ward orders are charged to the IP account, so the lab can go ahead without a counter bill
+            foreach (var s in group) order.Items.Add(new InvestigationOrderItem { ServiceItemId = s.Id, Status = adm != null ? OrderItemStatus.Billed : OrderItemStatus.Ordered });
             _db.InvestigationOrders.Add(order);
             created.Add(order);
         }
         await _db.SaveChangesAsync();
-        foreach (var o in created) _audit.Log("Order", "Investigation", o.Id, $"{o.OrderNo}: {o.Items.Count} test(s)");
+        if (adm != null)
+            foreach (var i in created.SelectMany(o => o.Items))
+            {
+                var s = services.First(x => x.Id == i.ServiceItemId);
+                _db.IpCharges.Add(new IpCharge
+                {
+                    AdmissionId = adm.Id, ChargedAt = _clock.UtcNow, ServiceItemId = s.Id, Description = s.Name, Category = s.Category, DoctorId = doctorId,
+                    Quantity = 1, Rate = await _billing.ResolveRateAsync(s, adm.Patient.PatientCategoryId), TaxPercent = s.TaxPercent, OrderItemId = i.Id
+                });
+            }
+        foreach (var o in created) _audit.Log("Order", "Investigation", o.Id, $"{o.OrderNo}: {o.Items.Count} test(s){(adm != null ? $" for {adm.IpNo}" : "")}");
         await _db.SaveChangesAsync();
 
         var result = new List<OrderDto>();
@@ -170,9 +192,19 @@ public class InvestigationService
     public async Task<OrderItemDto> CancelOrderItemAsync(int itemId, string? reason)
     {
         if (string.IsNullOrWhiteSpace(reason)) throw new BusinessException("Enter the reason for cancelling.");
-        var item = await _db.InvestigationOrderItems.FindAsync(itemId) ?? throw new NotFoundException("Ordered test");
-        if (item.Status != OrderItemStatus.Ordered)
+        var item = await _db.InvestigationOrderItems.Include(i => i.Order).FirstOrDefaultAsync(i => i.Id == itemId) ?? throw new NotFoundException("Ordered test");
+        var ipCharge = item.Order.AdmissionId != null ? await _db.IpCharges.FirstOrDefaultAsync(c => c.OrderItemId == item.Id && !c.IsCancelled) : null;
+        if (ipCharge != null && item.Status != OrderItemStatus.Billed)
+            throw new BusinessException("The sample is already taken or the test is done, so it stays on the IP account.");
+        if (ipCharge == null && item.Status != OrderItemStatus.Ordered)
             throw new BusinessException("Only tests that are not billed yet can be cancelled here. For a billed test, cancel or refund the bill.");
+        if (ipCharge != null)
+        {
+            var fb = await _db.Admissions.Where(a => a.Id == item.Order.AdmissionId).Select(a => a.FinalBillId).FirstAsync();
+            if (fb != null && await _db.Bills.AnyAsync(b => b.Id == fb && b.Status != BillStatus.Cancelled))
+                throw new BusinessException("The final bill is ready. Cancel it first.");
+            ipCharge.IsCancelled = true; ipCharge.CancelReason = "Test cancelled: " + reason.Trim();
+        }
         item.Status = OrderItemStatus.Cancelled;
         item.Remarks = "Cancelled: " + reason.Trim();
         _audit.Log("Cancel", "OrderItem", itemId, reason);
@@ -558,7 +590,7 @@ public class InvestigationService
         {
             Id = i.Id, OrderId = o.Id, OrderNo = o.OrderNo, Type = o.Type, ServiceItemId = i.ServiceItemId,
             TestCode = i.ServiceItem.Code, TestName = i.ServiceItem.Name, SampleType = i.ServiceItem.SampleType,
-            Status = i.Status, Priority = o.Priority, BillId = i.BillId, BillNo = i.Bill?.BillNo, SampleNo = o.SampleNo,
+            Status = i.Status, Priority = o.Priority, BillId = i.BillId, BillNo = i.Bill?.BillNo ?? (i.Order.AdmissionId != null ? "IP account" : null), SampleNo = o.SampleNo,
             CollectedAt = Local(i.CollectedAt), CollectedBy = i.CollectedBy, PerformedAt = Local(i.PerformedAt), PerformedBy = i.PerformedBy, ScheduledAt = Local(i.ScheduledAt),
             ResultEnteredAt = Local(i.ResultEnteredAt), ResultEnteredBy = i.ResultEnteredBy,
             ValidatedAt = Local(i.ValidatedAt), ValidatedBy = i.ValidatedBy, RejectionReason = i.RejectionReason, Remarks = i.Remarks,

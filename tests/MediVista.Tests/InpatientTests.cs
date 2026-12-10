@@ -569,4 +569,49 @@ public class InpatientTests
         Assert.Equal(38000m + rad.Amount + 3000m, bill.NetAmount);
         Assert.Contains("final bill is ready", await manager.Put($"/api/admissions/{a.Id}/package", new IpPackageRequest { Note = "x" }).Fails());
     }
+
+    [Fact]
+    public async Task Ward_lab_and_xray_orders_go_on_the_ip_account()
+    {
+        var front = await _app.LoginAsync("reception");
+        var patient = await NewPatient();
+        var bed = await FreeBed(front, "GW-F");
+        var a = await front.Post("/api/admissions", new AdmitRequest
+        {
+            PatientId = patient.Id, BedId = bed.Id, DoctorId = await DoctorId(front), Type = AdmissionType.Emergency,
+            ProvisionalDiagnosis = "Fever with thrombocytopenia", AttendantName = "Rajan", AttendantPhone = "9447000333", AttendantRelation = "Son"
+        }).Ok<AdmissionDto>();
+        var svc = (await front.GetAsync("/api/services").Ok<List<ServiceItemDto>>()).ToDictionary(s => s.Code, s => s.Id);
+
+        var doctor = await _app.LoginAsync("dr.anil");
+        Assert.Contains("not both", await doctor.Post("/api/orders", new CreateOrderRequest
+        {
+            PatientId = patient.Id, AdmissionId = a.Id, OpVisitId = 1, ServiceItemIds = { svc["CBC"] }
+        }).Fails());
+        var orders = await doctor.Post("/api/orders", new CreateOrderRequest
+        {
+            PatientId = patient.Id, AdmissionId = a.Id, ServiceItemIds = { svc["CBC"], svc["XR-CH"] }, Priority = OrderPriority.Urgent
+        }).Ok<List<OrderDto>>();
+        Assert.All(orders.SelectMany(o => o.Items), i => { Assert.Equal(OrderItemStatus.Billed, i.Status); Assert.Equal("IP account", i.BillNo); });
+
+        var nurse = await _app.LoginAsync("nurse");
+        var account = await nurse.GetAsync($"/api/admissions/{a.Id}/account").Ok<IpAccountDto>();
+        var cbcCharge = account.Charges.Single(c => c.ServiceItemId == svc["CBC"]);
+        var xrCharge = account.Charges.Single(c => c.ServiceItemId == svc["XR-CH"]);
+        Assert.True(cbcCharge.Amount > 0 && xrCharge.Amount > 0);
+
+        // the lab collects without a counter bill; then the charge stays
+        var lab = orders.Single(o => o.Type == InvestigationType.Laboratory);
+        await (await _app.LoginAsync("lab")).Post($"/api/lab/orders/{lab.Id}/collect", new CollectSampleRequest()).Ok<OrderDto>();
+        var manager = await _app.LoginAsync("manager");
+        Assert.Contains("already taken", await manager.Post($"/api/admissions/{a.Id}/charges/{cbcCharge.Id}/cancel", new ReasonRequest { Reason = "x" }).Fails());
+
+        // X-ray not done yet: removing the charge cancels the test
+        await manager.Post($"/api/admissions/{a.Id}/charges/{xrCharge.Id}/cancel", new ReasonRequest { Reason = "Doctor cancelled the X-ray" }).Ok<IpChargeDto>();
+        var xr = await doctor.GetAsync($"/api/orders/{orders.Single(o => o.Type == InvestigationType.Radiology).Id}").Ok<OrderDto>();
+        Assert.Equal(OrderItemStatus.Cancelled, xr.Items.Single().Status);
+        account = await nurse.GetAsync($"/api/admissions/{a.Id}/account").Ok<IpAccountDto>();
+        Assert.Equal(account.Charges.Where(c => !c.IsCancelled).Sum(c => c.Amount), account.ChargesTotal);
+        Assert.True(account.Charges.Single(c => c.Id == xrCharge.Id).IsCancelled);
+    }
 }

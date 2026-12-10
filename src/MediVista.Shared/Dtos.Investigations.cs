@@ -50,6 +50,8 @@ public class CreateOrderRequest
 {
     public int PatientId { get; set; }
     public int? OpVisitId { get; set; }
+    /// <summary>Ward order for an in-patient: charged to the IP account, no counter payment.</summary>
+    public int? AdmissionId { get; set; }
     public int? DoctorId { get; set; }
     public List<int> ServiceItemIds { get; set; } = new();
     public OrderPriority Priority { get; set; }

@@ -1729,6 +1729,9 @@ namespace MediVista.Core.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("AdmissionId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("ClinicalNotes")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
@@ -1938,6 +1941,9 @@ namespace MediVista.Core.Data.Migrations
 
                     b.Property<bool>("IsCancelled")
                         .HasColumnType("boolean");
+
+                    b.Property<int?>("OrderItemId")
+                        .HasColumnType("integer");
 
                     b.Property<decimal>("Quantity")
                         .HasPrecision(14, 3)

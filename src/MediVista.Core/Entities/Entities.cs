@@ -265,6 +265,8 @@ public class InvestigationOrder : Entity
     public Patient Patient { get; set; } = null!;
     public int? OpVisitId { get; set; }
     public OpVisit? OpVisit { get; set; }
+    /// <summary>Ward order: the tests go on this admission's IP account instead of a counter bill.</summary>
+    public int? AdmissionId { get; set; }
     public int? DoctorId { get; set; }
     public Doctor? Doctor { get; set; }
     public OrderPriority Priority { get; set; }
@@ -860,6 +862,8 @@ public class IpCharge : Entity
     public decimal TaxPercent { get; set; }
     public bool IsCancelled { get; set; }
     [MaxLength(300)] public string? CancelReason { get; set; }
+    /// <summary>The ward lab / radiology order item this charge is for.</summary>
+    public int? OrderItemId { get; set; }
 }
 
 /// <summary>The doctor's discharge (or death) summary for an admission. Draft until finalised; then only Admin can reopen it.</summary>
