@@ -939,3 +939,56 @@ public class IpMedicationDose : Entity
     [MaxLength(300)] public string? Note { get; set; }
     [MaxLength(120)] public string? GivenByName { get; set; }
 }
+
+// ---------------- operation theatre ----------------
+
+public class OperationTheatre : Entity
+{
+    [MaxLength(20)] public string Code { get; set; } = "";
+    [MaxLength(80)] public string Name { get; set; } = "";
+    /// <summary>OT charges per hour (or part of an hour) of surgery.</summary>
+    public decimal HourlyRate { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+public class Surgery : Entity
+{
+    [MaxLength(20)] public string SurgeryNo { get; set; } = "";
+    public int AdmissionId { get; set; }
+    public Admission Admission { get; set; } = null!;
+    public int TheatreId { get; set; }
+    public OperationTheatre Theatre { get; set; } = null!;
+    public int? ProcedureServiceId { get; set; }
+    public ServiceItem? ProcedureService { get; set; }
+    [MaxLength(200)] public string ProcedureName { get; set; } = "";
+    public int SurgeonId { get; set; }
+    public Doctor Surgeon { get; set; } = null!;
+    public int? AnaesthetistId { get; set; }
+    public Doctor? Anaesthetist { get; set; }
+    [MaxLength(120)] public string? AssistantName { get; set; }
+    public AnaesthesiaType AnaesthesiaType { get; set; }
+    public DateTime ScheduledAt { get; set; }
+    public int ExpectedMinutes { get; set; }
+    public SurgeryStatus Status { get; set; }
+    [MaxLength(300)] public string? PreOpDiagnosis { get; set; }
+    public bool ConsentTaken { get; set; }
+    public bool ChecklistDone { get; set; }
+    public DateTime? StartedAt { get; set; }
+    public DateTime? EndedAt { get; set; }
+    [MaxLength(8000)] public string? OperativeNotes { get; set; }
+    [MaxLength(2000)] public string? AnaesthesiaNotes { get; set; }
+    [MaxLength(1000)] public string? Complications { get; set; }
+    [MaxLength(300)] public string? CancelReason { get; set; }
+    public List<SurgeryImplant> Implants { get; set; } = new();
+    [Timestamp] public uint Version { get; set; }
+}
+
+public class SurgeryImplant : Entity
+{
+    public int SurgeryId { get; set; }
+    [MaxLength(160)] public string Name { get; set; } = "";
+    [MaxLength(100)] public string? Manufacturer { get; set; }
+    [MaxLength(80)] public string? SerialNo { get; set; }
+    public decimal Quantity { get; set; } = 1;
+    public decimal Rate { get; set; }
+}

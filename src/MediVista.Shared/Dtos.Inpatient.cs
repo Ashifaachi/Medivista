@@ -362,3 +362,90 @@ public class NursingChartDto
     public int IntakeToday { get; set; }
     public int OutputToday { get; set; }
 }
+
+// ---------------- Operation theatre ----------------
+
+public class TheatreDto
+{
+    public int Id { get; set; }
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public decimal HourlyRate { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+public class ScheduleSurgeryRequest
+{
+    public int AdmissionId { get; set; }
+    public int TheatreId { get; set; }
+    public int? ProcedureServiceId { get; set; }
+    public string? ProcedureName { get; set; }
+    public int SurgeonId { get; set; }
+    public int? AnaesthetistId { get; set; }
+    public string? AssistantName { get; set; }
+    public AnaesthesiaType AnaesthesiaType { get; set; }
+    public DateTime ScheduledAt { get; set; }
+    public int ExpectedMinutes { get; set; } = 60;
+    public string? PreOpDiagnosis { get; set; }
+}
+
+public class StartSurgeryRequest
+{
+    /// <summary>Written informed consent for surgery and anaesthesia is signed.</summary>
+    public bool ConsentTaken { get; set; }
+    /// <summary>Safe-surgery sign-in: identity, site marked, fasting, allergies, blood arranged.</summary>
+    public bool ChecklistDone { get; set; }
+}
+
+public class ImplantDto
+{
+    public string Name { get; set; } = "";
+    public string? Manufacturer { get; set; }
+    public string? SerialNo { get; set; }
+    public decimal Quantity { get; set; } = 1;
+    public decimal Rate { get; set; }
+}
+
+public class CompleteSurgeryRequest
+{
+    public string? OperativeNotes { get; set; }
+    public string? AnaesthesiaNotes { get; set; }
+    public string? Complications { get; set; }
+    public List<ImplantDto> Implants { get; set; } = new();
+}
+
+public class SurgeryDto
+{
+    public int Id { get; set; }
+    public string SurgeryNo { get; set; } = "";
+    public int AdmissionId { get; set; }
+    public string IpNo { get; set; } = "";
+    public string PatientName { get; set; } = "";
+    public string Uhid { get; set; } = "";
+    public string BedText { get; set; } = "";
+    public int TheatreId { get; set; }
+    public string TheatreName { get; set; } = "";
+    public int? ProcedureServiceId { get; set; }
+    public string ProcedureName { get; set; } = "";
+    public int SurgeonId { get; set; }
+    public string SurgeonName { get; set; } = "";
+    public int? AnaesthetistId { get; set; }
+    public string? AnaesthetistName { get; set; }
+    public string? AssistantName { get; set; }
+    public AnaesthesiaType AnaesthesiaType { get; set; }
+    public DateTime ScheduledAt { get; set; }
+    public int ExpectedMinutes { get; set; }
+    public SurgeryStatus Status { get; set; }
+    public string? PreOpDiagnosis { get; set; }
+    public bool ConsentTaken { get; set; }
+    public bool ChecklistDone { get; set; }
+    public DateTime? StartedAt { get; set; }
+    public DateTime? EndedAt { get; set; }
+    public string? OperativeNotes { get; set; }
+    public string? AnaesthesiaNotes { get; set; }
+    public string? Complications { get; set; }
+    public string? CancelReason { get; set; }
+    public List<ImplantDto> Implants { get; set; } = new();
+    public string TimeText => $"{ScheduledAt:hh:mm tt} ({ExpectedMinutes} min)";
+    public int? ActualMinutes => StartedAt is { } s && EndedAt is { } e ? (int)Math.Ceiling((e - s).TotalMinutes) : null;
+}

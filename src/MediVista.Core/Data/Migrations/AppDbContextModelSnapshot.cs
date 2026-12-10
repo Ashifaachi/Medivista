@@ -2388,6 +2388,53 @@ namespace MediVista.Core.Data.Migrations
                     b.ToTable("OpVisits");
                 });
 
+            modelBuilder.Entity("MediVista.Core.Entities.OperationTheatre", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<decimal>("HourlyRate")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("OperationTheatres");
+                });
+
             modelBuilder.Entity("MediVista.Core.Entities.Patient", b =>
                 {
                     b.Property<int>("Id")
@@ -3504,6 +3551,178 @@ namespace MediVista.Core.Data.Migrations
                     b.ToTable("Stores");
                 });
 
+            modelBuilder.Entity("MediVista.Core.Entities.Surgery", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AdmissionId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("AnaesthesiaNotes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int>("AnaesthesiaType")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("AnaesthetistId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("AssistantName")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<bool>("ChecklistDone")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Complications")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<bool>("ConsentTaken")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ExpectedMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("OperativeNotes")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)");
+
+                    b.Property<string>("PreOpDiagnosis")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("ProcedureName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int?>("ProcedureServiceId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("ScheduledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SurgeonId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SurgeryNo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("TheatreId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdmissionId");
+
+                    b.HasIndex("AnaesthetistId");
+
+                    b.HasIndex("ProcedureServiceId");
+
+                    b.HasIndex("SurgeonId");
+
+                    b.HasIndex("SurgeryNo")
+                        .IsUnique();
+
+                    b.HasIndex("TheatreId", "ScheduledAt");
+
+                    b.ToTable("Surgeries");
+                });
+
+            modelBuilder.Entity("MediVista.Core.Entities.SurgeryImplant", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Manufacturer")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("numeric(14,3)");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.Property<string>("SerialNo")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<int>("SurgeryId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SurgeryId");
+
+                    b.ToTable("SurgeryImplant");
+                });
+
             modelBuilder.Entity("MediVista.Core.Entities.Vendor", b =>
                 {
                     b.Property<int>("Id")
@@ -4384,6 +4603,56 @@ namespace MediVista.Core.Data.Migrations
                     b.Navigation("Department");
                 });
 
+            modelBuilder.Entity("MediVista.Core.Entities.Surgery", b =>
+                {
+                    b.HasOne("MediVista.Core.Entities.Admission", "Admission")
+                        .WithMany()
+                        .HasForeignKey("AdmissionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MediVista.Core.Entities.Doctor", "Anaesthetist")
+                        .WithMany()
+                        .HasForeignKey("AnaesthetistId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MediVista.Core.Entities.ServiceItem", "ProcedureService")
+                        .WithMany()
+                        .HasForeignKey("ProcedureServiceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MediVista.Core.Entities.Doctor", "Surgeon")
+                        .WithMany()
+                        .HasForeignKey("SurgeonId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MediVista.Core.Entities.OperationTheatre", "Theatre")
+                        .WithMany()
+                        .HasForeignKey("TheatreId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Admission");
+
+                    b.Navigation("Anaesthetist");
+
+                    b.Navigation("ProcedureService");
+
+                    b.Navigation("Surgeon");
+
+                    b.Navigation("Theatre");
+                });
+
+            modelBuilder.Entity("MediVista.Core.Entities.SurgeryImplant", b =>
+                {
+                    b.HasOne("MediVista.Core.Entities.Surgery", null)
+                        .WithMany("Implants")
+                        .HasForeignKey("SurgeryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("MediVista.Core.Entities.Ward", b =>
                 {
                     b.HasOne("MediVista.Core.Entities.Store", "Store")
@@ -4468,6 +4737,11 @@ namespace MediVista.Core.Data.Migrations
             modelBuilder.Entity("MediVista.Core.Entities.StockTransfer", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("MediVista.Core.Entities.Surgery", b =>
+                {
+                    b.Navigation("Implants");
                 });
 
             modelBuilder.Entity("MediVista.Core.Entities.Ward", b =>

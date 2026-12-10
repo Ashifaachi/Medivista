@@ -152,3 +152,37 @@ public class NursingController : ControllerBase
     [HttpPost("orders/{orderId:int}/doses"), Authorize(Policy = Policies.ClinicalRecord)]
     public Task<DoseDto> Dose(int id, int orderId, DoseInput r) => _ns.RecordDoseAsync(id, orderId, r);
 }
+
+[ApiController, Route("api/ot")]
+public class OtController : ControllerBase
+{
+    private readonly OtService _ot;
+    public OtController(OtService ot) => _ot = ot;
+
+    [HttpGet("theatres"), Authorize]
+    public Task<List<TheatreDto>> Theatres(bool includeInactive = false) => _ot.TheatresAsync(includeInactive);
+
+    [HttpPost("theatres"), Authorize(Policy = Policies.Masters)]
+    public Task<TheatreDto> CreateTheatre(TheatreDto d) => _ot.SaveTheatreAsync(null, d);
+
+    [HttpPut("theatres/{id:int}"), Authorize(Policy = Policies.Masters)]
+    public Task<TheatreDto> UpdateTheatre(int id, TheatreDto d) => _ot.SaveTheatreAsync(id, d);
+
+    [HttpGet("surgeries"), Authorize(Policy = Policies.InpatientView)]
+    public Task<List<SurgeryDto>> List(DateOnly? date, int? admissionId) => _ot.ListAsync(date, admissionId);
+
+    [HttpGet("surgeries/{id:int}"), Authorize(Policy = Policies.InpatientView)]
+    public Task<SurgeryDto> Get(int id) => _ot.GetAsync(id);
+
+    [HttpPost("surgeries"), Authorize(Policy = Policies.OtSchedule)]
+    public Task<SurgeryDto> Schedule(ScheduleSurgeryRequest r) => _ot.ScheduleAsync(r);
+
+    [HttpPost("surgeries/{id:int}/cancel"), Authorize(Policy = Policies.OtSchedule)]
+    public Task<SurgeryDto> Cancel(int id, ReasonRequest r) => _ot.CancelAsync(id, r.Reason);
+
+    [HttpPost("surgeries/{id:int}/start"), Authorize(Policy = Policies.ClinicalRecord)]
+    public Task<SurgeryDto> Start(int id, StartSurgeryRequest r) => _ot.StartAsync(id, r);
+
+    [HttpPost("surgeries/{id:int}/complete"), Authorize(Policy = Policies.DischargeAdvice)]
+    public Task<SurgeryDto> Complete(int id, CompleteSurgeryRequest r) => _ot.CompleteAsync(id, r);
+}

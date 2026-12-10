@@ -88,6 +88,7 @@ public static class Policies
     public const string InpatientView = "InpatientView"; // bed board, admitted patients, running bill
     public const string Admission = "Admission";       // admit, transfer bed, discharge, bed status
     public const string IpCharges = "IpCharges";       // post services / procedures to an in-patient's account
+    public const string OtSchedule = "OtSchedule";     // book / cancel operation theatre slots
     public const string DischargeAdvice = "DischargeAdvice"; // doctor advises discharge // pharmacy sales / GST, purchase register, stock value, H1 register
 
     public static readonly Dictionary<string, string[]> Map = new()
@@ -115,6 +116,7 @@ public static class Policies
         [Admission] = new[] { Roles.Admin, Roles.Manager, Roles.Receptionist },
         [IpCharges] = new[] { Roles.Admin, Roles.Manager, Roles.Receptionist, Roles.Nurse, Roles.Cashier },
         [DischargeAdvice] = new[] { Roles.Admin, Roles.Doctor },
+        [OtSchedule] = new[] { Roles.Admin, Roles.Manager, Roles.Receptionist, Roles.Doctor, Roles.Nurse },
         [PharmacyReports] = new[] { Roles.Admin, Roles.Manager, Roles.Accountant, Roles.Pharmacist },
         [WardStock] = new[] { Roles.Admin, Roles.Manager, Roles.Nurse, Roles.Pharmacist, Roles.StoreKeeper },
         [Investigations] = new[] { Roles.Admin, Roles.Manager, Roles.Receptionist, Roles.Nurse, Roles.Doctor, Roles.LabTechnician, Roles.Radiographer },
@@ -153,3 +155,5 @@ public enum DischargeType { Normal, OnRequest, LAMA, Referred, Death, Absconded 
 public enum IpNoteType { Nursing, DoctorProgress, Handover }
 public enum MedOrderStatus { Active, Stopped, Completed }
 public enum DoseStatus { Given, Held, Refused, NotAvailable }
+public enum SurgeryStatus { Scheduled, InProgress, Completed, Cancelled }
+public enum AnaesthesiaType { General, Spinal, Epidural, RegionalBlock, Local, Sedation }

@@ -67,6 +67,8 @@ public class AppDbContext : DbContext
     public DbSet<IpNote> IpNotes => Set<IpNote>();
     public DbSet<IpMedicationOrder> IpMedicationOrders => Set<IpMedicationOrder>();
     public DbSet<IpMedicationDose> IpMedicationDoses => Set<IpMedicationDose>();
+    public DbSet<OperationTheatre> OperationTheatres => Set<OperationTheatre>();
+    public DbSet<Surgery> Surgeries => Set<Surgery>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
@@ -228,6 +230,16 @@ public class AppDbContext : DbContext
         m.Entity<IpMedicationOrder>().HasOne(x => x.Drug).WithMany().OnDelete(DeleteBehavior.Restrict);
         m.Entity<IpMedicationOrder>().HasMany(x => x.Doses).WithOne().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
         m.Entity<IpMedicationDose>().HasIndex(x => new { x.AdmissionId, x.GivenAt });
+        m.Entity<OperationTheatre>().HasIndex(x => x.Code).IsUnique();
+        m.Entity<Surgery>().HasIndex(x => x.SurgeryNo).IsUnique();
+        m.Entity<Surgery>().HasIndex(x => new { x.TheatreId, x.ScheduledAt });
+        m.Entity<Surgery>().HasOne(x => x.Admission).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<Surgery>().HasOne(x => x.Theatre).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<Surgery>().HasOne(x => x.ProcedureService).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<Surgery>().HasOne(x => x.Surgeon).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<Surgery>().HasOne(x => x.Anaesthetist).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<Surgery>().HasMany(x => x.Implants).WithOne().HasForeignKey(x => x.SurgeryId).OnDelete(DeleteBehavior.Cascade);
+        m.Entity<SurgeryImplant>().Property(x => x.Quantity).HasPrecision(14, 3);
         m.Entity<PurchaseReturn>().HasOne(x => x.Vendor).WithMany().OnDelete(DeleteBehavior.Restrict);
         m.Entity<PurchaseReturn>().HasOne(x => x.Store).WithMany().OnDelete(DeleteBehavior.Restrict);
         m.Entity<PurchaseReturn>().HasMany(x => x.Items).WithOne().HasForeignKey(x => x.PurchaseReturnId).OnDelete(DeleteBehavior.Cascade);

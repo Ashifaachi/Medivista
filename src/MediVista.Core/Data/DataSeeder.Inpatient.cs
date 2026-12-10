@@ -147,4 +147,31 @@ public static partial class DataSeeder
         }
         await db.SaveChangesAsync();
     }
+
+    /// <summary>Operation theatres, anaesthesia charges and a starting list of surgical procedures (edit in Masters).</summary>
+    public static async Task SeedOtEssentialsAsync(AppDbContext db)
+    {
+        if (!await db.OperationTheatres.AnyAsync())
+            db.OperationTheatres.AddRange(
+                new OperationTheatre { Code = "OT-1", Name = "Main OT 1", HourlyRate = 2500, CreatedBy = "system" },
+                new OperationTheatre { Code = "OT-2", Name = "Main OT 2", HourlyRate = 2500, CreatedBy = "system" },
+                new OperationTheatre { Code = "MOT", Name = "Minor OT", HourlyRate = 800, CreatedBy = "system" });
+        var services = new (string Code, string Name, decimal Rate)[]
+        {
+            ("ANAES-GA", "Anaesthesia charges — general", 6000),
+            ("ANAES-RA", "Anaesthesia charges — spinal / regional", 4000),
+            ("ANAES-LA", "Anaesthesia charges — local / sedation", 1000),
+            ("SX-APPX", "Appendicectomy (laparoscopic)", 35000),
+            ("SX-CHOLE", "Cholecystectomy (laparoscopic)", 45000),
+            ("SX-HERNIA", "Inguinal hernia repair (mesh)", 28000),
+            ("SX-LSCS", "Caesarean section (LSCS)", 30000),
+            ("SX-ORIF", "Fracture fixation (ORIF)", 40000),
+            ("SX-PHACO", "Cataract surgery (phaco + IOL)", 18000),
+            ("SX-DEBR", "Wound debridement", 6000),
+        };
+        foreach (var x in services)
+            if (!await db.ServiceItems.AnyAsync(s => s.Code == x.Code))
+                db.ServiceItems.Add(new ServiceItem { Code = x.Code, Name = x.Name, Category = ServiceCategory.Procedure, Rate = x.Rate, CreatedBy = "system", IsActive = true });
+        await db.SaveChangesAsync();
+    }
 }

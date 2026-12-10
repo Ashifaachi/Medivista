@@ -368,4 +368,87 @@ public class InpatientTests
         Assert.Equal(1, chart.Orders.Single(x => x.Id == o.Id).GivenToday);
         Assert.Equal(2, chart.Doses.Count);
     }
+
+    [Fact]
+    public async Task Surgery_schedule_clash_start_complete_and_charges()
+    {
+        var front = await _app.LoginAsync("reception");
+        var patient = await NewPatient();
+        var a = await front.Post("/api/admissions", new AdmitRequest
+        {
+            PatientId = patient.Id, BedId = (await FreeBed(front, "SEMI")).Id, DoctorId = await DoctorId(front),
+            AttendantName = "Ramesh", AttendantPhone = "9447000666", ProvisionalDiagnosis = "Acute appendicitis"
+        }).Ok<AdmissionDto>();
+        var doctors = await front.GetAsync("/api/doctors").Ok<List<DoctorDto>>();
+        var surgeon = doctors.First(d => d.FullName.Contains("Anil")).Id;
+        var anaesthetist = doctors.First(d => d.Id != surgeon).Id;
+        var theatres = await front.GetAsync("/api/ot/theatres").Ok<List<TheatreDto>>();
+        var ot = theatres.Single(t => t.Code == "OT-2");
+        var appx = (await front.GetAsync("/api/services").Ok<List<ServiceItemDto>>()).Single(x => x.Code == "SX-APPX");
+
+        var when = _app.Clock.Now.Date.AddDays(3).AddHours(9);
+        var req = new ScheduleSurgeryRequest
+        {
+            AdmissionId = a.Id, TheatreId = ot.Id, ProcedureServiceId = appx.Id, SurgeonId = surgeon,
+            AnaesthesiaType = AnaesthesiaType.General, ScheduledAt = when, ExpectedMinutes = 90
+        };
+        Assert.Contains("anaesthetist", await front.Post("/api/ot/surgeries", req).Fails());
+        req.AnaesthetistId = anaesthetist;
+        var cashier = await _app.LoginAsync("cashier");
+        await cashier.Post("/api/ot/surgeries", req).Fails(HttpStatusCode.Forbidden);
+        var sx = await front.Post("/api/ot/surgeries", req).Ok<SurgeryDto>();
+        Assert.StartsWith("OT", sx.SurgeryNo);
+        Assert.Equal("Appendicectomy (laparoscopic)", sx.ProcedureName);
+        Assert.Equal("Acute appendicitis", sx.PreOpDiagnosis);
+
+        // same theatre 10:00 clashes; same surgeon in another theatre too
+        var other = await NewPatient();
+        var b = await front.Post("/api/admissions", new AdmitRequest
+        {
+            PatientId = other.Id, BedId = (await FreeBed(front, "SEMI")).Id, DoctorId = surgeon, AttendantName = "Ravi", AttendantPhone = "9447000777"
+        }).Ok<AdmissionDto>();
+        var clash = new ScheduleSurgeryRequest
+        {
+            AdmissionId = b.Id, TheatreId = ot.Id, ProcedureName = "Excision of lipoma", SurgeonId = anaesthetist,
+            AnaesthesiaType = AnaesthesiaType.Local, ScheduledAt = when.AddHours(1), ExpectedMinutes = 30
+        };
+        Assert.Contains("is booked", await front.Post("/api/ot/surgeries", clash).Fails());
+        clash.TheatreId = theatres.Single(t => t.Code == "MOT").Id; clash.SurgeonId = surgeon;
+        Assert.Contains("is operating", await front.Post("/api/ot/surgeries", clash).Fails());
+        clash.ScheduledAt = when.AddHours(2);
+        var minor = await front.Post("/api/ot/surgeries", clash).Ok<SurgeryDto>();
+        Assert.Contains("why", await front.Post($"/api/ot/surgeries/{minor.Id}/cancel", new ReasonRequest()).Fails());
+        minor = await front.Post($"/api/ot/surgeries/{minor.Id}/cancel", new ReasonRequest { Reason = "Patient unfit" }).Ok<SurgeryDto>();
+        Assert.Equal(SurgeryStatus.Cancelled, minor.Status);
+
+        var day = await front.GetAsync($"/api/ot/surgeries?date={DateOnly.FromDateTime(when):yyyy-MM-dd}").Ok<List<SurgeryDto>>();
+        Assert.Contains(day, x => x.Id == sx.Id);
+
+        // start: consent and checklist; complete: notes, implant serial; charges reach the IP account
+        var nurse = await _app.LoginAsync("nurse");
+        Assert.Contains("consent", await nurse.Post($"/api/ot/surgeries/{sx.Id}/start", new StartSurgeryRequest { ChecklistDone = true }).Fails());
+        Assert.Contains("checklist", await nurse.Post($"/api/ot/surgeries/{sx.Id}/start", new StartSurgeryRequest { ConsentTaken = true }).Fails());
+        sx = await nurse.Post($"/api/ot/surgeries/{sx.Id}/start", new StartSurgeryRequest { ConsentTaken = true, ChecklistDone = true }).Ok<SurgeryDto>();
+        Assert.Equal(SurgeryStatus.InProgress, sx.Status);
+        var doctor = await _app.LoginAsync("dr.anil");
+        await nurse.Post($"/api/ot/surgeries/{sx.Id}/complete", new CompleteSurgeryRequest { OperativeNotes = "x" }).Fails(HttpStatusCode.Forbidden);
+        Assert.Contains("operative notes", await doctor.Post($"/api/ot/surgeries/{sx.Id}/complete", new CompleteSurgeryRequest()).Fails());
+        var done = new CompleteSurgeryRequest
+        {
+            OperativeNotes = "Inflamed appendix removed laparoscopically. No perforation.",
+            Implants = { new ImplantDto { Name = "Hem-o-lok clip", Quantity = 2, Rate = 750 } }
+        };
+        Assert.Contains("serial", await doctor.Post($"/api/ot/surgeries/{sx.Id}/complete", done).Fails());
+        done.Implants[0].SerialNo = "LOT-55821";
+        sx = await doctor.Post($"/api/ot/surgeries/{sx.Id}/complete", done).Ok<SurgeryDto>();
+        Assert.Equal(SurgeryStatus.Completed, sx.Status);
+        Assert.Single(sx.Implants);
+
+        var acc = await nurse.GetAsync($"/api/admissions/{a.Id}/account").Ok<IpAccountDto>();
+        Assert.Equal(35000m, acc.Charges.Single(c => c.Description.StartsWith("Surgery")).Amount);
+        Assert.Equal(6000m, acc.Charges.Single(c => c.Description.Contains("general")).Amount);
+        Assert.Equal(2500m, acc.Charges.Single(c => c.Description.StartsWith("OT charges")).Amount);   // 1 hour (or part)
+        Assert.Equal(1500m, acc.Charges.Single(c => c.Description.StartsWith("Implant")).Amount);
+        Assert.Contains("Start the surgery", await doctor.Post($"/api/ot/surgeries/{sx.Id}/complete", done).Fails());
+    }
 }
