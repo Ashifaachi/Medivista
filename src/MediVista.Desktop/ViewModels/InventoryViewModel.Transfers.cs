@@ -22,6 +22,11 @@ public partial class InventoryViewModel
     public ObservableCollection<QtyLine> TransferLines { get; } = new();
     public ObservableCollection<StockTransferDto> Transfers { get; } = new();
     [ObservableProperty] private IndentDto? _selectedIndent;
+    [ObservableProperty] private StockTransferDto? _selectedTransfer;
+
+    [RelayCommand]
+    private Task PrintTransfer() => SelectedTransfer == null ? Task.CompletedTask :
+        RunAsync(() => Api.OpenPrintAsync($"api/print/transfer/{SelectedTransfer.Id}", "STN" + SelectedTransfer.TransferNo));
     [ObservableProperty] private IndentDto? _transferIndent;
     [ObservableProperty] private StoreDto? _transferFrom;
     [ObservableProperty] private StoreDto? _transferTo;

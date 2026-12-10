@@ -76,6 +76,7 @@ public class PharmacyTests
         await store.Post($"/api/purchase-orders/{po.Id}/approve", new { }).Fails(HttpStatusCode.Forbidden);
         var mgr = await _app.LoginAsync("manager");
         po = await mgr.Post($"/api/purchase-orders/{po.Id}/approve", new { }).Ok<PurchaseOrderDto>();
+        Assert.Contains("PURCHASE ORDER", await (await mgr.GetAsync($"/api/print/purchase-order/{po.Id}")).EnsureSuccessStatusCode().Content.ReadAsStringAsync());
         Assert.Equal("manager", po.ApprovedBy);
 
         // checks on each line
@@ -193,6 +194,13 @@ public class PharmacyTests
         Assert.Equal(14m, value.Quantity);   // 20 received − 10 sold + 4 returned
         Assert.Equal(140m, value.CostValue);
         Assert.Equal(210m, value.MrpValue);
+
+        // store documents print
+        var store = await _app.LoginAsync("store");
+        var grnHtml = await (await store.GetAsync($"/api/print/grn/{grn.Id}")).EnsureSuccessStatusCode().Content.ReadAsStringAsync();
+        Assert.Contains("GOODS RECEIPT NOTE", grnHtml);
+        Assert.Contains(grn.InvoiceNo, grnHtml);
+        await acct.GetAsync($"/api/print/grn/{grn.Id}").Fails(HttpStatusCode.Forbidden);
 
         var dash = await acct.GetAsync("/api/reports/dashboard").Ok<DashboardDto>();
         Assert.True(dash.PharmacyBillsToday >= 1);
@@ -325,6 +333,7 @@ public class PharmacyTests
         transfer.Items[0].Quantity = 20;
         var t = await store.Post("/api/transfers", transfer).Ok<StockTransferDto>();
         Assert.Equal(100m, t.TotalValue);
+        Assert.Contains("STOCK TRANSFER NOTE", await (await nurse.GetAsync($"/api/print/transfer/{t.Id}")).EnsureSuccessStatusCode().Content.ReadAsStringAsync());
         Assert.Equal(IndentStatus.PartlyIssued, (await store.GetAsync($"/api/indents/{indent.Id}").Ok<IndentDto>()).Status);
 
         var ward = await nurse.GetAsync($"/api/stock?storeId={s["WARD-OPD"].Id}&q={item.Name}").Ok<List<StockSummaryDto>>();

@@ -64,6 +64,17 @@ public partial class InventoryViewModel
     [ObservableProperty] private string? _poRemarks;
 
     public bool PoEditable => EditingPo == null || EditingPo.Status == PurchaseOrderStatus.Draft;
+    public bool PoSaved => EditingPo != null;
+    [ObservableProperty] private GrnDto? _selectedGrn;
+
+    [RelayCommand]
+    private Task PrintPo() => EditingPo == null ? Task.CompletedTask :
+        RunAsync(() => Api.OpenPrintAsync($"api/print/purchase-order/{EditingPo.Id}", "PO" + EditingPo.PoNo));
+
+    [RelayCommand]
+    private Task PrintGrn() => SelectedGrn == null ? Task.CompletedTask :
+        RunAsync(() => Api.OpenPrintAsync($"api/print/grn/{SelectedGrn.Id}", "GRN" + SelectedGrn.GrnNo));
+
     public bool PoCanApprove => CanApprove && EditingPo?.Status == PurchaseOrderStatus.Draft;
     public bool PoCanReceive => EditingPo?.Status is PurchaseOrderStatus.Approved or PurchaseOrderStatus.PartlyReceived;
     public bool PoCanCancel => CanApprove && EditingPo?.Status is PurchaseOrderStatus.Draft or PurchaseOrderStatus.Approved or PurchaseOrderStatus.PartlyReceived;
@@ -74,7 +85,7 @@ public partial class InventoryViewModel
     partial void OnSelectedPoChanged(PurchaseOrderDto? value) { if (value != null) ShowPo(value); }
     partial void OnEditingPoChanged(PurchaseOrderDto? value)
     {
-        OnPropertyChanged(nameof(PoEditable)); OnPropertyChanged(nameof(PoCanApprove)); OnPropertyChanged(nameof(PoCanReceive));
+        OnPropertyChanged(nameof(PoEditable)); OnPropertyChanged(nameof(PoSaved)); OnPropertyChanged(nameof(PoCanApprove)); OnPropertyChanged(nameof(PoCanReceive));
         OnPropertyChanged(nameof(PoCanCancel)); OnPropertyChanged(nameof(PoTitle));
     }
 
@@ -257,6 +268,7 @@ public partial class InventoryViewModel
             GrnLines.Clear(); GrnPo = null; GrnInvoiceNo = ""; GrnRemarks = null;
             OnPropertyChanged(nameof(GrnTotalText));
             await RunAsync(async () => { await LoadGrns(); await LoadPos(); });
+            SelectedGrn = Grns.FirstOrDefault(x => x.Id == g.Id);
         }
     }
 

@@ -112,5 +112,14 @@ public class PrintController : ControllerBase
     [HttpGet("radiology-report/{itemId:int}"), Authorize(Policy = Policies.Investigations)]
     public async Task<ContentResult> RadiologyReport(int itemId) => Html(await _print.RadiologyReportAsync(itemId));
 
+    [HttpGet("purchase-order/{id:int}"), Authorize(Policy = Policies.Inventory)]
+    public async Task<ContentResult> PurchaseOrder(int id) => Html(await _print.PurchaseOrderAsync(id));
+
+    [HttpGet("grn/{id:int}"), Authorize(Policy = Policies.Inventory)]
+    public async Task<ContentResult> Grn(int id) => Html(await _print.GrnAsync(id));
+
+    [HttpGet("transfer/{id:int}"), Authorize(Policy = Policies.StockView)]
+    public async Task<ContentResult> Transfer(int id) => Html(await _print.TransferAsync(id));
+
     private static ContentResult Html(string html) => new() { Content = html, ContentType = "text/html; charset=utf-8", StatusCode = 200 };
 }

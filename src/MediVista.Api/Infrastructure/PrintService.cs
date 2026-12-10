@@ -19,9 +19,116 @@ public class PrintService
 
     private readonly EmrService _emr;
 
-    public PrintService(AppDbContext db, BillingService billing, OpVisitService visits, PatientService patients, InvestigationService inv, EmrService emr)
+    private readonly InventoryService _stock;
+
+    public PrintService(AppDbContext db, BillingService billing, OpVisitService visits, PatientService patients, InvestigationService inv, EmrService emr,
+        InventoryService stock)
     {
-        _db = db; _billing = billing; _visits = visits; _patients = patients; _inv = inv; _emr = emr;
+        _db = db; _billing = billing; _visits = visits; _patients = patients; _inv = inv; _emr = emr; _stock = stock;
+    }
+
+    // ================================================================ store documents
+
+    private async Task<string> VendorBlock(int vendorId)
+    {
+        var v = await _db.Vendors.AsNoTracking().FirstAsync(x => x.Id == vendorId);
+        return $"<b>{E(v.Name)}</b> ({E(v.Code)})<br>{E(v.Address)}" +
+               (string.IsNullOrEmpty(v.Gstin) ? "" : $"<br>GSTIN: {E(v.Gstin)}") +
+               (string.IsNullOrEmpty(v.DrugLicenseNo) ? "" : $"<br>D.L. No: {E(v.DrugLicenseNo)}") +
+               (string.IsNullOrEmpty(v.Phone) ? "" : $"<br>Ph: {E(v.Phone)}");
+    }
+
+    private static string Signatures(params string[] who) =>
+        "<div class=sign>" + string.Join("", who.Select(w => $"<div>{w}</div>")) + "</div>";
+
+    public async Task<string> PurchaseOrderAsync(int id)
+    {
+        var po = await _stock.GetPoAsync(id);
+        var h = await Hospital();
+        var rows = string.Join("", po.Items.Select((i, n) =>
+            $"<tr><td class=c>{n + 1}</td><td>{E(i.DrugName)}</td><td class=r>{i.Quantity:0.##}</td><td class=r>{M(i.Rate)}</td>" +
+            $"<td class=r>{i.GstPercent:0.##}%</td><td class=r>{M(i.Amount)}</td></tr>"));
+        var body = $"""
+            {Header(h)}
+            <h2>PURCHASE ORDER</h2>
+            {(po.Status is PurchaseOrderStatus.Draft ? "<div class=c><span class=stamp>DRAFT — NOT APPROVED</span></div>" :
+              po.Status is PurchaseOrderStatus.Cancelled ? "<div class=c><span class=stamp>CANCELLED</span></div>" : "")}
+            <table class="info">
+              <tr><td class=l>PO No</td><td class=b>{E(po.PoNo)}</td><td class=l>Date</td><td>{po.OrderDate:dd-MM-yyyy}</td></tr>
+              <tr><td class=l>To</td><td rowspan=3>{await VendorBlock(po.VendorId)}</td><td class=l>Deliver to</td><td>{E(po.StoreName)}</td></tr>
+              <tr><td></td><td class=l>Expected by</td><td>{po.ExpectedDate:dd-MM-yyyy}</td></tr>
+              <tr><td></td><td class=l>Status</td><td>{po.Status}</td></tr>
+            </table>
+            <table class="items" style="margin-top:8px">
+              <tr><th style="width:4%">#</th><th>Item</th><th style="width:10%">Qty</th><th style="width:12%">Rate</th><th style="width:9%">GST</th><th style="width:14%">Amount</th></tr>
+              {rows}
+              <tr class=b><td colspan=5 class=r>Total (incl. GST)</td><td class=r>{M(po.TotalAmount)}</td></tr>
+            </table>
+            <div><b>Amount in words:</b> {E(AmountInWords.Rupees(po.TotalAmount))}</div>
+            {(string.IsNullOrEmpty(po.Remarks) ? "" : $"<div>Remarks: {E(po.Remarks)}</div>")}
+            <div class=foot>Please send the invoice with batch numbers and expiry dates. Medicines with less than 3 months of shelf life are not accepted.</div>
+            {Signatures($"Prepared by: {E(await FullName(po.CreatedBy))}", $"Approved by: {E(await FullName(po.ApprovedBy))}")}
+            """;
+        return Page("PO " + po.PoNo, body);
+    }
+
+    public async Task<string> GrnAsync(int id)
+    {
+        var g = await _stock.GetGrnAsync(id);
+        var h = await Hospital();
+        var rows = string.Join("", g.Items.Select((i, n) =>
+            $"<tr><td class=c>{n + 1}</td><td>{E(i.DrugName)}</td><td>{E(i.BatchNo)}</td><td class=c>{i.ExpiryDate:MM/yy}</td>" +
+            $"<td class=r>{i.Quantity:0.##}{(i.FreeQuantity > 0 ? $" + {i.FreeQuantity:0.##}" : "")}</td><td class=r>{M(i.PurchaseRate)}</td><td class=r>{M(i.Mrp)}</td>" +
+            $"<td class=r>{M(i.TaxableAmount)}</td><td class=r>{M(i.GstAmount)} <small>({i.GstPercent:0.##}%)</small></td></tr>"));
+        var body = $"""
+            {Header(h)}
+            <h2>GOODS RECEIPT NOTE</h2>
+            <table class="info">
+              <tr><td class=l>GRN No</td><td class=b>{E(g.GrnNo)}</td><td class=l>Received</td><td>{g.ReceivedAt:dd-MM-yyyy hh:mm tt}</td></tr>
+              <tr><td class=l>Vendor</td><td rowspan=3>{await VendorBlock(g.VendorId)}</td><td class=l>Invoice</td><td class=b>{E(g.InvoiceNo)} dt. {g.InvoiceDate:dd-MM-yyyy}</td></tr>
+              <tr><td></td><td class=l>Store</td><td>{E(g.StoreName)}</td></tr>
+              <tr><td></td><td class=l>Against PO</td><td>{E(g.PoNo ?? "-")}</td></tr>
+            </table>
+            <table class="items" style="margin-top:8px">
+              <tr><th style="width:4%">#</th><th>Item</th><th style="width:10%">Batch</th><th style="width:7%">Exp</th><th style="width:10%">Qty + free</th><th style="width:9%">Rate</th><th style="width:9%">MRP</th><th style="width:11%">Taxable</th><th style="width:13%">GST</th></tr>
+              {rows}
+            </table>
+            <table class="tot" style="width:40%;margin-left:auto;margin-top:6px">
+              <tr><td>Taxable value</td><td class=r>{M(g.TaxableAmount)}</td></tr>
+              <tr><td>GST</td><td class=r>{M(g.GstAmount)}</td></tr>
+              <tr class=b style="border-top:1px solid #333"><td>Invoice total</td><td class=r>{M(g.TotalAmount)}</td></tr>
+            </table>
+            {(string.IsNullOrEmpty(g.Remarks) ? "" : $"<div>Remarks: {E(g.Remarks)}</div>")}
+            <div class=foot>Checked: quantity, batch, expiry and MRP against the vendor invoice.</div>
+            {Signatures($"Received by: {E(await FullName(g.CreatedBy))}", "Store in-charge", "Accounts")}
+            """;
+        return Page("GRN " + g.GrnNo, body);
+    }
+
+    public async Task<string> TransferAsync(int id)
+    {
+        var t = await _stock.GetTransferAsync(id);
+        var h = await Hospital();
+        var rows = string.Join("", t.Items.Select((i, n) =>
+            $"<tr><td class=c>{n + 1}</td><td>{E(i.DrugName)}</td><td>{E(i.BatchNo)}</td><td class=c>{i.ExpiryDate:MM/yy}</td>" +
+            $"<td class=r>{i.Quantity:0.##}</td><td class=r>{M(i.PurchaseRate * i.Quantity)}</td></tr>"));
+        var body = $"""
+            {Header(h)}
+            <h2>STOCK TRANSFER NOTE</h2>
+            <table class="info">
+              <tr><td class=l>Transfer No</td><td class=b>{E(t.TransferNo)}</td><td class=l>Date</td><td>{t.TransferredAt:dd-MM-yyyy hh:mm tt}</td></tr>
+              <tr><td class=l>From</td><td class=b>{E(t.FromStoreName)}</td><td class=l>To</td><td class=b>{E(t.ToStoreName)}</td></tr>
+              <tr><td class=l>Indent</td><td>{E(t.IndentNo ?? "-")}</td><td></td><td></td></tr>
+            </table>
+            <table class="items" style="margin-top:8px">
+              <tr><th style="width:4%">#</th><th>Item</th><th style="width:13%">Batch</th><th style="width:8%">Exp</th><th style="width:10%">Qty</th><th style="width:14%">Value (cost)</th></tr>
+              {rows}
+              <tr class=b><td colspan=5 class=r>Total value</td><td class=r>{M(t.TotalValue)}</td></tr>
+            </table>
+            {(string.IsNullOrEmpty(t.Remarks) ? "" : $"<div>Remarks: {E(t.Remarks)}</div>")}
+            {Signatures($"Issued by: {E(await FullName(t.CreatedBy))}", "Received by (name &amp; sign)")}
+            """;
+        return Page("STN " + t.TransferNo, body);
     }
 
     /// <summary>Staff full name for a username (falls back to the username).</summary>
