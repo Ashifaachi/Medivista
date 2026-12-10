@@ -118,6 +118,9 @@ public class PrintController : ControllerBase
     [HttpGet("grn/{id:int}"), Authorize(Policy = Policies.Inventory)]
     public async Task<ContentResult> Grn(int id) => Html(await _print.GrnAsync(id));
 
+    [HttpGet("purchase-return/{id:int}"), Authorize(Policy = Policies.Inventory)]
+    public async Task<ContentResult> PurchaseReturn(int id) => Html(await _print.PurchaseReturnAsync(id));
+
     [HttpGet("transfer/{id:int}"), Authorize(Policy = Policies.StockView)]
     public async Task<ContentResult> Transfer(int id) => Html(await _print.TransferAsync(id));
 

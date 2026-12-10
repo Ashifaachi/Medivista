@@ -196,3 +196,21 @@ public class PharmacyReportsController : ControllerBase
     public Task<List<ScheduleRegisterRow>> ScheduleRegister(DateOnly? from, DateOnly? to, DrugSchedule? schedule) =>
         _ph.ScheduleRegisterAsync(from ?? _clock.Today, to ?? from ?? _clock.Today, schedule);
 }
+
+[ApiController, Route("api/purchase-returns"), Authorize(Policy = Policies.Inventory)]
+public class PurchaseReturnsController : ControllerBase
+{
+    private readonly InventoryService _svc;
+    private readonly IClock _clock;
+    public PurchaseReturnsController(InventoryService svc, IClock clock) { _svc = svc; _clock = clock; }
+
+    [HttpGet]
+    public Task<List<PurchaseReturnDto>> List(DateOnly? from, DateOnly? to) =>
+        _svc.ListPurchaseReturnsAsync(from ?? _clock.Today.AddDays(-30), to ?? _clock.Today);
+
+    [HttpGet("{id:int}")]
+    public Task<PurchaseReturnDto> Get(int id) => _svc.GetPurchaseReturnAsync(id);
+
+    [HttpPost]
+    public Task<PurchaseReturnDto> Create(PurchaseReturnRequest r) => _svc.ReturnToVendorAsync(r);
+}

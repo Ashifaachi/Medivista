@@ -105,6 +105,38 @@ public class PrintService
         return Page("GRN " + g.GrnNo, body);
     }
 
+    public async Task<string> PurchaseReturnAsync(int id)
+    {
+        var r = await _stock.GetPurchaseReturnAsync(id);
+        var h = await Hospital();
+        var rows = string.Join("", r.Items.Select((i, n) =>
+            $"<tr><td class=c>{n + 1}</td><td>{E(i.DrugName)}</td><td>{E(i.BatchNo)}</td><td class=c>{i.ExpiryDate:MM/yy}</td>" +
+            $"<td class=r>{i.Quantity:0.##}</td><td class=r>{M(i.Rate)}</td><td class=r>{M(i.TaxableAmount)}</td>" +
+            $"<td class=r>{M(i.GstAmount)} <small>({i.GstPercent:0.##}%)</small></td></tr>"));
+        var body = $"""
+            {Header(h)}
+            <h2>DEBIT NOTE — PURCHASE RETURN</h2>
+            <table class="info">
+              <tr><td class=l>Return No</td><td class=b>{E(r.ReturnNo)}</td><td class=l>Date</td><td>{r.ReturnedAt:dd-MM-yyyy hh:mm tt}</td></tr>
+              <tr><td class=l>Vendor</td><td rowspan=2>{await VendorBlock(r.VendorId)}</td><td class=l>From store</td><td>{E(r.StoreName)}</td></tr>
+              <tr><td></td><td class=l>Reason</td><td>{E(r.Reason)}</td></tr>
+            </table>
+            <table class="items" style="margin-top:8px">
+              <tr><th style="width:4%">#</th><th>Item</th><th style="width:12%">Batch</th><th style="width:7%">Exp</th><th style="width:9%">Qty</th><th style="width:10%">Rate</th><th style="width:12%">Taxable</th><th style="width:14%">GST</th></tr>
+              {rows}
+            </table>
+            <table class="tot" style="width:40%;margin-left:auto;margin-top:6px">
+              <tr><td>Taxable value</td><td class=r>{M(r.TaxableAmount)}</td></tr>
+              <tr><td>GST</td><td class=r>{M(r.GstAmount)}</td></tr>
+              <tr class=b style="border-top:1px solid #333"><td>Amount to be credited</td><td class=r>{M(r.TotalAmount)}</td></tr>
+            </table>
+            <div><b>Amount in words:</b> {E(AmountInWords.Rupees(r.TotalAmount))}</div>
+            <div class=foot>Please issue a credit note for the above amount against our account.</div>
+            {Signatures($"Returned by: {E(await FullName(r.CreatedBy))}", "Received by (vendor)", "Authorised Signatory")}
+            """;
+        return Page("Debit note " + r.ReturnNo, body);
+    }
+
     public async Task<string> TransferAsync(int id)
     {
         var t = await _stock.GetTransferAsync(id);

@@ -154,6 +154,44 @@ public partial class InventoryViewModel : ViewModelBase
                         $"value ₹ {rows.Sum(r => r.Quantity * r.PurchaseRate):#,##0.00}";
     }
 
+    /// <summary>Sends the selected batch (or part of it) back to its vendor and offers to print the debit note.</summary>
+    [RelayCommand]
+    private async Task ReturnToVendor()
+    {
+        var b = SelectedExpiring;
+        if (b == null) { Error = "Select a batch."; return; }
+        var vendor = Vendors.FirstOrDefault(v => v.Id == b.VendorId);
+        if (vendor == null)
+        {
+            var code = await Dialogs.PromptAsync("Return to vendor", $"The vendor of batch {b.BatchNo} is not recorded (opening stock).\nEnter the vendor code:");
+            if (code == null) return;
+            vendor = Vendors.FirstOrDefault(v => v.Code.Equals(code.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (vendor == null) { Error = $"No vendor with code '{code.Trim()}'."; return; }
+        }
+        var qtyText = await Dialogs.PromptAsync("Return to vendor",
+            $"{b.DrugName}, batch {b.BatchNo} (exp {b.ExpiryText}) in {b.StoreName}: {b.Quantity:0.###} {b.Unit} in stock.\nQuantity to return to {vendor.Name}:",
+            b.Quantity.ToString("0.###"));
+        if (qtyText == null) return;
+        if (!decimal.TryParse(qtyText, out var qty) || qty <= 0) { Error = "Enter a valid quantity."; return; }
+        var reason = await Dialogs.PromptAsync("Return to vendor", "Reason (printed on the debit note):", b.IsExpired ? "Expired stock" : "Short expiry");
+        if (reason == null) return;
+        PurchaseReturnDto? ret = null;
+        if (await RunAsync(async () =>
+            {
+                ret = await Api.PostAsync<PurchaseReturnDto>("api/purchase-returns", new PurchaseReturnRequest
+                {
+                    VendorId = vendor.Id, StoreId = b.StoreId, Reason = reason,
+                    Items = { new PurchaseReturnLineInput { DrugBatchId = b.Id, Quantity = qty } }
+                });
+                await LoadExpiry();
+            }))
+        {
+            Info = $"Debit note {ret!.ReturnNo}: ₹ {ret.TotalAmount:#,##0.00} due from {ret.VendorName}.";
+            if (await Dialogs.ConfirmAsync("Debit note", $"Print debit note {ret.ReturnNo} to send with the goods?", "Print"))
+                await RunAsync(() => Api.OpenPrintAsync($"api/print/purchase-return/{ret.Id}", "DebitNote" + ret.ReturnNo));
+        }
+    }
+
     [RelayCommand]
     private async Task WriteOffExpired()
     {

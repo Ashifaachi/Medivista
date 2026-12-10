@@ -48,6 +48,8 @@ public class StockBatchDto
     public decimal GstPercent { get; set; }
     public decimal Quantity { get; set; }
     public int DaysToExpiry { get; set; }
+    /// <summary>The vendor the batch was bought from, if known.</summary>
+    public int? VendorId { get; set; }
     public bool IsExpired => DaysToExpiry < 0;
     public string ExpiryText => ExpiryDate.ToString("MM/yyyy");
 }
@@ -416,6 +418,8 @@ public class PurchaseRegisterRow
 public class PurchaseRegister
 {
     public List<PurchaseRegisterRow> Rows { get; set; } = new();
+    /// <summary>Debit notes (stock returned to vendors) in the period; Taxable / Gst / Total are the amounts sent back.</summary>
+    public List<PurchaseRegisterRow> Returns { get; set; } = new();
     /// <summary>Input GST by rate.</summary>
     public List<GstRateRow> ByGst { get; set; } = new();
 }
@@ -430,4 +434,50 @@ public class StockValuationRow
     /// <summary>At purchase rate, without GST.</summary>
     public decimal CostValue { get; set; }
     public decimal MrpValue { get; set; }
+}
+
+// ---------- Purchase returns (debit notes) ----------
+
+public class PurchaseReturnRequest
+{
+    public int VendorId { get; set; }
+    public int StoreId { get; set; }
+    public string Reason { get; set; } = "";
+    public List<PurchaseReturnLineInput> Items { get; set; } = new();
+}
+
+public class PurchaseReturnLineInput
+{
+    public int DrugBatchId { get; set; }
+    public decimal Quantity { get; set; }
+}
+
+public class PurchaseReturnItemDto
+{
+    public int DrugBatchId { get; set; }
+    public string DrugName { get; set; } = "";
+    public string BatchNo { get; set; } = "";
+    public DateOnly ExpiryDate { get; set; }
+    public decimal Quantity { get; set; }
+    public decimal Rate { get; set; }
+    public decimal GstPercent { get; set; }
+    public decimal TaxableAmount { get; set; }
+    public decimal GstAmount { get; set; }
+}
+
+public class PurchaseReturnDto
+{
+    public int Id { get; set; }
+    public string ReturnNo { get; set; } = "";
+    public int VendorId { get; set; }
+    public string VendorName { get; set; } = "";
+    public int StoreId { get; set; }
+    public string StoreName { get; set; } = "";
+    public DateTime ReturnedAt { get; set; }
+    public string Reason { get; set; } = "";
+    public decimal TaxableAmount { get; set; }
+    public decimal GstAmount { get; set; }
+    public decimal TotalAmount { get; set; }
+    public string? CreatedBy { get; set; }
+    public List<PurchaseReturnItemDto> Items { get; set; } = new();
 }

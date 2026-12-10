@@ -694,6 +694,35 @@ public class IndentItem
 }
 
 /// <summary>Stock correction after physical count, damage, breakage or expiry write-off.</summary>
+/// <summary>Stock sent back to the vendor (expired, damaged, short-expiry, wrong supply); the debit note.</summary>
+public class PurchaseReturn : Entity
+{
+    [MaxLength(30)] public string ReturnNo { get; set; } = "";
+    public int VendorId { get; set; }
+    public Vendor Vendor { get; set; } = null!;
+    public int StoreId { get; set; }
+    public Store Store { get; set; } = null!;
+    public DateTime ReturnedAt { get; set; }
+    [MaxLength(300)] public string Reason { get; set; } = "";
+    public decimal TaxableAmount { get; set; }
+    public decimal GstAmount { get; set; }
+    public decimal TotalAmount { get; set; }
+    public List<PurchaseReturnItem> Items { get; set; } = new();
+}
+
+public class PurchaseReturnItem
+{
+    public int Id { get; set; }
+    public int PurchaseReturnId { get; set; }
+    public int DrugBatchId { get; set; }
+    public DrugBatch DrugBatch { get; set; } = null!;
+    public decimal Quantity { get; set; }
+    public decimal Rate { get; set; }
+    public decimal GstPercent { get; set; }
+    public decimal TaxableAmount { get; set; }
+    public decimal GstAmount { get; set; }
+}
+
 public class StockAdjustment : Entity
 {
     [MaxLength(30)] public string AdjustmentNo { get; set; } = "";

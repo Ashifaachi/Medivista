@@ -27,7 +27,8 @@ public partial class PharmacyReportsViewModel : ViewModelBase
     public string SalesSummary => Sales == null ? "" :
         $"{Sales.Bills} bill{(Sales.Bills == 1 ? "" : "s")}   ·   Sales ₹ {Sales.Sales:#,##0.00}   ·   Returns ₹ {Sales.Returns:#,##0.00}   ·   Net ₹ {Sales.NetSales:#,##0.00}   ·   GST ₹ {Sales.ByGst.Sum(g => g.NetTax):#,##0.00}";
     public string PurchaseSummary => Purchases == null ? "" :
-        $"{Purchases.Rows.Count} invoices   ·   Taxable ₹ {Purchases.Rows.Sum(r => r.Taxable):#,##0.00}   ·   Input GST ₹ {Purchases.Rows.Sum(r => r.Gst):#,##0.00}   ·   Total ₹ {Purchases.Rows.Sum(r => r.Total):#,##0.00}";
+        $"{Purchases.Rows.Count} invoices   ·   Taxable ₹ {Purchases.Rows.Sum(r => r.Taxable):#,##0.00}   ·   Input GST ₹ {Purchases.Rows.Sum(r => r.Gst):#,##0.00}   ·   Total ₹ {Purchases.Rows.Sum(r => r.Total):#,##0.00}" +
+        (Purchases.Returns.Count == 0 ? "" : $"   ·   Returned to vendors ₹ {Purchases.Returns.Sum(r => r.Total):#,##0.00} ({Purchases.Returns.Count} debit notes)");
     public string StockSummary =>
         $"{StockValue.Count} items   ·   Cost value ₹ {StockValue.Sum(r => r.CostValue):#,##0.00}   ·   MRP value ₹ {StockValue.Sum(r => r.MrpValue):#,##0.00}" +
         (StockValue.Any(r => r.ExpiredQuantity > 0) ? $"   ·   {StockValue.Count(r => r.ExpiredQuantity > 0)} items have expired stock" : "");
@@ -98,6 +99,14 @@ public partial class PharmacyReportsViewModel : ViewModelBase
                 foreach (var r in Purchases?.Rows ?? new())
                     sb.AppendLine(string.Join(",", Q(r.GrnNo), Q(r.ReceivedAt.ToString("dd-MM-yyyy")), Q(r.InvoiceNo), Q(r.InvoiceDate.ToString("dd-MM-yyyy")),
                         Q(r.VendorName), Q(r.VendorGstin), Q(r.StoreName), r.Taxable, r.Gst, r.Total));
+                if (Purchases?.Returns.Count > 0)
+                {
+                    sb.AppendLine();
+                    sb.AppendLine("Debit note,Date,Reason,,Vendor,GSTIN,Store,Taxable,GST,Total");
+                    foreach (var r in Purchases.Returns)
+                        sb.AppendLine(string.Join(",", Q(r.GrnNo), Q(r.ReceivedAt.ToString("dd-MM-yyyy")), Q(r.InvoiceNo), "", Q(r.VendorName), Q(r.VendorGstin),
+                            Q(r.StoreName), -r.Taxable, -r.Gst, -r.Total));
+                }
                 break;
             case 2:
                 name = "StockValuation";

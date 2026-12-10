@@ -211,6 +211,45 @@ public class PharmacyTests
         await acct.GetAsync($"/api/pharmacy-reports/sales?from={Today:yyyy-MM-dd}&to={Today.AddDays(-1):yyyy-MM-dd}").Fails();
     }
 
+    [Fact]
+    public async Task Stock_goes_back_to_the_vendor_on_a_debit_note()
+    {
+        var drug = await NewDrug();
+        var store = await _app.LoginAsync("store");
+        var central = (await Stores(store))["CSTORE"].Id;
+        await Receive(central, Line(drug.Id, "PRT" + Next(), 4, 20, rate: 10, mrp: 15));
+        var batch = (await store.GetAsync($"/api/stock/batches?storeId={central}&drugId={drug.Id}").Ok<List<StockBatchDto>>()).Single();
+        Assert.Equal(1, batch.VendorId);
+
+        var req = new PurchaseReturnRequest
+        {
+            VendorId = 2, StoreId = central, Reason = "Short expiry, vendor agreed to take back",
+            Items = { new PurchaseReturnLineInput { DrugBatchId = batch.Id, Quantity = 5 } }
+        };
+        Assert.Contains("another vendor", await store.Post("/api/purchase-returns", req).Fails());
+        req.VendorId = 1;
+        req.Items[0].Quantity = 25;
+        Assert.Contains("Only 20", await store.Post("/api/purchase-returns", req).Fails());
+        req.Items[0].Quantity = 5;
+        var nurse = await _app.LoginAsync("nurse");
+        await nurse.Post("/api/purchase-returns", req).Fails(HttpStatusCode.Forbidden);
+
+        var ret = await store.Post("/api/purchase-returns", req).Ok<PurchaseReturnDto>();
+        Assert.StartsWith("PRT", ret.ReturnNo);
+        Assert.Equal(50m, ret.TaxableAmount);
+        Assert.Equal(6m, ret.GstAmount);
+        Assert.Equal(56m, ret.TotalAmount);
+        var after = (await store.GetAsync($"/api/stock/batches?storeId={central}&drugId={drug.Id}").Ok<List<StockBatchDto>>()).Single();
+        Assert.Equal(15m, after.Quantity);
+        var moves = await store.GetAsync($"/api/stock/movements?batchId={batch.Id}").Ok<List<StockMovementDto>>();
+        Assert.Contains(moves, m => m.Type == StockMovementType.PurchaseReturn && m.Quantity == -5);
+
+        var mgr = await _app.LoginAsync("manager");
+        var register = await mgr.GetAsync($"/api/pharmacy-reports/purchases?from={Today:yyyy-MM-dd}&to={Today:yyyy-MM-dd}").Ok<PurchaseRegister>();
+        Assert.Contains(register.Returns, r => r.GrnNo == ret.ReturnNo && r.Total == 56m);
+        Assert.Contains("DEBIT NOTE", await (await store.GetAsync($"/api/print/purchase-return/{ret.Id}")).EnsureSuccessStatusCode().Content.ReadAsStringAsync());
+    }
+
     private static DateOnly StockLedgerMonthEnd(DateOnly d) => StockLedger.MonthEnd(d);
 
     [Fact]

@@ -189,6 +189,76 @@ public class InventoryService
         return (await GetBatchesAsync(null, null, includeEmpty: true)).First(b => b.Id == batch.Id);
     });
 
+    // ================================================================ purchase returns
+
+    private IQueryable<PurchaseReturn> ReturnQuery() => _db.PurchaseReturns
+        .Include(r => r.Vendor).Include(r => r.Store).Include(r => r.Items).ThenInclude(i => i.DrugBatch).ThenInclude(b => b.Drug);
+
+    public async Task<PurchaseReturnDto> GetPurchaseReturnAsync(int id) =>
+        ToDto(await ReturnQuery().AsNoTracking().FirstOrDefaultAsync(r => r.Id == id) ?? throw new NotFoundException("Purchase return"));
+
+    public async Task<List<PurchaseReturnDto>> ListPurchaseReturnsAsync(DateOnly from, DateOnly to)
+    {
+        var f = _clock.ToUtc(from.ToDateTime(TimeOnly.MinValue));
+        var t = _clock.ToUtc(to.AddDays(1).ToDateTime(TimeOnly.MinValue));
+        return (await ReturnQuery().AsNoTracking().Where(r => r.ReturnedAt >= f && r.ReturnedAt < t)
+            .OrderByDescending(r => r.Id).ToListAsync()).Select(ToDto).ToList();
+    }
+
+    /// <summary>Sends stock back to the vendor at the purchase rate; the vendor owes the amount (debit note).</summary>
+    public Task<PurchaseReturnDto> ReturnToVendorAsync(PurchaseReturnRequest r) => _db.InTransactionAsync(async () =>
+    {
+        if (string.IsNullOrWhiteSpace(r.Reason)) throw new BusinessException("Enter the reason for returning the stock.");
+        var vendor = await _db.Vendors.FindAsync(r.VendorId) ?? throw new NotFoundException("Vendor");
+        var store = await _db.Stores.FindAsync(r.StoreId) ?? throw new NotFoundException("Store");
+        var lines = r.Items.Where(i => i.Quantity > 0).ToList();
+        if (lines.Count == 0) throw new BusinessException("Enter the quantity to return.");
+        if (lines.GroupBy(i => i.DrugBatchId).Any(g => g.Count() > 1)) throw new BusinessException("A batch is listed twice. Combine the quantities.");
+
+        var no = await NextNoAsync("PRT");
+        var ret = new PurchaseReturn { ReturnNo = no, VendorId = vendor.Id, StoreId = store.Id, ReturnedAt = _clock.UtcNow, Reason = r.Reason.Trim() };
+        foreach (var l in lines)
+        {
+            var batch = await _db.DrugBatches
+                .FromSqlInterpolated($"SELECT *, xmin FROM \"DrugBatches\" WHERE \"Id\" = {l.DrugBatchId} FOR UPDATE")
+                .FirstOrDefaultAsync() ?? throw new NotFoundException("Batch");
+            await _db.Entry(batch).Reference(b => b.Drug).LoadAsync();
+            if (batch.StoreId != store.Id) throw new BusinessException($"Batch {batch.BatchNo} is not in {store.Name}.");
+            if (batch.VendorId is { } bv && bv != vendor.Id)
+                throw new BusinessException($"Batch {batch.BatchNo} of '{batch.Drug.Name}' was bought from another vendor.");
+            if (l.Quantity > batch.Quantity)
+                throw new BusinessException($"Only {batch.Quantity:0.###} of '{batch.Drug.Name}' batch {batch.BatchNo} is in stock.");
+            _ledger.Move(batch, StockMovementType.PurchaseReturn, -l.Quantity, no, ret.Reason);
+            var taxable = Money.R(l.Quantity * batch.PurchaseRate);
+            var gst = Money.R(taxable * batch.GstPercent / 100);
+            ret.Items.Add(new PurchaseReturnItem
+            {
+                DrugBatch = batch, Quantity = l.Quantity, Rate = batch.PurchaseRate, GstPercent = batch.GstPercent,
+                TaxableAmount = taxable, GstAmount = gst
+            });
+        }
+        ret.TaxableAmount = ret.Items.Sum(i => i.TaxableAmount);
+        ret.GstAmount = ret.Items.Sum(i => i.GstAmount);
+        ret.TotalAmount = ret.TaxableAmount + ret.GstAmount;
+        _db.PurchaseReturns.Add(ret);
+        _audit.Log("PurchaseReturn", "Vendor", vendor.Id, $"{no} ₹{ret.TotalAmount}: {ret.Reason}");
+        await _db.SaveChangesAsync();
+        return await GetPurchaseReturnAsync(ret.Id);
+    });
+
+    private PurchaseReturnDto ToDto(PurchaseReturn r) => new()
+    {
+        Id = r.Id, ReturnNo = r.ReturnNo, VendorId = r.VendorId, VendorName = r.Vendor?.Name ?? "", StoreId = r.StoreId,
+        StoreName = r.Store?.Name ?? "", ReturnedAt = _clock.ToLocal(r.ReturnedAt), Reason = r.Reason,
+        TaxableAmount = r.TaxableAmount, GstAmount = r.GstAmount, TotalAmount = r.TotalAmount, CreatedBy = r.CreatedBy,
+        Items = r.Items.Select(i => new PurchaseReturnItemDto
+        {
+            DrugBatchId = i.DrugBatchId, DrugName = i.DrugBatch?.Drug?.Name ?? "", BatchNo = i.DrugBatch?.BatchNo ?? "",
+            ExpiryDate = i.DrugBatch?.ExpiryDate ?? default, Quantity = i.Quantity, Rate = i.Rate, GstPercent = i.GstPercent,
+            TaxableAmount = i.TaxableAmount, GstAmount = i.GstAmount
+        }).ToList()
+    };
+
     // ================================================================ purchase orders
 
     private IQueryable<PurchaseOrder> PoQuery() => _db.PurchaseOrders
@@ -543,7 +613,7 @@ public class InventoryService
         Id = b.Id, StoreId = b.StoreId, StoreName = b.Store?.Name ?? "", DrugId = b.DrugId, DrugName = b.Drug?.Name ?? "",
         GenericName = b.Drug?.GenericName, Unit = b.Drug?.Unit ?? "", Schedule = b.Drug?.Schedule ?? DrugSchedule.None,
         BatchNo = b.BatchNo, ExpiryDate = b.ExpiryDate, PurchaseRate = b.PurchaseRate, Mrp = b.Mrp, GstPercent = b.GstPercent,
-        Quantity = b.Quantity, DaysToExpiry = b.ExpiryDate.DayNumber - _clock.Today.DayNumber
+        Quantity = b.Quantity, DaysToExpiry = b.ExpiryDate.DayNumber - _clock.Today.DayNumber, VendorId = b.VendorId
     };
 
     private static PurchaseOrderDto ToDto(PurchaseOrder p) => new()

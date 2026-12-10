@@ -85,7 +85,10 @@
             <TextBlock Text="Expiring within (days)" VerticalAlignment="Center" />
             <ComboBox Grid.Column="2" ItemsSource="{x:Static vm:InventoryViewModel.ExpiryWindows}" SelectedItem="{Binding ExpiryDays}" HorizontalAlignment="Stretch" />
             <Button Grid.Column="4" Content="Refresh" Command="{Binding RefreshExpiryCommand}" />
-            <Button Grid.Column="6" Content="Write off expired batch" Command="{Binding WriteOffExpiredCommand}" IsVisible="{Binding CanApprove}" />
+            <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="8">
+              <Button Content="Return to vendor…" Command="{Binding ReturnToVendorCommand}" />
+              <Button Content="Write off expired batch" Command="{Binding WriteOffExpiredCommand}" IsVisible="{Binding CanApprove}" />
+            </StackPanel>
           </Grid>
           <TextBlock DockPanel.Dock="Bottom" Classes="muted" Margin="4,6,0,0" Text="{Binding ExpirySummary}" />
           <Border Classes="card" Padding="8">

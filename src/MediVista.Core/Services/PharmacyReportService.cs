@@ -86,17 +86,31 @@ public class PharmacyReportService
         var grns = await _db.Grns.AsNoTracking().Include(g => g.Vendor).Include(g => g.Store).Include(g => g.Items)
             .Where(g => g.ReceivedAt >= f && g.ReceivedAt < t && (vendorId == null || g.VendorId == vendorId))
             .OrderBy(g => g.ReceivedAt).ToListAsync();
+        var returns = await _db.PurchaseReturns.AsNoTracking().Include(r => r.Vendor).Include(r => r.Store).Include(r => r.Items)
+            .Where(r => r.ReturnedAt >= f && r.ReturnedAt < t && (vendorId == null || r.VendorId == vendorId))
+            .OrderBy(r => r.ReturnedAt).ToListAsync();
+        var byGst = grns.SelectMany(g => g.Items).GroupBy(i => i.GstPercent)
+            .ToDictionary(x => x.Key, x => new GstRateRow { GstPercent = x.Key, SalesTaxable = x.Sum(i => i.TaxableAmount), SalesTax = x.Sum(i => i.GstAmount) });
+        foreach (var i in returns.SelectMany(r => r.Items))
+        {
+            if (!byGst.TryGetValue(i.GstPercent, out var row)) byGst[i.GstPercent] = row = new GstRateRow { GstPercent = i.GstPercent };
+            row.ReturnTaxable += i.TaxableAmount; row.ReturnTax += i.GstAmount;
+        }
         return new PurchaseRegister
         {
+            Returns = returns.Select(r => new PurchaseRegisterRow
+            {
+                GrnNo = r.ReturnNo, ReceivedAt = _clock.ToLocal(r.ReturnedAt), InvoiceNo = r.Reason, InvoiceDate = DateOnly.FromDateTime(_clock.ToLocal(r.ReturnedAt)),
+                VendorName = r.Vendor.Name, VendorGstin = r.Vendor.Gstin, StoreName = r.Store.Name,
+                Taxable = r.TaxableAmount, Gst = r.GstAmount, Total = r.TotalAmount
+            }).ToList(),
             Rows = grns.Select(g => new PurchaseRegisterRow
             {
                 GrnNo = g.GrnNo, ReceivedAt = _clock.ToLocal(g.ReceivedAt), InvoiceNo = g.InvoiceNo, InvoiceDate = g.InvoiceDate,
                 VendorName = g.Vendor.Name, VendorGstin = g.Vendor.Gstin, StoreName = g.Store.Name,
                 Taxable = g.TaxableAmount, Gst = g.GstAmount, Total = g.TotalAmount
             }).ToList(),
-            ByGst = grns.SelectMany(g => g.Items).GroupBy(i => i.GstPercent).OrderBy(x => x.Key)
-                .Select(x => new GstRateRow { GstPercent = x.Key, SalesTaxable = x.Sum(i => i.TaxableAmount), SalesTax = x.Sum(i => i.GstAmount) })
-                .ToList()
+            ByGst = byGst.Values.OrderBy(r => r.GstPercent).ToList()
         };
     }
 

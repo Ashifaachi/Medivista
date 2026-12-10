@@ -55,6 +55,7 @@ public class AppDbContext : DbContext
     public DbSet<StockTransfer> StockTransfers => Set<StockTransfer>();
     public DbSet<Indent> Indents => Set<Indent>();
     public DbSet<StockAdjustment> StockAdjustments => Set<StockAdjustment>();
+    public DbSet<PurchaseReturn> PurchaseReturns => Set<PurchaseReturn>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
@@ -180,6 +181,13 @@ public class AppDbContext : DbContext
         m.Entity<Indent>().HasMany(x => x.Items).WithOne().HasForeignKey(x => x.IndentId).OnDelete(DeleteBehavior.Cascade);
         m.Entity<IndentItem>().HasOne(x => x.Drug).WithMany().OnDelete(DeleteBehavior.Restrict);
         m.Entity<StockAdjustment>().HasIndex(x => x.AdjustmentNo).IsUnique();
+        m.Entity<PurchaseReturn>().HasIndex(x => x.ReturnNo).IsUnique();
+        m.Entity<PurchaseReturn>().HasOne(x => x.Vendor).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<PurchaseReturn>().HasOne(x => x.Store).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<PurchaseReturn>().HasMany(x => x.Items).WithOne().HasForeignKey(x => x.PurchaseReturnId).OnDelete(DeleteBehavior.Cascade);
+        m.Entity<PurchaseReturnItem>().HasOne(x => x.DrugBatch).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<PurchaseReturnItem>().Property(x => x.Rate).HasPrecision(14, 4);
+        m.Entity<PurchaseReturnItem>().Property(x => x.Quantity).HasPrecision(14, 3);
         m.Entity<StockAdjustment>().HasOne(x => x.DrugBatch).WithMany().OnDelete(DeleteBehavior.Restrict);
         m.Entity<BillItem>().HasOne(x => x.DrugBatch).WithMany().HasForeignKey(x => x.DrugBatchId).OnDelete(DeleteBehavior.Restrict);
         m.Entity<Bill>().HasIndex(x => x.StoreId);
