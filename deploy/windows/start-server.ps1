@@ -2,6 +2,8 @@
 # Starts MediVista.Api.exe. If the PostgreSQL password is wrong it asks for it
 # (and remembers it, encrypted for this Windows user), or resets it to 'postgres'.
 # Everything shown in this window is also written to start-server.log.
+# -ResetAdmin (used by reset-admin-password.bat) sets the 'admin' login back to Admin@123.
+param([switch]$ResetAdmin)
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $here
@@ -57,6 +59,8 @@ $env:ASPNETCORE_URLS            = "http://0.0.0.0:$port"
 $env:ConnectionStrings__Default = 'Host=localhost;Port=5432;Database=medivista;Username=postgres'
 $env:Jwt__Key                   = (Get-Content $keyFile -Raw).Trim()
 $env:Seed__DemoData             = 'true'
+$env:Seed__ResetAdminPassword   = $(if ($ResetAdmin) { 'true' } else { 'false' })
+if ($ResetAdmin) { Say "  Admin password reset requested: 'admin' will be set back to Admin@123." 'Yellow' }
 $env:Swagger__Enabled           = 'true'
 # Keep the window readable: only warnings, plus the 'Now listening / Application started' lines.
 $env:Logging__LogLevel__Default = 'Warning'

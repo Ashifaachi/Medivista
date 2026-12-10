@@ -48,5 +48,15 @@ public partial class LoginViewModel : ViewModelBase
             Password = "";
             LoggedIn?.Invoke();
         }
+        else if (Error?.Contains("Wrong username or password") == true)
+        {
+            var hints = new List<string>();
+            if (Password != Password.Trim()) hints.Add("the password has a space at the start or end");
+            var upper = Password.Count(char.IsUpper); var lower = Password.Count(char.IsLower);
+            if (upper >= 2 && upper > lower) hints.Add("most letters are CAPITAL - is Caps Lock on?");
+            Error += hints.Count > 0
+                ? "\nCheck: " + string.Join("; ", hints) + "."
+                : "\nTick 'Show password' to see what you typed. Forgot the admin password? Run reset-admin-password.bat in the MediVista-Server folder.";
+        }
     }
 }

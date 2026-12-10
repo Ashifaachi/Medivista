@@ -9,6 +9,24 @@ public static partial class DataSeeder
     public static string Hash(string password) => BCrypt.Net.BCrypt.HashPassword(password, 11);
 
     /// <summary>Always-needed data: settings, admin login, patient categories. Safe to run every start.</summary>
+    /// <summary>
+    /// Emergency recovery: sets the 'admin' login back to the given password, unlocks it and asks for a new
+    /// password at the next login. Runs only when the server is started with Seed:ResetAdminPassword=true.
+    /// </summary>
+    public static async Task<bool> ResetAdminPasswordAsync(AppDbContext db, string password)
+    {
+        var admin = await db.Users.FirstOrDefaultAsync(u => u.Username == "admin");
+        if (admin == null) return false;
+        admin.PasswordHash = Hash(password);
+        admin.IsActive = true;
+        admin.MustChangePassword = true;
+        admin.FailedLoginCount = 0;
+        admin.LockoutUntil = null;
+        db.AuditLogs.Add(new AuditLog { Timestamp = DateTime.UtcNow, Username = "system", Action = "ResetAdminPassword", Entity = "User", EntityId = admin.Id.ToString() });
+        await db.SaveChangesAsync();
+        return true;
+    }
+
     public static async Task SeedEssentialsAsync(AppDbContext db, string adminPassword)
     {
         if (!await db.HospitalSettings.AnyAsync())

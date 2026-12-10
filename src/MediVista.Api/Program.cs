@@ -136,6 +136,13 @@ if (cfg.GetValue("Database:AutoMigrate", true))
         return;
     }
     await DataSeeder.SeedEssentialsAsync(db, cfg["Seed:AdminPassword"] ?? "Admin@123");
+    if (cfg.GetValue("Seed:ResetAdminPassword", false) && await DataSeeder.ResetAdminPasswordAsync(db, cfg["Seed:AdminPassword"] ?? "Admin@123"))
+    {
+        Console.WriteLine();
+        Console.WriteLine("  The 'admin' password has been reset to: Admin@123  (account unlocked).");
+        Console.WriteLine("  Log in with  admin / Admin@123  and set a new password.");
+        Console.WriteLine();
+    }
     if (cfg.GetValue("Seed:DemoData", false))
     {
         await DataSeeder.SeedDemoAsync(db);

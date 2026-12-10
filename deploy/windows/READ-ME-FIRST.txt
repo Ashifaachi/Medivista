@@ -37,6 +37,9 @@ STEP 3 - Start the app
     (server.txt already says http://localhost:5080)
   * Login:  admin / Admin@123   (9 characters, capital A; you will be asked
     to set a new password). After 5 wrong tries the login locks for 15 minutes.
+    Forgot the admin password (or it is locked)? Close the server window and
+    double-click reset-admin-password.bat - admin becomes Admin@123 again.
+    Other users and all data are not touched.
     Demo staff logins (password Demo@123):
       reception, nurse, cashier, manager, accounts, dr.anil, dr.fathima,
       lab, lab2 (laboratory), radiology (radiographer)

@@ -22,6 +22,7 @@
       <TextBox Text="{Binding Username}" Watermark="username" Name="UserBox" />
       <TextBlock Classes="label" Text="Password" />
       <TextBox Text="{Binding Password}" PasswordChar="●" Watermark="password" Name="PassBox" />
+      <CheckBox Content="Show password" IsChecked="{Binding #PassBox.RevealPassword}" FontSize="12" />
       <Button Classes="primary" Content="Login" Command="{Binding LoginCommand}" IsDefault="True"
               HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" IsEnabled="{Binding !IsBusy}" Margin="0,8,0,0" />
       <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
