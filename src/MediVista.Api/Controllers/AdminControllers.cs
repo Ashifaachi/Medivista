@@ -165,7 +165,7 @@ public class SettingsController : ControllerBase
         return new HospitalSettingDto
         {
             Name = s.Name, Tagline = s.Tagline, Address = s.Address, Phone = s.Phone, Email = s.Email, Website = s.Website,
-            Gstin = s.Gstin, RegistrationNo = s.RegistrationNo, UhidPrefix = s.UhidPrefix, ReceiptFooter = s.ReceiptFooter
+            Gstin = s.Gstin, RegistrationNo = s.RegistrationNo, DrugLicenseNo = s.DrugLicenseNo, UhidPrefix = s.UhidPrefix, ReceiptFooter = s.ReceiptFooter
         };
     }
 
@@ -177,7 +177,7 @@ public class SettingsController : ControllerBase
             throw new BusinessException("UHID prefix must be 1-6 letters/numbers.");
         var s = await _db.HospitalSettings.FirstAsync();
         s.Name = d.Name.Trim(); s.Tagline = d.Tagline; s.Address = d.Address; s.Phone = d.Phone; s.Email = d.Email;
-        s.Website = d.Website; s.Gstin = d.Gstin; s.RegistrationNo = d.RegistrationNo;
+        s.Website = d.Website; s.Gstin = d.Gstin; s.RegistrationNo = d.RegistrationNo; s.DrugLicenseNo = string.IsNullOrWhiteSpace(d.DrugLicenseNo) ? null : d.DrugLicenseNo.Trim();
         s.UhidPrefix = d.UhidPrefix.ToUpper(); s.ReceiptFooter = d.ReceiptFooter;
         _audit.Log("Update", "Settings", s.Id);
         await _db.SaveChangesAsync();

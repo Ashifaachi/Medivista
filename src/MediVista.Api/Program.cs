@@ -39,6 +39,7 @@ builder.Services.AddScoped<EmrService>();
 builder.Services.AddScoped<StockLedger>();
 builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<PharmacyService>();
+builder.Services.AddScoped<PharmacyReportService>();
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<PrintService>();
 

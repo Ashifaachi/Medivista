@@ -393,6 +393,7 @@
               <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Hospital registration no." /><TextBox Text="{Binding Settings.RegistrationNo}" /></StackPanel>
               <StackPanel Grid.Column="4"><TextBlock Classes="label" Text="UHID prefix" /><TextBox Text="{Binding Settings.UhidPrefix}" MaxLength="6" /></StackPanel>
             </Grid>
+            <TextBlock Classes="label" Text="Drug licence no. (Form 20 / 21 — printed on pharmacy bills)" /><TextBox Text="{Binding Settings.DrugLicenseNo}" />
             <TextBlock Classes="label" Text="Footer on bills" /><TextBox Text="{Binding Settings.ReceiptFooter}" />
             <Button Classes="primary" Content="Save hospital details" Command="{Binding SaveSettingsCommand}" HorizontalAlignment="Right" />
           </StackPanel>

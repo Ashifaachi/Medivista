@@ -22,6 +22,8 @@ public class HospitalSetting : Entity
     [MaxLength(120)] public string? Website { get; set; }
     [MaxLength(20)] public string? Gstin { get; set; }
     [MaxLength(60)] public string? RegistrationNo { get; set; }
+    /// <summary>Retail drug licence numbers (Form 20/21), printed on pharmacy bills.</summary>
+    [MaxLength(120)] public string? DrugLicenseNo { get; set; }
     [MaxLength(6)] public string UhidPrefix { get; set; } = "MV";
     [MaxLength(500)] public string? ReceiptFooter { get; set; }
 }

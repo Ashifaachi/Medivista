@@ -1,3 +1,4 @@
+using MediVista.Core.Infrastructure;
 using MediVista.Core.Services;
 using MediVista.Shared;
 using Microsoft.AspNetCore.Authorization;
@@ -170,4 +171,28 @@ public class PharmacyController : ControllerBase
     [HttpGet("schedule-register"), Authorize(Policy = Policies.Pharmacy)]
     public Task<List<ScheduleRegisterRow>> ScheduleRegister(DateOnly from, DateOnly to, DrugSchedule? schedule) =>
         _ph.ScheduleRegisterAsync(from, to, schedule);
+}
+
+[ApiController, Route("api/pharmacy-reports"), Authorize(Policy = Policies.PharmacyReports)]
+public class PharmacyReportsController : ControllerBase
+{
+    private readonly PharmacyReportService _svc;
+    private readonly PharmacyService _ph;
+    private readonly IClock _clock;
+    public PharmacyReportsController(PharmacyReportService svc, PharmacyService ph, IClock clock) { _svc = svc; _ph = ph; _clock = clock; }
+
+    [HttpGet("sales")]
+    public Task<PharmacySalesReport> Sales(DateOnly? from, DateOnly? to, int? storeId) =>
+        _svc.SalesAsync(from ?? _clock.Today, to ?? from ?? _clock.Today, storeId);
+
+    [HttpGet("purchases")]
+    public Task<PurchaseRegister> Purchases(DateOnly? from, DateOnly? to, int? vendorId) =>
+        _svc.PurchaseRegisterAsync(from ?? _clock.Today, to ?? from ?? _clock.Today, vendorId);
+
+    [HttpGet("stock-value")]
+    public Task<List<StockValuationRow>> StockValue(int? storeId) => _svc.StockValuationAsync(storeId);
+
+    [HttpGet("schedule-register")]
+    public Task<List<ScheduleRegisterRow>> ScheduleRegister(DateOnly? from, DateOnly? to, DrugSchedule? schedule) =>
+        _ph.ScheduleRegisterAsync(from ?? _clock.Today, to ?? from ?? _clock.Today, schedule);
 }

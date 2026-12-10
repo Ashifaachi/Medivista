@@ -145,6 +145,60 @@ public class PharmacyTests
         Assert.Equal(30m, bill.NetAmount);
     }
 
+    [Fact]
+    public async Task Pharmacy_reports_sales_gst_purchases_and_stock_value()
+    {
+        var drug = await NewDrug();   // GST 12 %
+        var ph = await _app.LoginAsync("pharmacist");
+        var acct = await _app.LoginAsync("accounts");
+        var pharm = (await Stores(ph))["PHARM"].Id;
+        var day = $"from={Today:yyyy-MM-dd}&to={Today:yyyy-MM-dd}";
+        PharmacySalesReport Sales() => acct.GetAsync($"/api/pharmacy-reports/sales?{day}&storeId={pharm}").Ok<PharmacySalesReport>().Result;
+        PurchaseRegister Purchases() => acct.GetAsync($"/api/pharmacy-reports/purchases?{day}").Ok<PurchaseRegister>().Result;
+        var sales0 = Sales();
+        var purchases0 = Purchases();
+
+        var grn = await Receive(pharm, Line(drug.Id, "RPT" + Next(), 24, 20, rate: 10, mrp: 15));
+        var bill = await ph.Post("/api/pharmacy/sales", new PharmacySaleRequest
+        {
+            PatientId = (await NewPatient()).Id, StoreId = pharm,
+            Items = { new PharmacySaleItemInput { DrugId = drug.Id, Quantity = 10 } }
+        }).Ok<BillDto>();
+        await ph.Post($"/api/pharmacy/sales/{bill.Id}/return", new PharmacyReturnRequest
+        {
+            Reason = "Doctor changed the medicine", Items = { new PharmacyReturnLine { BillItemId = bill.Items[0].Id, Quantity = 4 } }
+        }).Ok<BillDto>();
+
+        var sales = Sales();
+        Assert.Equal(1, sales.Bills - sales0.Bills);
+        Assert.Equal(150m, sales.Sales - sales0.Sales);
+        Assert.Equal(60m, sales.Returns - sales0.Returns);
+        var g12 = sales.ByGst.Single(r => r.GstPercent == 12);
+        var g12before = sales0.ByGst.SingleOrDefault(r => r.GstPercent == 12) ?? new GstRateRow();
+        Assert.Equal(16.07m, g12.SalesTax - g12before.SalesTax);     // 150 × 12/112
+        Assert.Equal(6.43m, g12.ReturnTax - g12before.ReturnTax);    // 60 × 12/112
+        var line = sales.ByDrug.Single(r => r.DrugName.StartsWith(drug.Name));
+        Assert.Equal(10m, line.QuantitySold);
+        Assert.Equal(4m, line.QuantityReturned);
+        Assert.Equal(90m, line.Amount);
+
+        var purchases = Purchases();
+        Assert.Equal(1, purchases.Rows.Count - purchases0.Rows.Count);
+        var row = purchases.Rows.Single(r => r.GrnNo == grn.GrnNo);
+        Assert.Equal(200m, row.Taxable);
+        Assert.Equal(24m, row.Gst);
+
+        var stock = await acct.GetAsync($"/api/pharmacy-reports/stock-value?storeId={pharm}").Ok<List<StockValuationRow>>();
+        var value = stock.Single(r => r.DrugName == drug.Name);
+        Assert.Equal(14m, value.Quantity);   // 20 received − 10 sold + 4 returned
+        Assert.Equal(140m, value.CostValue);
+        Assert.Equal(210m, value.MrpValue);
+
+        var cashier = await _app.LoginAsync("cashier");
+        await cashier.GetAsync($"/api/pharmacy-reports/sales?{day}").Fails(HttpStatusCode.Forbidden);
+        await acct.GetAsync($"/api/pharmacy-reports/sales?from={Today:yyyy-MM-dd}&to={Today.AddDays(-1):yyyy-MM-dd}").Fails();
+    }
+
     private static DateOnly StockLedgerMonthEnd(DateOnly d) => StockLedger.MonthEnd(d);
 
     [Fact]

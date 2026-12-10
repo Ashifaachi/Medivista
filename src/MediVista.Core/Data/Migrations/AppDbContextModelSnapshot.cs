@@ -980,6 +980,10 @@ namespace MediVista.Core.Data.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<string>("DrugLicenseNo")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
                     b.Property<string>("Email")
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");

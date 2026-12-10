@@ -81,6 +81,7 @@ public class HospitalSettingDto
     public string? Website { get; set; }
     public string? Gstin { get; set; }
     public string? RegistrationNo { get; set; }
+    public string? DrugLicenseNo { get; set; }
     public string UhidPrefix { get; set; } = "MV";
     public string? ReceiptFooter { get; set; }
 }

@@ -363,3 +363,71 @@ public class PrescriptionVisitDto
     public bool AlreadySold { get; set; }
     public string Display => $"{VisitDate:dd-MM-yyyy} · Dr. {DoctorName} · {Medicines} medicine(s){(AlreadySold ? " · already sold" : "")}";
 }
+
+// ---------- Pharmacy reports ----------
+
+/// <summary>One GST rate in the pharmacy sales summary (for GSTR-1 / GSTR-3B). Returns are counted on the day they came back.</summary>
+public class GstRateRow
+{
+    public decimal GstPercent { get; set; }
+    public decimal SalesTaxable { get; set; }
+    public decimal SalesTax { get; set; }
+    public decimal ReturnTaxable { get; set; }
+    public decimal ReturnTax { get; set; }
+    public decimal NetTaxable => SalesTaxable - ReturnTaxable;
+    public decimal NetTax => SalesTax - ReturnTax;
+    public decimal NetTotal => NetTaxable + NetTax;
+}
+
+public class DrugSalesRow
+{
+    public string DrugName { get; set; } = "";
+    public decimal QuantitySold { get; set; }
+    public decimal QuantityReturned { get; set; }
+    public decimal Amount { get; set; }
+}
+
+public class PharmacySalesReport
+{
+    public int Bills { get; set; }
+    public decimal Gross { get; set; }
+    public decimal Discount { get; set; }
+    public decimal Sales { get; set; }
+    public decimal Returns { get; set; }
+    public decimal NetSales => Sales - Returns;
+    public List<GstRateRow> ByGst { get; set; } = new();
+    public List<DrugSalesRow> ByDrug { get; set; } = new();
+}
+
+public class PurchaseRegisterRow
+{
+    public string GrnNo { get; set; } = "";
+    public DateTime ReceivedAt { get; set; }
+    public string InvoiceNo { get; set; } = "";
+    public DateOnly InvoiceDate { get; set; }
+    public string VendorName { get; set; } = "";
+    public string? VendorGstin { get; set; }
+    public string StoreName { get; set; } = "";
+    public decimal Taxable { get; set; }
+    public decimal Gst { get; set; }
+    public decimal Total { get; set; }
+}
+
+public class PurchaseRegister
+{
+    public List<PurchaseRegisterRow> Rows { get; set; } = new();
+    /// <summary>Input GST by rate.</summary>
+    public List<GstRateRow> ByGst { get; set; } = new();
+}
+
+public class StockValuationRow
+{
+    public string StoreName { get; set; } = "";
+    public string DrugName { get; set; } = "";
+    public string Unit { get; set; } = "";
+    public decimal Quantity { get; set; }
+    public decimal ExpiredQuantity { get; set; }
+    /// <summary>At purchase rate, without GST.</summary>
+    public decimal CostValue { get; set; }
+    public decimal MrpValue { get; set; }
+}

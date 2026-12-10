@@ -37,7 +37,7 @@ public class PrintService
         return new HospitalSettingDto
         {
             Name = s.Name, Tagline = s.Tagline, Address = s.Address, Phone = s.Phone, Email = s.Email,
-            Gstin = s.Gstin, RegistrationNo = s.RegistrationNo, ReceiptFooter = s.ReceiptFooter, Website = s.Website
+            Gstin = s.Gstin, RegistrationNo = s.RegistrationNo, DrugLicenseNo = s.DrugLicenseNo, ReceiptFooter = s.ReceiptFooter, Website = s.Website
         };
     }
 
@@ -119,6 +119,7 @@ public class PrintService
         var body = $"""
             {Header(h)}
             <h2>{title}</h2>
+            {(medicines && !string.IsNullOrEmpty(h.DrugLicenseNo) ? $"<div class=c style='font-size:11px'>Drug Licence No: {E(h.DrugLicenseNo)}</div>" : "")}
             {(b.Status == BillStatus.Cancelled ? $"<div class=c><span class=stamp>CANCELLED</span><div>{E(b.CancelReason)}</div></div>" : "")}
             <table class="info">
               <tr><td class=l>Bill No</td><td class=b>{E(b.BillNo)}</td><td class=l>Date</td><td>{b.BillDate:dd-MM-yyyy hh:mm tt}</td></tr>
