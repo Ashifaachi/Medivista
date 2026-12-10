@@ -194,6 +194,10 @@ public class PharmacyTests
         Assert.Equal(140m, value.CostValue);
         Assert.Equal(210m, value.MrpValue);
 
+        var dash = await acct.GetAsync("/api/reports/dashboard").Ok<DashboardDto>();
+        Assert.True(dash.PharmacyBillsToday >= 1);
+        Assert.True(dash.PharmacySalesToday >= 90m);
+
         var cashier = await _app.LoginAsync("cashier");
         await cashier.GetAsync($"/api/pharmacy-reports/sales?{day}").Fails(HttpStatusCode.Forbidden);
         await acct.GetAsync($"/api/pharmacy-reports/sales?from={Today:yyyy-MM-dd}&to={Today.AddDays(-1):yyyy-MM-dd}").Fails();

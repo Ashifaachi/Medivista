@@ -116,7 +116,7 @@ async Task Run()
                 }
             tabs!.SelectedIndex = 0; await Settle(300);
         }
-        if (vm.Page is InventoryViewModel or PharmacyViewModel)
+        if (vm.Page is InventoryViewModel or PharmacyViewModel or PharmacyReportsViewModel)
         {
             var tabs = main.GetVisualDescendants().OfType<Avalonia.Controls.TabControl>().FirstOrDefault();
             if (tabs != null)

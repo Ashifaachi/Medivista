@@ -162,6 +162,15 @@ public class DashboardDto
     public decimal CollectionToday { get; set; }
     public decimal RefundsToday { get; set; }
     public decimal OutstandingDues { get; set; }
+    public decimal PharmacySalesToday { get; set; }
+    public int PharmacyBillsToday { get; set; }
+    /// <summary>Batches with stock expiring within 90 days (not yet expired).</summary>
+    public int BatchesNearExpiry { get; set; }
+    public int BatchesExpired { get; set; }
+    /// <summary>Medicines in the pharmacy below their reorder level.</summary>
+    public int BelowReorder { get; set; }
+    public int IndentsPending { get; set; }
+    public int PurchaseOrdersToApprove { get; set; }
     public List<NameValue> VisitsByDepartment { get; set; } = new();
     public List<NameValue> CollectionByMode { get; set; } = new();
 }

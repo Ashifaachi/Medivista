@@ -7,6 +7,7 @@ namespace MediVista.Desktop.ViewModels;
 public partial class DashboardViewModel : ViewModelBase
 {
     [ObservableProperty] private DashboardDto _data = new();
+    public bool ShowStock => Services.Session.Can(MediVista.Shared.Policies.StockView);
     public string Greeting => $"{(DateTime.Now.Hour < 12 ? "Good morning" : DateTime.Now.Hour < 17 ? "Good afternoon" : "Good evening")}, {Services.Session.User?.FullName}";
 
     [RelayCommand]

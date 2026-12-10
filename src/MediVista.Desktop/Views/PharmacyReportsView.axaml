@@ -1,0 +1,131 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediVista.Desktop.ViewModels"
+             xmlns:s="using:MediVista.Shared"
+             xmlns:c="using:MediVista.Desktop.Views.Controls"
+             x:Class="MediVista.Desktop.Views.PharmacyReportsView"
+             x:DataType="vm:PharmacyReportsViewModel">
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="0,0,0,12">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <TextBlock Text="From" VerticalAlignment="Center" />
+        <CalendarDatePicker SelectedDate="{Binding From}" Width="150" />
+        <TextBlock Text="to" VerticalAlignment="Center" />
+        <CalendarDatePicker SelectedDate="{Binding To}" Width="150" />
+        <TextBlock Text="Store" VerticalAlignment="Center" Margin="10,0,0,0" />
+        <ComboBox ItemsSource="{Binding Stores}" SelectedItem="{Binding Store}" Width="200">
+          <ComboBox.ItemTemplate><DataTemplate x:DataType="s:StoreDto"><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
+        </ComboBox>
+        <Button Classes="primary" Content="Show" Command="{Binding RunCommand}" />
+        <Button Content="Export to Excel (CSV)" Command="{Binding ExportCommand}" />
+      </StackPanel>
+      <c:MessageBar />
+    </StackPanel>
+    <TabControl SelectedIndex="{Binding Tab}">
+      <TabItem Header="Sales &amp; GST">
+        <DockPanel Margin="0,10,0,0">
+          <TextBlock DockPanel.Dock="Top" FontWeight="SemiBold" Margin="0,0,0,8" Text="{Binding SalesSummary}" />
+          <Grid ColumnDefinitions="*,16,*">
+            <Border Classes="card">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Classes="h2" Text="GST by rate (returns on the day they came back)" />
+                <DataGrid ItemsSource="{Binding Sales.ByGst}">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="GST %" Binding="{Binding GstPercent, Mode=OneWay, StringFormat='{}{0:0.##}'}" Width="75" />
+                    <DataGridTextColumn Header="Sales taxable" Binding="{Binding SalesTaxable, Mode=OneWay, StringFormat='{}{0:#,##0.00}'}" MinWidth="105" Width="*" />
+                    <DataGridTextColumn Header="Sales GST" Binding="{Binding SalesTax, Mode=OneWay, StringFormat='{}{0:#,##0.00}'}" MinWidth="105" Width="*" />
+                    <DataGridTextColumn Header="Returns GST" Binding="{Binding ReturnTax, Mode=OneWay, StringFormat='{}{0:#,##0.00}'}" MinWidth="105" Width="*" />
+                    <DataGridTextColumn Header="Net taxable" Binding="{Binding NetTaxable, Mode=OneWay, StringFormat='{}{0:#,##0.00}'}" MinWidth="105" Width="*" />
+                    <DataGridTextColumn Header="Net GST" Binding="{Binding NetTax, Mode=OneWay, StringFormat='{}{0:#,##0.00}'}" MinWidth="105" Width="*" />
+                  </DataGrid.Columns>
+                </DataGrid>
+              </DockPanel>
+            </Border>
+            <Border Grid.Column="2" Classes="card">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Classes="h2" Text="By medicine" />
+                <DataGrid ItemsSource="{Binding Sales.ByDrug}">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="Medicine" Binding="{Binding DrugName, Mode=OneWay}" Width="*" />
+                    <DataGridTextColumn Header="Sold" Binding="{Binding QuantitySold, Mode=OneWay, StringFormat='{}{0:0.##}'}" Width="70" />
+                    <DataGridTextColumn Header="Returned" Binding="{Binding QuantityReturned, Mode=OneWay, StringFormat='{}{0:0.##}'}" Width="100" />
+                    <DataGridTextColumn Header="Net ₹" Binding="{Binding Amount, Mode=OneWay, StringFormat='{}{0:#,##0.00}'}" Width="100" />
+                  </DataGrid.Columns>
+                </DataGrid>
+              </DockPanel>
+            </Border>
+          </Grid>
+        </DockPanel>
+      </TabItem>
+      <TabItem Header="Purchase register">
+        <DockPanel Margin="0,10,0,0">
+          <TextBlock DockPanel.Dock="Top" FontWeight="SemiBold" Margin="0,0,0,8" Text="{Binding PurchaseSummary}" />
+          <Border DockPanel.Dock="Bottom" Classes="card" Margin="0,10,0,0" Height="150">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Top" Classes="h2" Text="Input GST by rate" />
+              <DataGrid ItemsSource="{Binding Purchases.ByGst}">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="GST %" Binding="{Binding GstPercent, Mode=OneWay, StringFormat='{}{0:0.##}'}" Width="80" />
+                  <DataGridTextColumn Header="Taxable" Binding="{Binding SalesTaxable, Mode=OneWay, StringFormat='{}{0:#,##0.00}'}" Width="150" />
+                  <DataGridTextColumn Header="GST" Binding="{Binding SalesTax, Mode=OneWay, StringFormat='{}{0:#,##0.00}'}" Width="150" />
+                </DataGrid.Columns>
+              </DataGrid>
+            </DockPanel>
+          </Border>
+          <Border Classes="card">
+            <DataGrid ItemsSource="{Binding Purchases.Rows}">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="GRN" Binding="{Binding GrnNo, Mode=OneWay}" Width="130" />
+                <DataGridTextColumn Header="Received" Binding="{Binding ReceivedAt, Mode=OneWay, StringFormat='{}{0:dd-MM-yyyy}'}" Width="100" />
+                <DataGridTextColumn Header="Invoice" Binding="{Binding InvoiceNo, Mode=OneWay}" Width="110" />
+                <DataGridTextColumn Header="Inv. date" Binding="{Binding InvoiceDate, Mode=OneWay, StringFormat='{}{0:dd-MM-yyyy}'}" Width="100" />
+                <DataGridTextColumn Header="Vendor" Binding="{Binding VendorName, Mode=OneWay}" Width="*" />
+                <DataGridTextColumn Header="GSTIN" Binding="{Binding VendorGstin, Mode=OneWay}" Width="150" />
+                <DataGridTextColumn Header="Taxable" Binding="{Binding Taxable, Mode=OneWay, StringFormat='{}{0:#,##0.00}'}" Width="100" />
+                <DataGridTextColumn Header="GST" Binding="{Binding Gst, Mode=OneWay, StringFormat='{}{0:#,##0.00}'}" Width="90" />
+                <DataGridTextColumn Header="Total" Binding="{Binding Total, Mode=OneWay, StringFormat='{}{0:#,##0.00}'}" Width="100" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </Border>
+        </DockPanel>
+      </TabItem>
+      <TabItem Header="Stock value">
+        <DockPanel Margin="0,10,0,0">
+          <TextBlock DockPanel.Dock="Top" FontWeight="SemiBold" Margin="0,0,0,8" Text="{Binding StockSummary}" />
+          <Border Classes="card">
+            <DataGrid ItemsSource="{Binding StockValue}">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Store" Binding="{Binding StoreName, Mode=OneWay}" Width="170" />
+                <DataGridTextColumn Header="Medicine / item" Binding="{Binding DrugName, Mode=OneWay}" Width="*" />
+                <DataGridTextColumn Header="Unit" Binding="{Binding Unit, Mode=OneWay}" Width="80" />
+                <DataGridTextColumn Header="Qty" Binding="{Binding Quantity, Mode=OneWay, StringFormat='{}{0:0.##}'}" Width="80" />
+                <DataGridTextColumn Header="Expired" Binding="{Binding ExpiredQuantity, Mode=OneWay, StringFormat='{}{0:0.##}'}" Width="95" />
+                <DataGridTextColumn Header="Cost value ₹" Binding="{Binding CostValue, Mode=OneWay, StringFormat='{}{0:#,##0.00}'}" Width="120" />
+                <DataGridTextColumn Header="MRP value ₹" Binding="{Binding MrpValue, Mode=OneWay, StringFormat='{}{0:#,##0.00}'}" Width="120" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </Border>
+        </DockPanel>
+      </TabItem>
+      <TabItem Header="Schedule H1 / X register">
+        <Border Classes="card" Margin="0,10,0,0">
+          <DataGrid ItemsSource="{Binding Register}">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Date" Binding="{Binding Date, Mode=OneWay, StringFormat='{}{0:dd-MM-yy hh:mm tt}'}" Width="125" />
+              <DataGridTextColumn Header="Bill" Binding="{Binding BillNo, Mode=OneWay}" Width="120" />
+              <DataGridTextColumn Header="Patient" Binding="{Binding PatientName, Mode=OneWay}" Width="*" />
+              <DataGridTextColumn Header="UHID" Binding="{Binding Uhid, Mode=OneWay}" Width="100" />
+              <DataGridTextColumn Header="Medicine" Binding="{Binding DrugName, Mode=OneWay}" Width="*" />
+              <DataGridTextColumn Header="Sch" Binding="{Binding Schedule, Mode=OneWay}" Width="50" />
+              <DataGridTextColumn Header="Batch" Binding="{Binding BatchNo, Mode=OneWay}" Width="90" />
+              <DataGridTextColumn Header="Qty" Binding="{Binding Quantity, Mode=OneWay, StringFormat='{}{0:0.##}'}" Width="60" />
+              <DataGridTextColumn Header="Prescriber" Binding="{Binding PrescriberName, Mode=OneWay}" Width="140" />
+              <DataGridTextColumn Header="Rx No" Binding="{Binding PrescriptionRef, Mode=OneWay}" Width="80" />
+              <DataGridTextColumn Header="By" Binding="{Binding SoldBy, Mode=OneWay}" Width="80" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </Border>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</UserControl>

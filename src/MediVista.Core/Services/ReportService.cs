@@ -28,6 +28,18 @@ public class ReportService
         var outstanding = await _db.Bills.Where(b => b.Status == BillStatus.Finalized)
             .SumAsync(b => (decimal?)(b.NetAmount - b.ReturnedAmount - (b.PaidAmount - b.RefundedAmount))) ?? 0;
 
+        var pharmacy = await _db.Bills.AsNoTracking()
+            .Where(b => b.BillType == BillType.Pharmacy && b.Status == BillStatus.Finalized && b.BillDate >= f && b.BillDate < t)
+            .Select(b => b.NetAmount - b.ReturnedAmount).ToListAsync();
+        var expiryLimit = today.AddDays(InventoryService.ShortExpiryDays);
+        var expiring = await _db.DrugBatches.AsNoTracking().Where(b => b.Quantity > 0 && b.ExpiryDate <= expiryLimit)
+            .Select(b => b.ExpiryDate).ToListAsync();
+        var pharmacyStock = await _db.DrugBatches.AsNoTracking()
+            .Where(b => b.Store.Type == StoreType.Pharmacy && b.Quantity > 0 && b.ExpiryDate >= today)
+            .GroupBy(b => b.DrugId).Select(g => new { g.Key, Qty = g.Sum(b => b.Quantity) }).ToDictionaryAsync(x => x.Key, x => x.Qty);
+        var reorder = await _db.Drugs.AsNoTracking().Where(d => d.IsActive && d.ReorderLevel > 0)
+            .Select(d => new { d.Id, d.ReorderLevel }).ToListAsync();
+
         var cashIn = pays.Where(p => (p.Type is PaymentType.Receipt or PaymentType.AdvanceDeposit) && p.Mode != PaymentMode.Advance);
         var cashOut = pays.Where(p => (p.Type is PaymentType.Refund or PaymentType.AdvanceRefund) && p.Mode != PaymentMode.Advance);
         return new DashboardDto
@@ -42,6 +54,13 @@ public class ReportService
             CollectionToday = cashIn.Sum(p => p.Amount),
             RefundsToday = cashOut.Sum(p => p.Amount),
             OutstandingDues = outstanding,
+            PharmacySalesToday = pharmacy.Sum(),
+            PharmacyBillsToday = pharmacy.Count,
+            BatchesNearExpiry = expiring.Count(e => e >= today),
+            BatchesExpired = expiring.Count(e => e < today),
+            BelowReorder = reorder.Count(d => pharmacyStock.GetValueOrDefault(d.Id) < d.ReorderLevel),
+            IndentsPending = await _db.Indents.CountAsync(i => i.Status == IndentStatus.Pending || i.Status == IndentStatus.PartlyIssued),
+            PurchaseOrdersToApprove = await _db.PurchaseOrders.CountAsync(p => p.Status == PurchaseOrderStatus.Draft),
             VisitsByDepartment = visits.GroupBy(v => v.Dept).Select(g => new NameValue(g.Key, g.Count()))
                 .OrderByDescending(x => x.Value).ToList(),
             CollectionByMode = cashIn.GroupBy(p => p.Mode).Select(g => new NameValue(g.Key.ToString(), g.Sum(x => x.Amount)))
