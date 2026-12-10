@@ -355,6 +355,12 @@ public class Bill : Entity
     public decimal NetAmount { get; set; }
     public decimal PaidAmount { get; set; }
     public decimal RefundedAmount { get; set; }
+    /// <summary>Value of medicines returned (pharmacy returns) — reduces what the patient owes.</summary>
+    public decimal ReturnedAmount { get; set; }
+    /// <summary>Pharmacy: the store the medicines were sold from.</summary>
+    public int? StoreId { get; set; }
+    [MaxLength(120)] public string? PrescriberName { get; set; }
+    [MaxLength(60)] public string? PrescriptionRef { get; set; }
     [MaxLength(300)] public string? DiscountReason { get; set; }
     [MaxLength(300)] public string? CancelReason { get; set; }
     [MaxLength(60)] public string? CancelledBy { get; set; }
@@ -365,7 +371,7 @@ public class Bill : Entity
     /// <summary>Optimistic concurrency (PostgreSQL xmin).</summary>
     [Timestamp] public uint Version { get; set; }
 
-    public decimal Balance => NetAmount - (PaidAmount - RefundedAmount);
+    public decimal Balance => NetAmount - ReturnedAmount - (PaidAmount - RefundedAmount);
 }
 
 public class BillItem
@@ -387,6 +393,10 @@ public class BillItem
     public decimal Amount { get; set; }
     /// <summary>The ordered test this line bills, when billed from a doctor's order.</summary>
     public int? OrderItemId { get; set; }
+    /// <summary>Pharmacy / consumable line: the stock batch it was sold from.</summary>
+    public int? DrugBatchId { get; set; }
+    public DrugBatch? DrugBatch { get; set; }
+    public decimal ReturnedQuantity { get; set; }
 }
 
 public class Payment : Entity
@@ -458,6 +468,18 @@ public class Drug : Entity
     [MaxLength(40)] public string? DefaultDuration { get; set; }
     [MaxLength(30)] public string? Route { get; set; }
     public bool IsActive { get; set; } = true;
+
+    // ---- Phase 3: pharmacy
+    [MaxLength(120)] public string? Manufacturer { get; set; }
+    public DrugSchedule Schedule { get; set; }
+    [MaxLength(20)] public string? HsnCode { get; set; }
+    public decimal GstPercent { get; set; } = 12;
+    /// <summary>Selling / stock unit, e.g. Tablet, Capsule, Bottle, Vial, Tube.</summary>
+    [MaxLength(20)] public string Unit { get; set; } = "Unit";
+    /// <summary>Total stock (all stores) below this shows on the reorder list.</summary>
+    public decimal ReorderLevel { get; set; }
+    /// <summary>Consumables (syringes, gloves, IV sets) are issued to patients and charged on their bill.</summary>
+    public bool IsConsumable { get; set; }
 }
 
 public class PrescriptionItem : Entity
@@ -485,4 +507,196 @@ public class PrescriptionTemplate : Entity
     /// <summary>JSON array of PrescriptionItemDto.</summary>
     public string ItemsJson { get; set; } = "[]";
     public bool IsActive { get; set; } = true;
+}
+
+// ---------------- Phase 3: Pharmacy and inventory ----------------
+
+public class Store : Entity
+{
+    [MaxLength(20)] public string Code { get; set; } = "";
+    [MaxLength(120)] public string Name { get; set; } = "";
+    public StoreType Type { get; set; }
+    public int? DepartmentId { get; set; }
+    public Department? Department { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+public class Vendor : Entity
+{
+    [MaxLength(20)] public string Code { get; set; } = "";
+    [MaxLength(160)] public string Name { get; set; } = "";
+    [MaxLength(20)] public string? Gstin { get; set; }
+    [MaxLength(60)] public string? DrugLicenseNo { get; set; }
+    [MaxLength(80)] public string? ContactPerson { get; set; }
+    [MaxLength(30)] public string? Phone { get; set; }
+    [MaxLength(120)] public string? Email { get; set; }
+    [MaxLength(400)] public string? Address { get; set; }
+    public int CreditDays { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+/// <summary>Stock of one batch of one drug in one store. Rates are per unit; MRP includes GST.</summary>
+public class DrugBatch : Entity
+{
+    public int StoreId { get; set; }
+    public Store Store { get; set; } = null!;
+    public int DrugId { get; set; }
+    public Drug Drug { get; set; } = null!;
+    [MaxLength(40)] public string BatchNo { get; set; } = "";
+    public DateOnly ExpiryDate { get; set; }
+    public decimal PurchaseRate { get; set; }
+    public decimal Mrp { get; set; }
+    public decimal GstPercent { get; set; }
+    public decimal Quantity { get; set; }
+    public int? VendorId { get; set; }
+    [Timestamp] public uint Version { get; set; }
+}
+
+/// <summary>Stock ledger: every change of quantity in a batch, with the document that caused it.</summary>
+public class StockMovement
+{
+    public long Id { get; set; }
+    public DateTime At { get; set; }
+    [MaxLength(60)] public string? Username { get; set; }
+    public int StoreId { get; set; }
+    public int DrugBatchId { get; set; }
+    public DrugBatch DrugBatch { get; set; } = null!;
+    public StockMovementType Type { get; set; }
+    /// <summary>Signed: + into the store, − out of it.</summary>
+    public decimal Quantity { get; set; }
+    public decimal BalanceAfter { get; set; }
+    [MaxLength(30)] public string? RefNo { get; set; }
+    [MaxLength(300)] public string? Remarks { get; set; }
+}
+
+public class PurchaseOrder : Entity
+{
+    [MaxLength(30)] public string PoNo { get; set; } = "";
+    public int VendorId { get; set; }
+    public Vendor Vendor { get; set; } = null!;
+    public int StoreId { get; set; }
+    public Store Store { get; set; } = null!;
+    public PurchaseOrderStatus Status { get; set; }
+    public DateOnly OrderDate { get; set; }
+    public DateOnly? ExpectedDate { get; set; }
+    [MaxLength(500)] public string? Remarks { get; set; }
+    public decimal TotalAmount { get; set; }
+    [MaxLength(60)] public string? ApprovedBy { get; set; }
+    public DateTime? ApprovedAt { get; set; }
+    public List<PurchaseOrderItem> Items { get; set; } = new();
+}
+
+public class PurchaseOrderItem
+{
+    public int Id { get; set; }
+    public int PurchaseOrderId { get; set; }
+    public int DrugId { get; set; }
+    public Drug Drug { get; set; } = null!;
+    public decimal Quantity { get; set; }
+    public decimal Rate { get; set; }
+    public decimal GstPercent { get; set; }
+    public decimal Amount { get; set; }
+    public decimal ReceivedQuantity { get; set; }
+}
+
+/// <summary>Goods receipt note: stock received against a vendor invoice (posted when saved).</summary>
+public class Grn : Entity
+{
+    [MaxLength(30)] public string GrnNo { get; set; } = "";
+    public int VendorId { get; set; }
+    public Vendor Vendor { get; set; } = null!;
+    public int StoreId { get; set; }
+    public Store Store { get; set; } = null!;
+    public int? PurchaseOrderId { get; set; }
+    public PurchaseOrder? PurchaseOrder { get; set; }
+    [MaxLength(40)] public string InvoiceNo { get; set; } = "";
+    public DateOnly InvoiceDate { get; set; }
+    public DateTime ReceivedAt { get; set; }
+    public decimal TaxableAmount { get; set; }
+    public decimal GstAmount { get; set; }
+    public decimal TotalAmount { get; set; }
+    [MaxLength(500)] public string? Remarks { get; set; }
+    public List<GrnItem> Items { get; set; } = new();
+}
+
+public class GrnItem
+{
+    public int Id { get; set; }
+    public int GrnId { get; set; }
+    public int DrugId { get; set; }
+    public Drug Drug { get; set; } = null!;
+    public int? PurchaseOrderItemId { get; set; }
+    public int DrugBatchId { get; set; }
+    [MaxLength(40)] public string BatchNo { get; set; } = "";
+    public DateOnly ExpiryDate { get; set; }
+    public decimal Quantity { get; set; }
+    public decimal FreeQuantity { get; set; }
+    public decimal PurchaseRate { get; set; }
+    public decimal Mrp { get; set; }
+    public decimal GstPercent { get; set; }
+    public decimal TaxableAmount { get; set; }
+    public decimal GstAmount { get; set; }
+}
+
+/// <summary>Movement of stock between stores (e.g. central store → ward), optionally against an indent.</summary>
+public class StockTransfer : Entity
+{
+    [MaxLength(30)] public string TransferNo { get; set; } = "";
+    public int FromStoreId { get; set; }
+    public Store FromStore { get; set; } = null!;
+    public int ToStoreId { get; set; }
+    public Store ToStore { get; set; } = null!;
+    public int? IndentId { get; set; }
+    public DateTime TransferredAt { get; set; }
+    [MaxLength(300)] public string? Remarks { get; set; }
+    public decimal TotalValue { get; set; }
+    public List<StockTransferItem> Items { get; set; } = new();
+}
+
+public class StockTransferItem
+{
+    public int Id { get; set; }
+    public int StockTransferId { get; set; }
+    public int DrugId { get; set; }
+    public Drug Drug { get; set; } = null!;
+    public int FromBatchId { get; set; }
+    public int ToBatchId { get; set; }
+    [MaxLength(40)] public string BatchNo { get; set; } = "";
+    public DateOnly ExpiryDate { get; set; }
+    public decimal Quantity { get; set; }
+    public decimal PurchaseRate { get; set; }
+}
+
+/// <summary>A ward / department asks a store for stock; the store issues it as a transfer.</summary>
+public class Indent : Entity
+{
+    [MaxLength(30)] public string IndentNo { get; set; } = "";
+    public int FromStoreId { get; set; }   // requesting store
+    public Store FromStore { get; set; } = null!;
+    public int ToStoreId { get; set; }     // supplying store
+    public Store ToStore { get; set; } = null!;
+    public IndentStatus Status { get; set; }
+    [MaxLength(300)] public string? Remarks { get; set; }
+    [MaxLength(300)] public string? RejectReason { get; set; }
+    public List<IndentItem> Items { get; set; } = new();
+}
+
+public class IndentItem
+{
+    public int Id { get; set; }
+    public int IndentId { get; set; }
+    public int DrugId { get; set; }
+    public Drug Drug { get; set; } = null!;
+    public decimal Quantity { get; set; }
+    public decimal IssuedQuantity { get; set; }
+}
+
+/// <summary>Stock correction after physical count, damage, breakage or expiry write-off.</summary>
+public class StockAdjustment : Entity
+{
+    [MaxLength(30)] public string AdjustmentNo { get; set; } = "";
+    public int DrugBatchId { get; set; }
+    public DrugBatch DrugBatch { get; set; } = null!;
+    public decimal QuantityChange { get; set; }
+    [MaxLength(300)] public string Reason { get; set; } = "";
 }

@@ -36,6 +36,9 @@ builder.Services.AddScoped<OpVisitService>();
 builder.Services.AddScoped<ReportService>();
 builder.Services.AddScoped<InvestigationService>();
 builder.Services.AddScoped<EmrService>();
+builder.Services.AddScoped<StockLedger>();
+builder.Services.AddScoped<InventoryService>();
+builder.Services.AddScoped<PharmacyService>();
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<PrintService>();
 
@@ -150,6 +153,8 @@ if (cfg.GetValue("Database:AutoMigrate", true))
     }
     await DataSeeder.SeedInvestigationCatalogAsync(db);
     await DataSeeder.SeedDrugMasterAsync(db);
+    await DataSeeder.SeedPharmacyEssentialsAsync(db);
+    if (cfg.GetValue("Seed:DemoData", false)) await DataSeeder.SeedDemoPhase3Async(db);
 }
 
 app.UseMiddleware<ErrorHandlingMiddleware>();

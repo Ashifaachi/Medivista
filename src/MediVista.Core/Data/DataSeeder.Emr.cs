@@ -53,7 +53,8 @@ public static partial class DataSeeder
             db.Drugs.Add(new Drug
             {
                 Name = n, GenericName = g, Form = f, Strength = string.IsNullOrEmpty(s) ? null : s, DefaultDose = dose,
-                DefaultFrequency = freq, DefaultDuration = dur, Route = route, CreatedBy = "system"
+                DefaultFrequency = freq, DefaultDuration = dur, Route = route, CreatedBy = "system",
+                Unit = UnitFor(f), GstPercent = 12, Schedule = ScheduleFor(n), ReorderLevel = f is "Tablet" or "Capsule" ? 100 : 10
             });
         await db.SaveChangesAsync();
     }

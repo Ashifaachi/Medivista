@@ -146,7 +146,8 @@ public static class Mapping
         PatientCategoryName = b.PatientCategory?.Name, OpVisitId = b.OpVisitId, VisitNo = b.OpVisit?.VisitNo,
         BillDate = clock.ToLocal(b.BillDate), GrossAmount = b.GrossAmount, DiscountAmount = b.DiscountAmount,
         TaxAmount = b.TaxAmount, NetAmount = b.NetAmount, PaidAmount = b.PaidAmount,
-        RefundedAmount = b.RefundedAmount, Balance = b.Balance, DiscountReason = b.DiscountReason,
+        RefundedAmount = b.RefundedAmount, ReturnedAmount = b.ReturnedAmount, Balance = b.Balance, DiscountReason = b.DiscountReason,
+        StoreId = b.StoreId, PrescriberName = b.PrescriberName, PrescriptionRef = b.PrescriptionRef,
         CreatedBy = b.CreatedBy, CancelReason = b.CancelReason, CancelledBy = b.CancelledBy,
         CancelledAt = b.CancelledAt is { } c ? clock.ToLocal(c) : null,
         Items = b.Items.OrderBy(i => i.Id).Select(i => new BillItemDto
@@ -155,7 +156,9 @@ public static class Mapping
             Description = i.Description, Category = i.Category, DoctorId = i.DoctorId,
             DoctorName = i.Doctor != null ? "Dr. " + i.Doctor.FullName : null, Quantity = i.Quantity,
             Rate = i.Rate, GrossAmount = i.GrossAmount, DiscountAmount = i.DiscountAmount,
-            TaxPercent = i.TaxPercent, TaxAmount = i.TaxAmount, Amount = i.Amount
+            TaxPercent = i.TaxPercent, TaxAmount = i.TaxAmount, Amount = i.Amount,
+            DrugBatchId = i.DrugBatchId, BatchNo = i.DrugBatch?.BatchNo, ExpiryDate = i.DrugBatch?.ExpiryDate,
+            ReturnedQuantity = i.ReturnedQuantity
         }).ToList(),
         Payments = b.Payments.OrderBy(p => p.Id).Select(p => p.ToDto(clock)).ToList()
     };

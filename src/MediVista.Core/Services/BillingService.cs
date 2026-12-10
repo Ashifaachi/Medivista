@@ -16,10 +16,11 @@ public class BillingService
     private readonly AuditService _audit;
     private readonly IClock _clock;
     private readonly ICurrentUser _user;
+    private readonly StockLedger _ledger;
 
-    public BillingService(AppDbContext db, NumberingService numbers, AuditService audit, IClock clock, ICurrentUser user)
+    public BillingService(AppDbContext db, NumberingService numbers, AuditService audit, IClock clock, ICurrentUser user, StockLedger ledger)
     {
-        _db = db; _numbers = numbers; _audit = audit; _clock = clock; _user = user;
+        _db = db; _numbers = numbers; _audit = audit; _clock = clock; _user = user; _ledger = ledger;
     }
 
     // ------------------------------------------------------------------ queries
@@ -28,6 +29,7 @@ public class BillingService
         .Include(b => b.Patient).Include(b => b.PatientCategory).Include(b => b.OpVisit)
         .Include(b => b.Items).ThenInclude(i => i.ServiceItem)
         .Include(b => b.Items).ThenInclude(i => i.Doctor)
+        .Include(b => b.Items).ThenInclude(i => i.DrugBatch)
         .Include(b => b.Payments).ThenInclude(p => p.Patient);
 
     public async Task<BillDto> GetAsync(int id)
@@ -48,7 +50,7 @@ public class BillingService
         if (status is { } s) query = query.Where(b => b.Status == s);
         if (type is { } bt) query = query.Where(b => b.BillType == bt);
         if (patientId is { } pid) query = query.Where(b => b.PatientId == pid);
-        if (dueOnly) query = query.Where(b => b.Status == BillStatus.Finalized && b.NetAmount - (b.PaidAmount - b.RefundedAmount) > 0);
+        if (dueOnly) query = query.Where(b => b.Status == BillStatus.Finalized && b.NetAmount - b.ReturnedAmount - (b.PaidAmount - b.RefundedAmount) > 0);
         if (!string.IsNullOrWhiteSpace(q))
         {
             var term = q.Trim();
@@ -221,7 +223,7 @@ public class BillingService
         }
     }
 
-    private async Task<string> NextBillNoAsync(BillType type)
+    public async Task<string> NextBillNoAsync(BillType type)
     {
         var prefix = type switch { BillType.IP => "IPB", BillType.Pharmacy => "PHB", BillType.Hospitality => "HSB", _ => "OPB" };
         var ym = _clock.Now.ToString("yyMM");
@@ -306,7 +308,7 @@ public class BillingService
         return await GetAsync(billId);
     });
 
-    private async Task<Payment> AddPaymentEntityAsync(Bill bill, PaymentInput input)
+    public async Task<Payment> AddPaymentEntityAsync(Bill bill, PaymentInput input)
     {
         if (bill.Status != BillStatus.Finalized) throw new BusinessException("Payment can be taken only on a finalized bill.");
         var amount = Money.R(input.Amount);
@@ -370,6 +372,14 @@ public class BillingService
             else t.Status = OrderItemStatus.Ordered;   // the doctor's order stays open for billing again
             t.BillId = null; t.BillItemId = null;
         }
+        // medicines / consumables on the bill go back into the batch they came from
+        var drugLines = await _db.BillItems.Include(i => i.DrugBatch)
+            .Where(i => i.BillId == bill.Id && i.DrugBatchId != null).ToListAsync();
+        foreach (var line in drugLines.Where(l => l.Quantity > l.ReturnedQuantity))
+        {
+            var batch = (await _ledger.LockBatchesAsync(line.DrugBatch!.StoreId, line.DrugBatch.DrugId)).First(b => b.Id == line.DrugBatchId);
+            _ledger.Move(batch, StockMovementType.SaleReturn, line.Quantity - line.ReturnedQuantity, bill.BillNo, "Bill cancelled");
+        }
         bill.Status = BillStatus.Cancelled;
         bill.CancelReason = reason.Trim();
         bill.CancelledBy = _user.Username;
@@ -424,7 +434,7 @@ public class BillingService
         return p.ToDto(_clock);
     }
 
-    private async Task<string> NextReceiptNoAsync(string prefix)
+    public async Task<string> NextReceiptNoAsync(string prefix)
     {
         var ym = _clock.Now.ToString("yyMM");
         var n = await _numbers.NextAsync($"RCPT-{prefix}-{ym}");

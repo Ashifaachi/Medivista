@@ -26,7 +26,7 @@ public class ReportService
         var pays = await _db.Payments.AsNoTracking().Where(p => p.ReceivedAt >= f && p.ReceivedAt < t)
             .Select(p => new { p.Type, p.Mode, p.Amount }).ToListAsync();
         var outstanding = await _db.Bills.Where(b => b.Status == BillStatus.Finalized)
-            .SumAsync(b => (decimal?)(b.NetAmount - (b.PaidAmount - b.RefundedAmount))) ?? 0;
+            .SumAsync(b => (decimal?)(b.NetAmount - b.ReturnedAmount - (b.PaidAmount - b.RefundedAmount))) ?? 0;
 
         var cashIn = pays.Where(p => (p.Type is PaymentType.Receipt or PaymentType.AdvanceDeposit) && p.Mode != PaymentMode.Advance);
         var cashOut = pays.Where(p => (p.Type is PaymentType.Refund or PaymentType.AdvanceRefund) && p.Mode != PaymentMode.Advance);

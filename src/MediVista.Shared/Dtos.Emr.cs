@@ -39,6 +39,13 @@ public class DrugDto
     public string? DefaultDuration { get; set; }
     public string? Route { get; set; }
     public bool IsActive { get; set; } = true;
+    public string? Manufacturer { get; set; }
+    public DrugSchedule Schedule { get; set; }
+    public string? HsnCode { get; set; }
+    public decimal GstPercent { get; set; } = 12;
+    public string Unit { get; set; } = "Unit";
+    public decimal ReorderLevel { get; set; }
+    public bool IsConsumable { get; set; }
     public string Display => $"{Name}{(string.IsNullOrWhiteSpace(GenericName) ? "" : " — " + GenericName)}";
 }
 

@@ -44,6 +44,17 @@ public class AppDbContext : DbContext
     public DbSet<Drug> Drugs => Set<Drug>();
     public DbSet<PrescriptionItem> PrescriptionItems => Set<PrescriptionItem>();
     public DbSet<PrescriptionTemplate> PrescriptionTemplates => Set<PrescriptionTemplate>();
+    public DbSet<Store> Stores => Set<Store>();
+    public DbSet<Vendor> Vendors => Set<Vendor>();
+    public DbSet<DrugBatch> DrugBatches => Set<DrugBatch>();
+    public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+    public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
+    public DbSet<PurchaseOrderItem> PurchaseOrderItems => Set<PurchaseOrderItem>();
+    public DbSet<Grn> Grns => Set<Grn>();
+    public DbSet<GrnItem> GrnItems => Set<GrnItem>();
+    public DbSet<StockTransfer> StockTransfers => Set<StockTransfer>();
+    public DbSet<Indent> Indents => Set<Indent>();
+    public DbSet<StockAdjustment> StockAdjustments => Set<StockAdjustment>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
@@ -128,6 +139,50 @@ public class AppDbContext : DbContext
         m.Entity<LabResult>().HasIndex(x => new { x.OrderItemId, x.LabParameterId }).IsUnique();
         m.Entity<LabResult>().HasOne(x => x.LabParameter).WithMany().OnDelete(DeleteBehavior.Restrict);
         m.Entity<Patient>().Ignore(x => x.FullName);
+
+        // ---- Pharmacy and inventory
+        m.Entity<Store>().HasIndex(x => x.Code).IsUnique();
+        m.Entity<Vendor>().HasIndex(x => x.Code).IsUnique();
+        m.Entity<DrugBatch>().HasIndex(x => new { x.StoreId, x.DrugId, x.BatchNo }).IsUnique();
+        m.Entity<DrugBatch>().HasIndex(x => x.ExpiryDate);
+        m.Entity<DrugBatch>().HasOne(x => x.Store).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<DrugBatch>().HasOne(x => x.Drug).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<DrugBatch>().Property(x => x.Quantity).HasPrecision(14, 3);
+        m.Entity<DrugBatch>().Property(x => x.PurchaseRate).HasPrecision(14, 4);
+        m.Entity<StockMovement>().HasIndex(x => new { x.DrugBatchId, x.At });
+        m.Entity<StockMovement>().HasIndex(x => x.At);
+        m.Entity<StockMovement>().HasOne(x => x.DrugBatch).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<StockMovement>().Property(x => x.Quantity).HasPrecision(14, 3);
+        m.Entity<StockMovement>().Property(x => x.BalanceAfter).HasPrecision(14, 3);
+        m.Entity<PurchaseOrder>().HasIndex(x => x.PoNo).IsUnique();
+        m.Entity<PurchaseOrder>().HasOne(x => x.Vendor).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<PurchaseOrder>().HasOne(x => x.Store).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<PurchaseOrder>().HasMany(x => x.Items).WithOne().HasForeignKey(x => x.PurchaseOrderId).OnDelete(DeleteBehavior.Cascade);
+        m.Entity<PurchaseOrderItem>().HasOne(x => x.Drug).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<PurchaseOrderItem>().Property(x => x.Rate).HasPrecision(14, 4);
+        m.Entity<Grn>().HasIndex(x => x.GrnNo).IsUnique();
+        m.Entity<Grn>().HasIndex(x => new { x.VendorId, x.InvoiceNo }).IsUnique();
+        m.Entity<Grn>().HasOne(x => x.Vendor).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<Grn>().HasOne(x => x.Store).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<Grn>().HasOne(x => x.PurchaseOrder).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<Grn>().HasMany(x => x.Items).WithOne().HasForeignKey(x => x.GrnId).OnDelete(DeleteBehavior.Cascade);
+        m.Entity<GrnItem>().HasOne(x => x.Drug).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<GrnItem>().Property(x => x.PurchaseRate).HasPrecision(14, 4);
+        m.Entity<StockTransfer>().HasIndex(x => x.TransferNo).IsUnique();
+        m.Entity<StockTransfer>().HasOne(x => x.FromStore).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<StockTransfer>().HasOne(x => x.ToStore).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<StockTransfer>().HasMany(x => x.Items).WithOne().HasForeignKey(x => x.StockTransferId).OnDelete(DeleteBehavior.Cascade);
+        m.Entity<StockTransferItem>().HasOne(x => x.Drug).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<StockTransferItem>().Property(x => x.PurchaseRate).HasPrecision(14, 4);
+        m.Entity<Indent>().HasIndex(x => x.IndentNo).IsUnique();
+        m.Entity<Indent>().HasOne(x => x.FromStore).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<Indent>().HasOne(x => x.ToStore).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<Indent>().HasMany(x => x.Items).WithOne().HasForeignKey(x => x.IndentId).OnDelete(DeleteBehavior.Cascade);
+        m.Entity<IndentItem>().HasOne(x => x.Drug).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<StockAdjustment>().HasIndex(x => x.AdjustmentNo).IsUnique();
+        m.Entity<StockAdjustment>().HasOne(x => x.DrugBatch).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<BillItem>().HasOne(x => x.DrugBatch).WithMany().HasForeignKey(x => x.DrugBatchId).OnDelete(DeleteBehavior.Restrict);
+        m.Entity<Bill>().HasIndex(x => x.StoreId);
     }
 
     public override Task<int> SaveChangesAsync(CancellationToken ct = default)

@@ -127,6 +127,11 @@ public class EmrService
         drug.Name = name; drug.GenericName = d.GenericName?.Trim(); drug.Form = d.Form?.Trim(); drug.Strength = d.Strength?.Trim();
         drug.DefaultDose = d.DefaultDose?.Trim(); drug.DefaultFrequency = d.DefaultFrequency?.Trim(); drug.DefaultDuration = d.DefaultDuration?.Trim();
         drug.Route = d.Route?.Trim(); drug.IsActive = d.IsActive;
+        if (d.GstPercent is not (0 or 5 or 12 or 18 or 28)) throw new BusinessException("GST must be 0, 5, 12, 18 or 28 %.");
+        if (d.ReorderLevel < 0) throw new BusinessException("Reorder level cannot be negative.");
+        drug.Manufacturer = d.Manufacturer?.Trim(); drug.Schedule = d.Schedule; drug.HsnCode = d.HsnCode?.Trim();
+        drug.GstPercent = d.GstPercent; drug.Unit = string.IsNullOrWhiteSpace(d.Unit) ? "Unit" : d.Unit.Trim();
+        drug.ReorderLevel = d.ReorderLevel; drug.IsConsumable = d.IsConsumable;
         await _db.SaveChangesAsync();
         _audit.Log(id == null ? "Create" : "Update", "Drug", drug.Id, name);
         await _db.SaveChangesAsync();
@@ -307,7 +312,9 @@ public class EmrService
     private static DrugDto ToDto(Drug d) => new()
     {
         Id = d.Id, Name = d.Name, GenericName = d.GenericName, Form = d.Form, Strength = d.Strength, DefaultDose = d.DefaultDose,
-        DefaultFrequency = d.DefaultFrequency, DefaultDuration = d.DefaultDuration, Route = d.Route, IsActive = d.IsActive
+        DefaultFrequency = d.DefaultFrequency, DefaultDuration = d.DefaultDuration, Route = d.Route, IsActive = d.IsActive,
+        Manufacturer = d.Manufacturer, Schedule = d.Schedule, HsnCode = d.HsnCode, GstPercent = d.GstPercent, Unit = d.Unit,
+        ReorderLevel = d.ReorderLevel, IsConsumable = d.IsConsumable
     };
 
     private static PrescriptionItemDto ToDto(PrescriptionItem p) => new()

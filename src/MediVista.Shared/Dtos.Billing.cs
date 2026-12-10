@@ -19,7 +19,11 @@ public class BillDto
     public decimal NetAmount { get; set; }
     public decimal PaidAmount { get; set; }
     public decimal RefundedAmount { get; set; }
+    public decimal ReturnedAmount { get; set; }
     public decimal Balance { get; set; }
+    public int? StoreId { get; set; }
+    public string? PrescriberName { get; set; }
+    public string? PrescriptionRef { get; set; }
     public string? DiscountReason { get; set; }
     public string? CreatedBy { get; set; }
     public string? CancelReason { get; set; }
@@ -60,6 +64,11 @@ public class BillItemDto
     public decimal TaxPercent { get; set; }
     public decimal TaxAmount { get; set; }
     public decimal Amount { get; set; }
+    public int? DrugBatchId { get; set; }
+    public string? BatchNo { get; set; }
+    public DateOnly? ExpiryDate { get; set; }
+    public decimal ReturnedQuantity { get; set; }
+    public decimal ReturnableQuantity => DrugBatchId == null ? 0 : Quantity - ReturnedQuantity;
 }
 
 public class BillItemInput

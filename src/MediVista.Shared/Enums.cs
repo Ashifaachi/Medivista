@@ -53,9 +53,11 @@ public static class Roles
     public const string Accountant = "Accountant";
     public const string LabTechnician = "LabTechnician";
     public const string Radiographer = "Radiographer";
+    public const string Pharmacist = "Pharmacist";
+    public const string StoreKeeper = "StoreKeeper";
 
     public static readonly string[] All =
-        { Admin, Manager, Receptionist, Nurse, Doctor, Cashier, Accountant, LabTechnician, Radiographer };
+        { Admin, Manager, Receptionist, Nurse, Doctor, Cashier, Accountant, LabTechnician, Radiographer, Pharmacist, StoreKeeper };
 }
 
 /// <summary>Named authorization policies shared by the API and the desktop client.</summary>
@@ -77,6 +79,11 @@ public static class Policies
     public const string RadiologyReport = "RadiologyReport"; // sign radiology reports
     public const string Investigations = "Investigations"; // read results / reports
     public const string ClinicalRecord = "ClinicalRecord"; // allergies and problem list
+    public const string Pharmacy = "Pharmacy";         // pharmacy sales and returns
+    public const string Inventory = "Inventory";       // vendors, purchase orders, GRN, transfers, indents
+    public const string PurchaseApproval = "PurchaseApproval"; // approve POs, stock adjustments
+    public const string StockView = "StockView";       // see stock, batches and expiry
+    public const string WardStock = "WardStock";       // raise indents, issue consumables to patients
 
     public static readonly Dictionary<string, string[]> Map = new()
     {
@@ -88,13 +95,18 @@ public static class Policies
         [Billing] = new[] { Roles.Admin, Roles.Manager, Roles.Cashier, Roles.Receptionist },
         [BillApproval] = new[] { Roles.Admin, Roles.Manager },
         [Reports] = new[] { Roles.Admin, Roles.Manager, Roles.Accountant },
-        [PatientRead] = new[] { Roles.Admin, Roles.Manager, Roles.Receptionist, Roles.Nurse, Roles.Doctor, Roles.Cashier, Roles.Accountant, Roles.LabTechnician, Roles.Radiographer },
+        [PatientRead] = new[] { Roles.Admin, Roles.Manager, Roles.Receptionist, Roles.Nurse, Roles.Doctor, Roles.Cashier, Roles.Accountant, Roles.LabTechnician, Roles.Radiographer, Roles.Pharmacist },
         [OrderTests] = new[] { Roles.Admin, Roles.Doctor },
         [Lab] = new[] { Roles.Admin, Roles.Manager, Roles.LabTechnician },
         [LabValidate] = new[] { Roles.Admin, Roles.Doctor, Roles.LabTechnician },
         [Radiology] = new[] { Roles.Admin, Roles.Manager, Roles.Radiographer, Roles.Doctor },
         [RadiologyReport] = new[] { Roles.Admin, Roles.Doctor },
         [ClinicalRecord] = new[] { Roles.Admin, Roles.Doctor, Roles.Nurse },
+        [Pharmacy] = new[] { Roles.Admin, Roles.Manager, Roles.Pharmacist },
+        [Inventory] = new[] { Roles.Admin, Roles.Manager, Roles.Pharmacist, Roles.StoreKeeper },
+        [PurchaseApproval] = new[] { Roles.Admin, Roles.Manager },
+        [StockView] = new[] { Roles.Admin, Roles.Manager, Roles.Pharmacist, Roles.StoreKeeper, Roles.Nurse, Roles.Doctor, Roles.Accountant },
+        [WardStock] = new[] { Roles.Admin, Roles.Manager, Roles.Nurse, Roles.Pharmacist, Roles.StoreKeeper },
         [Investigations] = new[] { Roles.Admin, Roles.Manager, Roles.Receptionist, Roles.Nurse, Roles.Doctor, Roles.LabTechnician, Roles.Radiographer },
     };
 
@@ -104,3 +116,20 @@ public static class Policies
 
 public enum AllergyType { Drug, Food, Other }
 public enum AllergySeverity { Mild, Moderate, Severe }
+
+// ---------------- Phase 3: Pharmacy and inventory ----------------
+
+/// <summary>Drugs and Cosmetics Rules schedule. H, H1 and X need a prescription; H1 and X go into the register.</summary>
+public enum DrugSchedule { None, H, H1, X }
+
+public enum StoreType { Pharmacy, CentralStore, SubStore }
+
+public enum PurchaseOrderStatus { Draft, Approved, PartlyReceived, Received, Cancelled }
+
+public enum StockMovementType
+{
+    Receipt, Sale, SaleReturn, TransferOut, TransferIn, Adjustment, PatientIssue, PurchaseReturn
+}
+
+public enum IndentStatus { Pending, PartlyIssued, Issued, Rejected, Cancelled }
+
