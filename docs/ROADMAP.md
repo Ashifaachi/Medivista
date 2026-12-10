@@ -33,15 +33,15 @@ Each phase is delivered working and tested before the next one starts. The modul
   - Stock transfers to wards and departments, reorder levels, expiry alerts
 - **Consumables:** charged to the patient bill automatically
 
-## Phase 4: Inpatient
+## 🚧 Phase 4: Inpatient (in progress)
 
-- **Admission:** ADT (admission, transfer, discharge), bed board, ward, room and bed masters, bed tariff
-- **Nursing station:** vitals chart, medication administration (MAR), nursing notes, intake/output
-- **Doctor rounds:** daily notes, orders
-- **ICU and HDU:** flowsheets
-- **Operation theatre:** OT scheduling, surgeon and anaesthesia notes, implant tracking, OT charges
-- **Discharge:** discharge summary, final IP bill, package billing
-- **Emergency:** triage, MLC register
+- ✅ **Admission:** ADT (admission, transfer, discharge), bed board, ward, room and bed masters, bed tariff
+- ✅ **Nursing station:** vitals chart, medication administration (MAR), nursing notes, intake/output
+- 🚧 **Doctor rounds:** progress notes and ward orders done; rounds list to do
+- ⏳ **ICU and HDU:** flowsheets
+- ✅ **Operation theatre:** OT scheduling, surgeon and anaesthesia notes, implant tracking, OT charges
+- ✅ **Discharge:** discharge summary, final IP bill, package billing
+- ✅ **Emergency:** triage, MLC register
 
 ## Phase 5: Insurance, finance and HR
 

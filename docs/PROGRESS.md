@@ -108,5 +108,50 @@ Delivered: patients, OP visits, appointments, billing, reports, admin, REST API,
 | pharmacist | Pharmacist |
 | store | Store keeper |
 
-## Next: Phase 4, Inpatient
-Wards, rooms and beds with tariffs; admission, transfer and discharge; bed board; nursing station; IP pharmacy issues; the final IP bill.
+## Phase 4: Inpatient 🚧 (started 10 Dec 2026)
+
+### Masters
+- [x] Bed tariff (bed categories with bed + nursing rate per day, ICU flag), wards (with their ward store), beds — Masters > Wards & beds
+- [x] Fixed-price IP packages (price, days of stay included, which groups are inside) — Masters > IP packages
+
+### Admission, transfer, discharge (ADT)
+- [x] Bed board by ward: free / occupied / cleaning / blocked; block a bed with a reason
+- [x] Admit from OP or directly: attendant details, MLC number, advance at admission
+- [x] Transfer to another bed with a reason; the old bed goes for cleaning
+- [x] Cancel an admission within 24 hours if nothing was charged
+- [x] Doctor advises discharge (or withdraws it); final bill; discharge only when paid (or a Manager allows credit with a reason)
+- [x] Prints: admission record with general consent, interim bill
+
+### IP account and billing
+- [x] Bed and nursing charges worked out by midnight census per bed category (same-day: one day at the dearest bed)
+- [x] Services, visits and procedures posted to the running account; manual charges need a Manager; removal with a reason
+- [x] Pharmacy issues charged to the admission (no payment at the counter); must be settled before discharge
+- [x] Ward lab / X-ray / scan orders by the doctor go on the IP account; the lab works without a counter bill; removing the charge cancels a test not yet done
+- [x] Package billing: package line, covered stay and services shown as "in package", extra days / implants / items outside the package billed on top; package price change needs a Manager and a reason
+- [x] Final IP bill with category discount and optional line discounts
+
+### Clinical
+- [x] Nursing station: vitals with range checks, intake / output (8 AM to 8 AM), nursing notes and doctor progress notes (strike-out within 24 h), drug chart with allergy check, medication administration record (given / held / refused, double-dose guard)
+- [x] Discharge (or death) summary: draft, finalise with allergy check on discharge medicines, Admin reopen; print with DRAFT watermark
+- [x] Operation theatre: theatres, scheduling with theatre and surgeon clash checks, consent + checklist before start, operative notes, implants with serial numbers; surgery, anaesthesia, OT hours and implants charged automatically
+- [x] Emergency / casualty: quick registration, triage (Red / Yellow / Green / Black), casualty board with waiting time, MLC numbers, police informed, outcome (discharged / admitted / referred / LAMA / death)
+- [x] MLC register (casualty + admissions) with A4 landscape print
+- [x] Dashboard: beds, occupancy, in-patients, admissions / discharges today, discharge advised
+
+### Still to do in Phase 4
+- [ ] ICU / HDU flowsheet (hourly vitals grid, ventilator settings, scores)
+- [ ] Doctor rounds list (my in-patients, today's notes)
+- [ ] Diet orders for the kitchen
+- [ ] Bed charges when a patient upgrades above the package's room
+
+### Quality
+- [x] Migrations (additive only): Inpatient, DischargeSummary, NursingStation, OperationTheatre, Emergency, IpPackages, WardOrders
+- [x] 51 automated API workflow tests passing (41 → 51 this phase)
+- [x] Desktop screens checked with headless screenshots
+
+### Please check
+- **Rates are sample values:** bed tariff, nursing per day, OT per hour (OT-1, OT-2, minor OT), anaesthesia (GA / RA / LA), surgery rates (appendicectomy, cholecystectomy, hernia, LSCS, ORIF, phaco, debridement) and the 5 IP packages. Set your own in Masters.
+- **Consent wording** on the admission record is a general template. Ask your legal / medical records team to approve it (Malayalam text can be added).
+- **Packages:** decide what each package includes (radiology? doctor visits?) — tick boxes in Masters > IP packages.
+- Demo data now includes 3 in-patients, 1 surgery today and 2 casualty cases (one MLC).
+
