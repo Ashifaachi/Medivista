@@ -56,6 +56,12 @@ public class AppDbContext : DbContext
     public DbSet<Indent> Indents => Set<Indent>();
     public DbSet<StockAdjustment> StockAdjustments => Set<StockAdjustment>();
     public DbSet<PurchaseReturn> PurchaseReturns => Set<PurchaseReturn>();
+    public DbSet<BedCategory> BedCategories => Set<BedCategory>();
+    public DbSet<Ward> Wards => Set<Ward>();
+    public DbSet<Bed> Beds => Set<Bed>();
+    public DbSet<Admission> Admissions => Set<Admission>();
+    public DbSet<BedStay> BedStays => Set<BedStay>();
+    public DbSet<IpCharge> IpCharges => Set<IpCharge>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
@@ -182,6 +188,28 @@ public class AppDbContext : DbContext
         m.Entity<IndentItem>().HasOne(x => x.Drug).WithMany().OnDelete(DeleteBehavior.Restrict);
         m.Entity<StockAdjustment>().HasIndex(x => x.AdjustmentNo).IsUnique();
         m.Entity<PurchaseReturn>().HasIndex(x => x.ReturnNo).IsUnique();
+        m.Entity<BedCategory>().HasIndex(x => x.Code).IsUnique();
+        m.Entity<Ward>().HasIndex(x => x.Code).IsUnique();
+        m.Entity<Ward>().HasOne(x => x.Store).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<Ward>().HasMany(x => x.Beds).WithOne(x => x.Ward).HasForeignKey(x => x.WardId).OnDelete(DeleteBehavior.Restrict);
+        m.Entity<Bed>().HasIndex(x => new { x.WardId, x.BedNo }).IsUnique();
+        m.Entity<Bed>().HasOne(x => x.BedCategory).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<Admission>().HasIndex(x => x.IpNo).IsUnique();
+        m.Entity<Admission>().HasIndex(x => new { x.PatientId, x.Status });
+        m.Entity<Admission>().HasOne(x => x.Patient).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<Admission>().HasOne(x => x.Doctor).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<Admission>().HasOne(x => x.Department).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<Admission>().HasOne(x => x.Bed).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<Admission>().HasMany(x => x.Stays).WithOne().HasForeignKey(x => x.AdmissionId).OnDelete(DeleteBehavior.Cascade);
+        m.Entity<Admission>().HasMany(x => x.Charges).WithOne().HasForeignKey(x => x.AdmissionId).OnDelete(DeleteBehavior.Cascade);
+        // only one patient per occupied bed, only one open admission per patient
+        m.Entity<Admission>().HasIndex(x => x.BedId).IsUnique().HasFilter("\"Status\" IN (0, 1)").HasDatabaseName("IX_Admissions_OpenBed");
+        m.Entity<Admission>().HasIndex(x => x.PatientId).IsUnique().HasFilter("\"Status\" IN (0, 1)").HasDatabaseName("IX_Admissions_OpenPatient");
+        m.Entity<BedStay>().HasOne(x => x.Bed).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<BedStay>().HasOne(x => x.BedCategory).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<IpCharge>().HasOne(x => x.ServiceItem).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<IpCharge>().HasOne(x => x.Doctor).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<IpCharge>().Property(x => x.Quantity).HasPrecision(14, 3);
         m.Entity<PurchaseReturn>().HasOne(x => x.Vendor).WithMany().OnDelete(DeleteBehavior.Restrict);
         m.Entity<PurchaseReturn>().HasOne(x => x.Store).WithMany().OnDelete(DeleteBehavior.Restrict);
         m.Entity<PurchaseReturn>().HasMany(x => x.Items).WithOne().HasForeignKey(x => x.PurchaseReturnId).OnDelete(DeleteBehavior.Cascade);

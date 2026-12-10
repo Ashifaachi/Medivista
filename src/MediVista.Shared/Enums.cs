@@ -84,7 +84,11 @@ public static class Policies
     public const string PurchaseApproval = "PurchaseApproval"; // approve POs, stock adjustments
     public const string StockView = "StockView";       // see stock, batches and expiry
     public const string WardStock = "WardStock";       // raise indents, issue consumables to patients
-    public const string PharmacyReports = "PharmacyReports"; // pharmacy sales / GST, purchase register, stock value, H1 register
+    public const string PharmacyReports = "PharmacyReports";
+    public const string InpatientView = "InpatientView"; // bed board, admitted patients, running bill
+    public const string Admission = "Admission";       // admit, transfer bed, discharge, bed status
+    public const string IpCharges = "IpCharges";       // post services / procedures to an in-patient's account
+    public const string DischargeAdvice = "DischargeAdvice"; // doctor advises discharge // pharmacy sales / GST, purchase register, stock value, H1 register
 
     public static readonly Dictionary<string, string[]> Map = new()
     {
@@ -107,6 +111,10 @@ public static class Policies
         [Inventory] = new[] { Roles.Admin, Roles.Manager, Roles.Pharmacist, Roles.StoreKeeper },
         [PurchaseApproval] = new[] { Roles.Admin, Roles.Manager },
         [StockView] = new[] { Roles.Admin, Roles.Manager, Roles.Pharmacist, Roles.StoreKeeper, Roles.Nurse, Roles.Doctor, Roles.Accountant },
+        [InpatientView] = new[] { Roles.Admin, Roles.Manager, Roles.Receptionist, Roles.Nurse, Roles.Doctor, Roles.Cashier, Roles.Accountant, Roles.Pharmacist },
+        [Admission] = new[] { Roles.Admin, Roles.Manager, Roles.Receptionist },
+        [IpCharges] = new[] { Roles.Admin, Roles.Manager, Roles.Receptionist, Roles.Nurse, Roles.Cashier },
+        [DischargeAdvice] = new[] { Roles.Admin, Roles.Doctor },
         [PharmacyReports] = new[] { Roles.Admin, Roles.Manager, Roles.Accountant, Roles.Pharmacist },
         [WardStock] = new[] { Roles.Admin, Roles.Manager, Roles.Nurse, Roles.Pharmacist, Roles.StoreKeeper },
         [Investigations] = new[] { Roles.Admin, Roles.Manager, Roles.Receptionist, Roles.Nurse, Roles.Doctor, Roles.LabTechnician, Roles.Radiographer },
@@ -135,3 +143,10 @@ public enum StockMovementType
 
 public enum IndentStatus { Pending, PartlyIssued, Issued, Rejected, Cancelled }
 
+
+// ---------------- Phase 4: Inpatient ----------------
+
+public enum BedStatus { Available, Occupied, Cleaning, Blocked }
+public enum AdmissionType { Planned, Emergency, DayCare }
+public enum AdmissionStatus { Admitted, DischargeAdvised, Discharged, Cancelled }
+public enum DischargeType { Normal, OnRequest, LAMA, Referred, Death, Absconded }

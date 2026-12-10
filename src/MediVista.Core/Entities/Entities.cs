@@ -350,6 +350,8 @@ public class Bill : Entity
     public PatientCategory PatientCategory { get; set; } = null!;
     public int? OpVisitId { get; set; }
     public OpVisit? OpVisit { get; set; }
+    /// <summary>IP: the admission this final bill is for.</summary>
+    public int? AdmissionId { get; set; }
     public DateTime BillDate { get; set; }
     public decimal GrossAmount { get; set; }
     public decimal DiscountAmount { get; set; }
@@ -730,4 +732,109 @@ public class StockAdjustment : Entity
     public DrugBatch DrugBatch { get; set; } = null!;
     public decimal QuantityChange { get; set; }
     [MaxLength(300)] public string Reason { get; set; } = "";
+}
+
+// ======================================================================== Phase 4: Inpatient
+
+/// <summary>Bed tariff: General ward, Semi-private, Private, ICU... charged per day (midnight census).</summary>
+public class BedCategory : Entity
+{
+    [MaxLength(20)] public string Code { get; set; } = "";
+    [MaxLength(80)] public string Name { get; set; } = "";
+    public decimal DailyRate { get; set; }
+    public decimal NursingRate { get; set; }
+    public bool IsIntensive { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+public class Ward : Entity
+{
+    [MaxLength(20)] public string Code { get; set; } = "";
+    [MaxLength(120)] public string Name { get; set; } = "";
+    [MaxLength(40)] public string? Floor { get; set; }
+    /// <summary>The ward's sub-store for medicines and consumables, if it has one.</summary>
+    public int? StoreId { get; set; }
+    public Store? Store { get; set; }
+    public bool IsActive { get; set; } = true;
+    public List<Bed> Beds { get; set; } = new();
+}
+
+public class Bed : Entity
+{
+    public int WardId { get; set; }
+    public Ward Ward { get; set; } = null!;
+    [MaxLength(20)] public string BedNo { get; set; } = "";
+    [MaxLength(20)] public string? RoomNo { get; set; }
+    public int BedCategoryId { get; set; }
+    public BedCategory BedCategory { get; set; } = null!;
+    public BedStatus Status { get; set; }
+    [MaxLength(200)] public string? StatusNote { get; set; }
+    public bool IsActive { get; set; } = true;
+    [Timestamp] public uint Version { get; set; }
+}
+
+public class Admission : Entity
+{
+    [MaxLength(30)] public string IpNo { get; set; } = "";
+    public int PatientId { get; set; }
+    public Patient Patient { get; set; } = null!;
+    public AdmissionType Type { get; set; }
+    public AdmissionStatus Status { get; set; }
+    public DateTime AdmittedAt { get; set; }
+    public int DoctorId { get; set; }
+    public Doctor Doctor { get; set; } = null!;
+    public int DepartmentId { get; set; }
+    public Department Department { get; set; } = null!;
+    public int? OpVisitId { get; set; }
+    public int BedId { get; set; }
+    public Bed Bed { get; set; } = null!;
+    [MaxLength(500)] public string? ProvisionalDiagnosis { get; set; }
+    [MaxLength(120)] public string? AttendantName { get; set; }
+    [MaxLength(30)] public string? AttendantPhone { get; set; }
+    [MaxLength(40)] public string? AttendantRelation { get; set; }
+    public bool IsMlc { get; set; }
+    [MaxLength(60)] public string? MlcNo { get; set; }
+    public DateTime? DischargeAdvisedAt { get; set; }
+    [MaxLength(60)] public string? DischargeAdvisedBy { get; set; }
+    public DateTime? DischargedAt { get; set; }
+    public DischargeType? DischargeType { get; set; }
+    [MaxLength(500)] public string? DischargeNotes { get; set; }
+    public int? FinalBillId { get; set; }
+    [MaxLength(300)] public string? CancelReason { get; set; }
+    public List<BedStay> Stays { get; set; } = new();
+    public List<IpCharge> Charges { get; set; } = new();
+    [Timestamp] public uint Version { get; set; }
+}
+
+/// <summary>Which bed the patient was in, and when (admission bed, then each transfer).</summary>
+public class BedStay
+{
+    public int Id { get; set; }
+    public int AdmissionId { get; set; }
+    public int BedId { get; set; }
+    public Bed Bed { get; set; } = null!;
+    public int BedCategoryId { get; set; }
+    public BedCategory BedCategory { get; set; } = null!;
+    public DateTime FromAt { get; set; }
+    public DateTime? ToAt { get; set; }
+    [MaxLength(200)] public string? Reason { get; set; }
+    [MaxLength(60)] public string? By { get; set; }
+}
+
+/// <summary>A service, procedure or visit posted to an in-patient's running account (bed charges are worked out, not posted).</summary>
+public class IpCharge : Entity
+{
+    public int AdmissionId { get; set; }
+    public DateTime ChargedAt { get; set; }
+    public int? ServiceItemId { get; set; }
+    public ServiceItem? ServiceItem { get; set; }
+    [MaxLength(250)] public string Description { get; set; } = "";
+    public ServiceCategory Category { get; set; }
+    public int? DoctorId { get; set; }
+    public Doctor? Doctor { get; set; }
+    public decimal Quantity { get; set; }
+    public decimal Rate { get; set; }
+    public decimal TaxPercent { get; set; }
+    public bool IsCancelled { get; set; }
+    [MaxLength(300)] public string? CancelReason { get; set; }
 }

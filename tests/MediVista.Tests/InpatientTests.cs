@@ -1,0 +1,182 @@
+using System.Net;
+using MediVista.Core.Entities;
+using MediVista.Core.Services;
+using MediVista.Shared;
+
+namespace MediVista.Tests;
+
+[Collection("api")]
+public class InpatientTests
+{
+    private readonly TestApp _app;
+    public InpatientTests(TestApp app) => _app = app;
+
+    private static int _n = 800000;
+    private static int Next() => Interlocked.Increment(ref _n);
+
+    private async Task<PatientDto> NewPatient()
+    {
+        var front = await _app.LoginAsync("reception");
+        return await front.Post("/api/patients", new PatientDto
+        {
+            FirstName = "Ward", LastName = "Patient", Gender = Gender.Female, AgeYears = 62,
+            Phone = "94471" + Next(), PatientCategoryId = 1, City = "Kozhikode"
+        }).Ok<PatientDto>();
+    }
+
+    private static async Task<BedDto> FreeBed(HttpClient c, string wardCode)
+    {
+        var wards = await c.GetAsync("/api/wards").Ok<List<WardDto>>();
+        var ward = wards.Single(w => w.Code == wardCode);
+        return (await c.GetAsync($"/api/beds?wardId={ward.Id}").Ok<List<BedDto>>()).First(b => b.Status == BedStatus.Available);
+    }
+
+    private static async Task<int> DoctorId(HttpClient c) =>
+        (await c.GetAsync("/api/doctors").Ok<List<DoctorDto>>()).First(d => d.FullName.Contains("Anil")).Id;
+
+    [Fact]
+    public async Task Admission_transfer_charges_final_bill_and_discharge()
+    {
+        var front = await _app.LoginAsync("reception");
+        var patient = await NewPatient();
+        var bed = await FreeBed(front, "GW-F");
+        var admit = new AdmitRequest
+        {
+            PatientId = patient.Id, BedId = bed.Id, DoctorId = await DoctorId(front), Type = AdmissionType.Emergency,
+            ProvisionalDiagnosis = "Community acquired pneumonia", IsMlc = true
+        };
+        Assert.Contains("attendant", await front.Post("/api/admissions", admit).Fails());
+        admit.AttendantName = "Rasheed"; admit.AttendantPhone = "9447000111"; admit.AttendantRelation = "Son";
+        Assert.Contains("MLC number", await front.Post("/api/admissions", admit).Fails());
+        admit.IsMlc = false;
+        admit.Advance = new PaymentInput { Mode = PaymentMode.Cash, Amount = 5000 };
+        var nurse = await _app.LoginAsync("nurse");
+        await nurse.Post("/api/admissions", admit).Fails(HttpStatusCode.Forbidden);
+
+        var a = await front.Post("/api/admissions", admit).Ok<AdmissionDto>();
+        Assert.StartsWith("IP", a.IpNo);
+        Assert.Equal(AdmissionStatus.Admitted, a.Status);
+        Assert.Contains(bed.BedNo, a.BedText);
+        Assert.Contains("already admitted", await front.Post("/api/admissions", admit).Fails());
+        var other = await NewPatient();
+        Assert.Contains("occupied", await front.Post("/api/admissions", new AdmitRequest
+        {
+            PatientId = other.Id, BedId = bed.Id, DoctorId = admit.DoctorId, AttendantName = "X", AttendantPhone = "9000000000"
+        }).Fails());
+        var board = await nurse.GetAsync("/api/beds").Ok<List<BedDto>>();
+        Assert.Equal(a.IpNo, board.Single(b => b.Id == bed.Id).IpNo);
+
+        // nurse posts doctor visits; manual charges need a Manager
+        var services = await front.GetAsync("/api/services").Ok<List<ServiceItemDto>>();
+        var visit = services.First(s => s.Code == "IPV");
+        await nurse.Post($"/api/admissions/{a.Id}/charges", new IpChargeInput { ServiceItemId = visit.Id, DoctorId = admit.DoctorId }).Ok<IpChargeDto>();
+        await nurse.Post($"/api/admissions/{a.Id}/charges", new IpChargeInput { ServiceItemId = visit.Id, DoctorId = admit.DoctorId }).Ok<IpChargeDto>();
+        Assert.Contains("Manager", await nurse.Post($"/api/admissions/{a.Id}/charges", new IpChargeInput { Description = "Special bed", Rate = 100 }).Fails());
+        var wrong = await nurse.Post($"/api/admissions/{a.Id}/charges", new IpChargeInput { ServiceItemId = services.First(s => s.Code == "IPV-SPL").Id }).Ok<IpChargeDto>();
+        await nurse.Post($"/api/admissions/{a.Id}/charges/{wrong.Id}/cancel", new ReasonRequest { Reason = "Posted by mistake" }).Ok<IpChargeDto>();
+
+        // move to a private room; the general bed goes for cleaning
+        var pvt = await FreeBed(front, "PVT");
+        Assert.Contains("reason", await front.Post($"/api/admissions/{a.Id}/transfer", new TransferBedRequest { BedId = pvt.Id }).Fails());
+        a = await front.Post($"/api/admissions/{a.Id}/transfer", new TransferBedRequest { BedId = pvt.Id, Reason = "Family asked for a private room" }).Ok<AdmissionDto>();
+        Assert.Equal(2, a.Stays.Count);
+        board = await nurse.GetAsync("/api/beds").Ok<List<BedDto>>();
+        Assert.Equal(BedStatus.Cleaning, board.Single(b => b.Id == bed.Id).Status);
+        Assert.Equal(BedStatus.Occupied, board.Single(b => b.Id == pvt.Id).Status);
+        await nurse.Put($"/api/beds/{bed.Id}/status", new BedStatusRequest { Status = BedStatus.Available }).Ok<BedDto>();
+
+        // same day: one day at the dearest bed used (private room 3500 + nursing 500)
+        var account = await nurse.GetAsync($"/api/admissions/{a.Id}/account").Ok<IpAccountDto>();
+        Assert.Equal(3500m + 500m + 1000m, account.ChargesTotal);
+        Assert.Equal(5000m, account.AdvanceBalance);
+
+        var cashier = await _app.LoginAsync("cashier");
+        Assert.Contains("advise discharge", await cashier.Post($"/api/admissions/{a.Id}/final-bill", new FinalBillRequest()).Fails());
+        await cashier.Post($"/api/admissions/{a.Id}/advise-discharge", new DischargeAdviceRequest()).Fails(HttpStatusCode.Forbidden);
+        var doctor = await _app.LoginAsync("dr.anil");
+        a = await doctor.Post($"/api/admissions/{a.Id}/advise-discharge", new DischargeAdviceRequest { Type = DischargeType.Normal, Notes = "Review in OP after 1 week" }).Ok<AdmissionDto>();
+        Assert.Equal(AdmissionStatus.DischargeAdvised, a.Status);
+
+        var bill = await cashier.Post($"/api/admissions/{a.Id}/final-bill", new FinalBillRequest()).Ok<BillDto>();
+        Assert.Equal(BillType.IP, bill.BillType);
+        Assert.StartsWith("IPB", bill.BillNo);
+        Assert.Equal(5000m, bill.NetAmount);
+        Assert.Equal(2m, bill.Items.Single(i => i.Description.StartsWith("Doctor Visit")).Quantity);
+        Assert.Contains("already made", await cashier.Post($"/api/admissions/{a.Id}/final-bill", new FinalBillRequest()).Fails());
+        Assert.Contains("final bill is ready", await nurse.Post($"/api/admissions/{a.Id}/charges", new IpChargeInput { ServiceItemId = visit.Id }).Fails());
+
+        Assert.Contains("still due", await front.Post($"/api/admissions/{a.Id}/discharge", new DischargeRequest()).Fails());
+        await cashier.Post($"/api/bills/{bill.Id}/payments", new PaymentInput { Mode = PaymentMode.Advance, Amount = 5000 }).Ok<BillDto>();
+        a = await front.Post($"/api/admissions/{a.Id}/discharge", new DischargeRequest { Type = DischargeType.Normal }).Ok<AdmissionDto>();
+        Assert.Equal(AdmissionStatus.Discharged, a.Status);
+        Assert.Equal(bill.BillNo, a.FinalBillNo);
+        board = await nurse.GetAsync("/api/beds").Ok<List<BedDto>>();
+        Assert.Equal(BedStatus.Cleaning, board.Single(b => b.Id == pvt.Id).Status);
+        Assert.Null(board.Single(b => b.Id == pvt.Id).AdmissionId);
+        await nurse.Put($"/api/beds/{pvt.Id}/status", new BedStatusRequest { Status = BedStatus.Available }).Ok<BedDto>();
+        Assert.Contains("discharged", await front.Post($"/api/admissions/{a.Id}/transfer", new TransferBedRequest { BedId = bed.Id, Reason = "x" }).Fails());
+    }
+
+    [Fact]
+    public async Task Admission_can_be_cancelled_soon_after_and_beds_can_be_blocked()
+    {
+        var front = await _app.LoginAsync("reception");
+        var patient = await NewPatient();
+        var bed = await FreeBed(front, "GW-M");
+        var a = await front.Post("/api/admissions", new AdmitRequest
+        {
+            PatientId = patient.Id, BedId = bed.Id, DoctorId = await DoctorId(front), AttendantName = "Mini", AttendantPhone = "9447000222"
+        }).Ok<AdmissionDto>();
+        Assert.Contains("reason", await front.Post($"/api/admissions/{a.Id}/cancel", new ReasonRequest()).Fails());
+        a = await front.Post($"/api/admissions/{a.Id}/cancel", new ReasonRequest { Reason = "Patient went to another hospital" }).Ok<AdmissionDto>();
+        Assert.Equal(AdmissionStatus.Cancelled, a.Status);
+
+        var nurse = await _app.LoginAsync("nurse");
+        Assert.Contains("why", await nurse.Put($"/api/beds/{bed.Id}/status", new BedStatusRequest { Status = BedStatus.Blocked }).Fails());
+        await nurse.Put($"/api/beds/{bed.Id}/status", new BedStatusRequest { Status = BedStatus.Blocked, Note = "Oxygen line repair" }).Ok<BedDto>();
+        Assert.Contains("blocked", await front.Post("/api/admissions", new AdmitRequest
+        {
+            PatientId = patient.Id, BedId = bed.Id, DoctorId = a.DoctorId, AttendantName = "Mini", AttendantPhone = "9447000222"
+        }).Fails());
+        await nurse.Put($"/api/beds/{bed.Id}/status", new BedStatusRequest { Status = BedStatus.Available }).Ok<BedDto>();
+
+        // masters: a new ward with a bed (Admin / Manager)
+        var admin = await _app.LoginAsync("admin", "Admin@123");
+        var cats = await admin.GetAsync("/api/bed-categories").Ok<List<BedCategoryDto>>();
+        var ward = await admin.Post("/api/wards", new WardDto { Code = "W" + Next(), Name = "Test Ward" }).Ok<WardDto>();
+        var newBed = await admin.Post("/api/beds", new BedDto { WardId = ward.Id, BedNo = "t1", BedCategoryId = cats[0].Id }).Ok<BedDto>();
+        Assert.Equal("T1", newBed.BedNo);
+        Assert.Contains("already exists", await admin.Post("/api/beds", new BedDto { WardId = ward.Id, BedNo = "T1", BedCategoryId = cats[0].Id }).Fails());
+        await nurse.Post("/api/wards", new WardDto { Code = "X" + Next(), Name = "Nope" }).Fails(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public void Bed_days_by_midnight_census()
+    {
+        var svc = new InpatientService(null!, null!, null!, null!, new TestClock(), null!);
+        var gen = new BedCategory { Id = 1, Name = "General", DailyRate = 800 };
+        var pvt = new BedCategory { Id = 2, Name = "Private", DailyRate = 3500 };
+        var icu = new BedCategory { Id = 3, Name = "ICU", DailyRate = 7500 };
+        static DateTime Ist(int day, int hour) => new DateTime(2026, 12, day, hour, 0, 0, DateTimeKind.Utc).AddHours(-5.5);
+
+        // 10 Dec 22:00 general → 12 Dec 09:00 private → 14 Dec 11:00 discharge: 2 + 2 days
+        var a = new Admission();
+        a.Stays.Add(new BedStay { BedCategory = gen, FromAt = Ist(10, 22), ToAt = Ist(12, 9) });
+        a.Stays.Add(new BedStay { BedCategory = pvt, FromAt = Ist(12, 9), ToAt = Ist(14, 11) });
+        var days = svc.BedDays(a, Ist(14, 11));
+        Assert.Equal(2, days.Single(d => d.Category.Id == 1).Days);
+        Assert.Equal(2, days.Single(d => d.Category.Id == 2).Days);
+
+        // day care 08:00 → 17:00, moved to ICU for an hour: one ICU day
+        var dc = new Admission();
+        dc.Stays.Add(new BedStay { BedCategory = gen, FromAt = Ist(10, 8), ToAt = Ist(10, 12) });
+        dc.Stays.Add(new BedStay { BedCategory = icu, FromAt = Ist(10, 12), ToAt = Ist(10, 13) });
+        dc.Stays.Add(new BedStay { BedCategory = gen, FromAt = Ist(10, 13), ToAt = Ist(10, 17) });
+        Assert.Equal((3, 1), svc.BedDays(dc, Ist(10, 17)).Select(d => (d.Category.Id, d.Days)).Single());
+
+        // still admitted: counted up to now
+        var open = new Admission();
+        open.Stays.Add(new BedStay { BedCategory = gen, FromAt = Ist(10, 9) });
+        Assert.Equal(3, svc.BedDays(open, Ist(13, 8)).Single().Days);
+    }
+}

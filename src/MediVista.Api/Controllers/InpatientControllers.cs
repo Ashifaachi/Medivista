@@ -1,0 +1,107 @@
+using MediVista.Core.Services;
+using MediVista.Shared;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace MediVista.Api.Controllers;
+
+[ApiController, Route("api/bed-categories")]
+public class BedCategoriesController : ControllerBase
+{
+    private readonly InpatientService _ip;
+    public BedCategoriesController(InpatientService ip) => _ip = ip;
+
+    [HttpGet, Authorize]
+    public Task<List<BedCategoryDto>> List(bool includeInactive = false) => _ip.BedCategoriesAsync(includeInactive);
+
+    [HttpPost, Authorize(Policy = Policies.Masters)]
+    public Task<BedCategoryDto> Create(BedCategoryDto d) => _ip.SaveBedCategoryAsync(null, d);
+
+    [HttpPut("{id:int}"), Authorize(Policy = Policies.Masters)]
+    public Task<BedCategoryDto> Update(int id, BedCategoryDto d) => _ip.SaveBedCategoryAsync(id, d);
+}
+
+[ApiController, Route("api/wards")]
+public class WardsController : ControllerBase
+{
+    private readonly InpatientService _ip;
+    public WardsController(InpatientService ip) => _ip = ip;
+
+    [HttpGet, Authorize]
+    public Task<List<WardDto>> List(bool includeInactive = false) => _ip.WardsAsync(includeInactive);
+
+    [HttpPost, Authorize(Policy = Policies.Masters)]
+    public Task<WardDto> Create(WardDto d) => _ip.SaveWardAsync(null, d);
+
+    [HttpPut("{id:int}"), Authorize(Policy = Policies.Masters)]
+    public Task<WardDto> Update(int id, WardDto d) => _ip.SaveWardAsync(id, d);
+}
+
+[ApiController, Route("api/beds")]
+public class BedsController : ControllerBase
+{
+    private readonly InpatientService _ip;
+    public BedsController(InpatientService ip) => _ip = ip;
+
+    /// <summary>Bed board: every bed with its patient.</summary>
+    [HttpGet, Authorize(Policy = Policies.InpatientView)]
+    public Task<List<BedDto>> Board(int? wardId, bool includeInactive = false) => _ip.BedBoardAsync(wardId, includeInactive);
+
+    [HttpPost, Authorize(Policy = Policies.Masters)]
+    public Task<BedDto> Create(BedDto d) => _ip.SaveBedAsync(null, d);
+
+    [HttpPut("{id:int}"), Authorize(Policy = Policies.Masters)]
+    public Task<BedDto> Update(int id, BedDto d) => _ip.SaveBedAsync(id, d);
+
+    /// <summary>Cleaned and ready, or blocked.</summary>
+    [HttpPut("{id:int}/status"), Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Receptionist},{Roles.Nurse}")]
+    public Task<BedDto> Status(int id, BedStatusRequest r) => _ip.SetBedStatusAsync(id, r);
+}
+
+[ApiController, Route("api/admissions")]
+public class AdmissionsController : ControllerBase
+{
+    private readonly InpatientService _ip;
+    public AdmissionsController(InpatientService ip) => _ip = ip;
+
+    [HttpGet, Authorize(Policy = Policies.InpatientView)]
+    public Task<List<AdmissionDto>> List(bool current = true, DateOnly? from = null, DateOnly? to = null, string? q = null) =>
+        _ip.ListAsync(current, from, to, q);
+
+    [HttpGet("{id:int}"), Authorize(Policy = Policies.InpatientView)]
+    public Task<AdmissionDto> Get(int id) => _ip.GetAsync(id);
+
+    [HttpGet("patient/{patientId:int}/current"), Authorize(Policy = Policies.PatientRead)]
+    public async Task<ActionResult<AdmissionDto>> Current(int patientId) =>
+        await _ip.CurrentForPatientAsync(patientId) is { } a ? a : NoContent();
+
+    [HttpPost, Authorize(Policy = Policies.Admission)]
+    public Task<AdmissionDto> Admit(AdmitRequest r) => _ip.AdmitAsync(r);
+
+    [HttpPost("{id:int}/transfer"), Authorize(Policy = Policies.Admission)]
+    public Task<AdmissionDto> Transfer(int id, TransferBedRequest r) => _ip.TransferAsync(id, r);
+
+    [HttpPost("{id:int}/advise-discharge"), Authorize(Policy = Policies.DischargeAdvice)]
+    public Task<AdmissionDto> AdviseDischarge(int id, DischargeAdviceRequest r) => _ip.AdviseDischargeAsync(id, r);
+
+    [HttpPost("{id:int}/revoke-discharge-advice"), Authorize(Policy = Policies.DischargeAdvice)]
+    public Task<AdmissionDto> RevokeAdvice(int id) => _ip.RevokeDischargeAdviceAsync(id);
+
+    [HttpPost("{id:int}/cancel"), Authorize(Policy = Policies.Admission)]
+    public Task<AdmissionDto> Cancel(int id, ReasonRequest b) => _ip.CancelAsync(id, b.Reason);
+
+    [HttpGet("{id:int}/account"), Authorize(Policy = Policies.InpatientView)]
+    public Task<IpAccountDto> Account(int id) => _ip.AccountAsync(id);
+
+    [HttpPost("{id:int}/charges"), Authorize(Policy = Policies.IpCharges)]
+    public Task<IpChargeDto> AddCharge(int id, IpChargeInput r) => _ip.AddChargeAsync(id, r);
+
+    [HttpPost("{id:int}/charges/{chargeId:int}/cancel"), Authorize(Policy = Policies.IpCharges)]
+    public Task<IpChargeDto> CancelCharge(int id, int chargeId, ReasonRequest b) => _ip.CancelChargeAsync(id, chargeId, b.Reason);
+
+    [HttpPost("{id:int}/final-bill"), Authorize(Policy = Policies.Billing)]
+    public Task<BillDto> FinalBill(int id, FinalBillRequest r) => _ip.PrepareFinalBillAsync(id, r.DiscountReason, r.Discounts);
+
+    [HttpPost("{id:int}/discharge"), Authorize(Policy = Policies.Admission)]
+    public Task<AdmissionDto> Discharge(int id, DischargeRequest r) => _ip.DischargeAsync(id, r);
+}
