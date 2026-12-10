@@ -874,3 +874,68 @@ public class DischargeMedication : Entity
     [MaxLength(200)] public string? Instructions { get; set; }
     public int SortOrder { get; set; }
 }
+
+// ---------------- nursing station ----------------
+
+/// <summary>One set of vitals charted on the ward.</summary>
+public class IpVital : Entity
+{
+    public int AdmissionId { get; set; }
+    public DateTime RecordedAt { get; set; }
+    public decimal? TemperatureF { get; set; }
+    public int? Pulse { get; set; }
+    public int? RespiratoryRate { get; set; }
+    public int? BpSystolic { get; set; }
+    public int? BpDiastolic { get; set; }
+    public int? SpO2 { get; set; }
+    public decimal? BloodSugar { get; set; }
+    public int? PainScore { get; set; }
+    public int? IntakeMl { get; set; }
+    public int? OutputMl { get; set; }
+    [MaxLength(300)] public string? Note { get; set; }
+}
+
+/// <summary>Nursing note, doctor's progress note or shift handover. Never edited: the author can strike it out with a reason.</summary>
+public class IpNote : Entity
+{
+    public int AdmissionId { get; set; }
+    public IpNoteType Type { get; set; }
+    public DateTime NotedAt { get; set; }
+    [MaxLength(4000)] public string Text { get; set; } = "";
+    [MaxLength(120)] public string? AuthorName { get; set; }
+    public bool IsStruck { get; set; }
+    [MaxLength(300)] public string? StruckReason { get; set; }
+}
+
+/// <summary>Doctor's medicine order for an in-patient (the drug chart).</summary>
+public class IpMedicationOrder : Entity
+{
+    public int AdmissionId { get; set; }
+    public int? DrugId { get; set; }
+    public Drug? Drug { get; set; }
+    [MaxLength(160)] public string DrugName { get; set; } = "";
+    [MaxLength(60)] public string? Dose { get; set; }
+    [MaxLength(30)] public string? Route { get; set; }
+    [MaxLength(40)] public string Frequency { get; set; } = "";
+    public bool IsPrn { get; set; }
+    public bool IsStat { get; set; }
+    [MaxLength(200)] public string? Instructions { get; set; }
+    public DateTime StartAt { get; set; }
+    public MedOrderStatus Status { get; set; }
+    [MaxLength(120)] public string? OrderedByName { get; set; }
+    public DateTime? StoppedAt { get; set; }
+    [MaxLength(60)] public string? StoppedBy { get; set; }
+    [MaxLength(300)] public string? StopReason { get; set; }
+    public List<IpMedicationDose> Doses { get; set; } = new();
+}
+
+/// <summary>A dose given (or held / refused) by the nurse: the MAR.</summary>
+public class IpMedicationDose : Entity
+{
+    public int OrderId { get; set; }
+    public int AdmissionId { get; set; }
+    public DateTime GivenAt { get; set; }
+    public DoseStatus Status { get; set; }
+    [MaxLength(300)] public string? Note { get; set; }
+    [MaxLength(120)] public string? GivenByName { get; set; }
+}

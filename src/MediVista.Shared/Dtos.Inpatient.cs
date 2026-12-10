@@ -241,3 +241,113 @@ public class DischargeSummaryDto
     public bool AllergyOverride { get; set; }
     public string StatusText => !Exists ? "Not started" : IsFinal ? $"Final · {FinalizedBy} · {FinalizedAt:dd-MM-yyyy hh:mm tt}" : $"Draft · last saved by {PreparedBy}";
 }
+
+// ---------------- Nursing station ----------------
+
+public class IpVitalDto
+{
+    public int Id { get; set; }
+    public DateTime? RecordedAt { get; set; }
+    public decimal? TemperatureF { get; set; }
+    public int? Pulse { get; set; }
+    public int? RespiratoryRate { get; set; }
+    public int? BpSystolic { get; set; }
+    public int? BpDiastolic { get; set; }
+    public int? SpO2 { get; set; }
+    public decimal? BloodSugar { get; set; }
+    public int? PainScore { get; set; }
+    public int? IntakeMl { get; set; }
+    public int? OutputMl { get; set; }
+    public string? Note { get; set; }
+    public string? RecordedBy { get; set; }
+    public string Bp => BpSystolic == null ? "" : $"{BpSystolic}/{BpDiastolic}";
+    /// <summary>Values outside the usual adult range (shown in red on the chart).</summary>
+    public bool Abnormal => TemperatureF is > 100.4m or < 96m || Pulse is > 110 or < 50 || SpO2 is < 92 || RespiratoryRate is > 24 or < 10
+                            || BpSystolic is > 160 or < 90;
+}
+
+public class IpNoteInput
+{
+    public IpNoteType Type { get; set; }
+    public string Text { get; set; } = "";
+}
+
+public class IpNoteDto
+{
+    public int Id { get; set; }
+    public IpNoteType Type { get; set; }
+    public DateTime NotedAt { get; set; }
+    public string Text { get; set; } = "";
+    public string? AuthorName { get; set; }
+    public string? Author { get; set; }
+    public bool IsStruck { get; set; }
+    public string? StruckReason { get; set; }
+    public string TypeLabel => Type switch { IpNoteType.DoctorProgress => "Doctor", IpNoteType.Handover => "Handover", _ => "Nursing" };
+}
+
+public class MedOrderInput
+{
+    public int? DrugId { get; set; }
+    public string DrugName { get; set; } = "";
+    public string? Dose { get; set; }
+    public string? Route { get; set; }
+    public string Frequency { get; set; } = "";
+    public bool IsPrn { get; set; }
+    public bool IsStat { get; set; }
+    public string? Instructions { get; set; }
+    public bool AllergyOverride { get; set; }
+}
+
+public class MedOrderDto
+{
+    public int Id { get; set; }
+    public int? DrugId { get; set; }
+    public string DrugName { get; set; } = "";
+    public string? Dose { get; set; }
+    public string? Route { get; set; }
+    public string Frequency { get; set; } = "";
+    public bool IsPrn { get; set; }
+    public bool IsStat { get; set; }
+    public string? Instructions { get; set; }
+    public DateTime StartAt { get; set; }
+    public MedOrderStatus Status { get; set; }
+    public string? OrderedByName { get; set; }
+    public DateTime? StoppedAt { get; set; }
+    public string? StopReason { get; set; }
+    public DateTime? LastGivenAt { get; set; }
+    public string? LastGivenBy { get; set; }
+    public int GivenToday { get; set; }
+    public bool IsActive => Status == MedOrderStatus.Active;
+    public string Display => $"{DrugName} {Dose} {Route} {Frequency}".Replace("  ", " ").Trim() + (IsStat ? " (STAT)" : IsPrn ? " (SOS)" : "");
+    public string LastGivenText => LastGivenAt == null ? "not given yet" : $"last {LastGivenAt:dd-MM hh:mm tt} · {GivenToday} today";
+}
+
+public class DoseInput
+{
+    public DoseStatus Status { get; set; }
+    public string? Note { get; set; }
+    public DateTime? GivenAt { get; set; }
+}
+
+public class DoseDto
+{
+    public int Id { get; set; }
+    public int OrderId { get; set; }
+    public string DrugText { get; set; } = "";
+    public DateTime GivenAt { get; set; }
+    public DoseStatus Status { get; set; }
+    public string? Note { get; set; }
+    public string? GivenByName { get; set; }
+}
+
+public class NursingChartDto
+{
+    public int AdmissionId { get; set; }
+    public List<IpVitalDto> Vitals { get; set; } = new();
+    public List<IpNoteDto> Notes { get; set; } = new();
+    public List<MedOrderDto> Orders { get; set; } = new();
+    public List<DoseDto> Doses { get; set; } = new();
+    /// <summary>Intake / output since 8 AM today (ml).</summary>
+    public int IntakeToday { get; set; }
+    public int OutputToday { get; set; }
+}

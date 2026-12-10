@@ -150,3 +150,6 @@ public enum BedStatus { Available, Occupied, Cleaning, Blocked }
 public enum AdmissionType { Planned, Emergency, DayCare }
 public enum AdmissionStatus { Admitted, DischargeAdvised, Discharged, Cancelled }
 public enum DischargeType { Normal, OnRequest, LAMA, Referred, Death, Absconded }
+public enum IpNoteType { Nursing, DoctorProgress, Handover }
+public enum MedOrderStatus { Active, Stopped, Completed }
+public enum DoseStatus { Given, Held, Refused, NotAvailable }

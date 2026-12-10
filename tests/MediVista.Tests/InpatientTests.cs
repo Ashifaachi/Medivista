@@ -308,4 +308,64 @@ public class InpatientTests
         d = await admin.Post($"/api/admissions/{a.Id}/discharge-summary/reopen", new ReasonRequest { Reason = "Correct dose" }).Ok<DischargeSummaryDto>();
         Assert.False(d.IsFinal);
     }
+
+    [Fact]
+    public async Task Nursing_chart_vitals_notes_drug_orders_and_doses()
+    {
+        var front = await _app.LoginAsync("reception");
+        var patient = await NewPatient();
+        var a = await front.Post("/api/admissions", new AdmitRequest
+        {
+            PatientId = patient.Id, BedId = (await FreeBed(front, "GW-F")).Id, DoctorId = await DoctorId(front),
+            AttendantName = "Leela", AttendantPhone = "9447000555"
+        }).Ok<AdmissionDto>();
+        var url = $"/api/admissions/{a.Id}/nursing";
+        var nurse = await _app.LoginAsync("nurse");
+        var doctor = await _app.LoginAsync("dr.anil");
+
+        // vitals: sanity checks, abnormal flag, intake / output
+        Assert.Contains("at least one", await nurse.Post($"{url}/vitals", new IpVitalDto()).Fails());
+        Assert.Contains("SpO2", await nurse.Post($"{url}/vitals", new IpVitalDto { SpO2 = 120 }).Fails());
+        Assert.Contains("both systolic", await nurse.Post($"{url}/vitals", new IpVitalDto { BpSystolic = 120 }).Fails());
+        Assert.Contains("future", await nurse.Post($"{url}/vitals", new IpVitalDto { Pulse = 80, RecordedAt = _app.Clock.Now.AddHours(2) }).Fails());
+        await front.Post($"{url}/vitals", new IpVitalDto { Pulse = 80 }).Fails(HttpStatusCode.Forbidden);
+        var v = await nurse.Post($"{url}/vitals", new IpVitalDto { TemperatureF = 101.8m, Pulse = 118, BpSystolic = 130, BpDiastolic = 84, SpO2 = 95, IntakeMl = 500 }).Ok<IpVitalDto>();
+        Assert.True(v.Abnormal);
+        await nurse.Post($"{url}/vitals", new IpVitalDto { OutputMl = 300 }).Ok<IpVitalDto>();
+
+        // notes: progress notes are the doctor's; only the author strikes out a note
+        Assert.Contains("Only a doctor", await nurse.Post($"{url}/notes", new IpNoteInput { Type = IpNoteType.DoctorProgress, Text = "x" }).Fails());
+        var note = await nurse.Post($"{url}/notes", new IpNoteInput { Type = IpNoteType.Nursing, Text = "Febrile, tepid sponging given" }).Ok<IpNoteDto>();
+        await doctor.Post($"{url}/notes", new IpNoteInput { Type = IpNoteType.DoctorProgress, Text = "Day 1. Start IV antibiotics." }).Ok<IpNoteDto>();
+        Assert.Contains("author", await doctor.Post($"{url}/notes/{note.Id}/strike", new ReasonRequest { Reason = "wrong" }).Fails());
+        (await nurse.Post($"{url}/notes/{note.Id}/strike", new ReasonRequest { Reason = "Wrong patient" })).EnsureSuccessStatusCode();
+
+        // drug chart
+        var order = new MedOrderInput { DrugName = "Inj. Ceftriaxone", Dose = "1 g", Route = "IV", Frequency = "12th hourly" };
+        await nurse.Post($"{url}/orders", order).Fails(HttpStatusCode.Forbidden);
+        var o = await doctor.Post($"{url}/orders", order).Ok<MedOrderDto>();
+        Assert.Contains("already on the drug chart", await doctor.Post($"{url}/orders", order).Fails());
+        var stat = await doctor.Post($"{url}/orders", new MedOrderInput { DrugName = "Inj. Paracetamol", Dose = "1 g", Route = "IV", IsStat = true }).Ok<MedOrderDto>();
+        Assert.Equal("STAT", stat.Frequency);
+
+        // MAR: double-dose guard, STAT completes after one dose, held needs a reason
+        await nurse.Post($"{url}/orders/{o.Id}/doses", new DoseInput { Status = DoseStatus.Given }).Ok<DoseDto>();
+        Assert.Contains("already given", await nurse.Post($"{url}/orders/{o.Id}/doses", new DoseInput { Status = DoseStatus.Given }).Fails());
+        Assert.Contains("why", await nurse.Post($"{url}/orders/{o.Id}/doses", new DoseInput { Status = DoseStatus.Held }).Fails());
+        await nurse.Post($"{url}/orders/{stat.Id}/doses", new DoseInput { Status = DoseStatus.Given }).Ok<DoseDto>();
+        Assert.Contains("STAT", await nurse.Post($"{url}/orders/{stat.Id}/doses", new DoseInput { Status = DoseStatus.Given }).Fails());
+        Assert.Contains("why", await doctor.Post($"{url}/orders/{o.Id}/stop", new ReasonRequest()).Fails());
+        await doctor.Post($"{url}/orders/{o.Id}/stop", new ReasonRequest { Reason = "Culture sensitive to oral drug" }).Ok<MedOrderDto>();
+        Assert.Contains("stopped", await nurse.Post($"{url}/orders/{o.Id}/doses", new DoseInput { Status = DoseStatus.Given }).Fails());
+
+        var chart = await nurse.GetAsync(url).Ok<NursingChartDto>();
+        Assert.Equal(2, chart.Vitals.Count);
+        Assert.Equal(500, chart.IntakeToday);
+        Assert.Equal(300, chart.OutputToday);
+        Assert.True(chart.Notes.Single(n => n.Id == note.Id).IsStruck);
+        Assert.Equal(MedOrderStatus.Stopped, chart.Orders.Single(x => x.Id == o.Id).Status);
+        Assert.Equal(MedOrderStatus.Completed, chart.Orders.Single(x => x.Id == stat.Id).Status);
+        Assert.Equal(1, chart.Orders.Single(x => x.Id == o.Id).GivenToday);
+        Assert.Equal(2, chart.Doses.Count);
+    }
 }

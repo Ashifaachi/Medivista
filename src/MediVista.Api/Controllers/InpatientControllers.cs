@@ -124,3 +124,31 @@ public class DischargeSummaryController : ControllerBase
     [HttpPost("reopen"), Authorize(Roles = Roles.Admin)]
     public Task<DischargeSummaryDto> Reopen(int id, ReasonRequest r) => _ds.ReopenAsync(id, r.Reason ?? "");
 }
+
+[ApiController, Route("api/admissions/{id:int}/nursing")]
+public class NursingController : ControllerBase
+{
+    private readonly NursingService _ns;
+    public NursingController(NursingService ns) => _ns = ns;
+
+    [HttpGet, Authorize(Policy = Policies.InpatientView)]
+    public Task<NursingChartDto> Chart(int id) => _ns.ChartAsync(id);
+
+    [HttpPost("vitals"), Authorize(Policy = Policies.ClinicalRecord)]
+    public Task<IpVitalDto> Vitals(int id, IpVitalDto v) => _ns.AddVitalsAsync(id, v);
+
+    [HttpPost("notes"), Authorize(Policy = Policies.ClinicalRecord)]
+    public Task<IpNoteDto> Note(int id, IpNoteInput n) => _ns.AddNoteAsync(id, n);
+
+    [HttpPost("notes/{noteId:int}/strike"), Authorize(Policy = Policies.ClinicalRecord)]
+    public async Task<IActionResult> Strike(int id, int noteId, ReasonRequest r) { await _ns.StrikeNoteAsync(id, noteId, r.Reason); return NoContent(); }
+
+    [HttpPost("orders"), Authorize(Policy = Policies.DischargeAdvice)]
+    public Task<MedOrderDto> Order(int id, MedOrderInput r) => _ns.OrderAsync(id, r);
+
+    [HttpPost("orders/{orderId:int}/stop"), Authorize(Policy = Policies.DischargeAdvice)]
+    public Task<MedOrderDto> Stop(int id, int orderId, ReasonRequest r) => _ns.StopOrderAsync(id, orderId, r.Reason);
+
+    [HttpPost("orders/{orderId:int}/doses"), Authorize(Policy = Policies.ClinicalRecord)]
+    public Task<DoseDto> Dose(int id, int orderId, DoseInput r) => _ns.RecordDoseAsync(id, orderId, r);
+}
