@@ -1,0 +1,236 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediVista.Desktop.ViewModels"
+             xmlns:s="using:MediVista.Shared"
+             xmlns:c="using:MediVista.Desktop.Views.Controls"
+             x:Class="MediVista.Desktop.Views.InpatientView"
+             x:DataType="vm:InpatientViewModel">
+  <DockPanel>
+    <c:MessageBar DockPanel.Dock="Top" Margin="0,0,0,6" />
+    <TabControl SelectedIndex="{Binding Tab}">
+
+      <!-- ============================================================ BED BOARD -->
+      <TabItem Header="Bed board">
+        <Grid ColumnDefinitions="*,12,300" Margin="0,8,0,0">
+          <DockPanel>
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="220,8,Auto,12,*" Margin="0,0,0,8">
+              <ComboBox ItemsSource="{Binding Wards}" SelectedItem="{Binding Ward}" HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate><DataTemplate x:DataType="s:WardDto"><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
+              </ComboBox>
+              <Button Grid.Column="2" Content="⟳ Refresh" Command="{Binding RefreshCommand}" />
+              <TextBlock Grid.Column="4" Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding BoardSummary}" />
+            </Grid>
+            <Border Classes="card" Padding="8">
+              <ScrollViewer>
+                <ItemsControl ItemsSource="{Binding Beds}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="s:BedDto">
+                      <Button Width="168" Height="96" Margin="4" Padding="8,6" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top"
+                              Background="{Binding ., Converter={x:Static vm:Converters.BedBrush}}" BorderBrush="#D0D5DD" BorderThickness="1" CornerRadius="8"
+                              Command="{Binding $parent[UserControl].((vm:InpatientViewModel)DataContext).SelectBedCommand}" CommandParameter="{Binding .}">
+                        <StackPanel Spacing="1">
+                          <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock FontWeight="Bold" FontSize="14" Text="{Binding BedNo}" />
+                            <TextBlock Grid.Column="1" FontSize="11" Foreground="#475467" Text="{Binding Status}" />
+                          </Grid>
+                          <TextBlock FontSize="11" Foreground="#475467" TextTrimming="CharacterEllipsis" Text="{Binding WardName}" ToolTip.Tip="{Binding BedCategoryName}" />
+                          <TextBlock FontWeight="SemiBold" FontSize="12" TextTrimming="CharacterEllipsis" Text="{Binding PatientName}" IsVisible="{Binding AdmissionId, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                          <TextBlock FontSize="11" Foreground="#475467" IsVisible="{Binding AdmissionId, Converter={x:Static ObjectConverters.IsNotNull}}"><Run Text="{Binding IpNo, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding DoctorName, Mode=OneWay}" /></TextBlock>
+                          <TextBlock FontSize="11" Foreground="#B54708" Text="Discharge advised" IsVisible="{Binding DischargeAdvised}" />
+                          <TextBlock FontSize="11" Foreground="#475467" TextTrimming="CharacterEllipsis" Text="{Binding StatusNote}" />
+                        </StackPanel>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Border>
+          </DockPanel>
+          <Border Grid.Column="2" Classes="card">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="h2" Text="Bed" />
+              <TextBlock Classes="muted" Text="Click a bed on the board." IsVisible="{Binding SelectedBed, Converter={x:Static ObjectConverters.IsNull}}" TextWrapping="Wrap" />
+              <StackPanel Spacing="4" IsVisible="{Binding SelectedBed, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <TextBlock FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" Text="{Binding SelectedBed.Display}" />
+                <TextBlock Text="{Binding SelectedBed.DailyRate, StringFormat='Bed charge ₹ {0:#,##0} per day'}" />
+                <TextBlock Text="{Binding SelectedBed.Status, StringFormat='Status: {0}'}" />
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding SelectedBed.StatusNote}" />
+                <StackPanel IsVisible="{Binding BedOccupied}" Spacing="2" Margin="0,6,0,0">
+                  <TextBlock FontWeight="SemiBold" Text="{Binding SelectedBed.PatientName}" />
+                  <TextBlock><Run Text="{Binding SelectedBed.IpNo, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding SelectedBed.Uhid, Mode=OneWay}" /></TextBlock>
+                  <TextBlock Text="{Binding SelectedBed.DoctorName, StringFormat='Doctor: {0}'}" />
+                  <TextBlock Text="{Binding SelectedBed.AdmittedAt, StringFormat='Admitted: {0:dd-MM-yyyy hh:mm tt}'}" />
+                </StackPanel>
+                <Button Classes="primary" Content="Admit a patient here →" Command="{Binding AdmitHereCommand}" IsVisible="{Binding BedFree}" HorizontalAlignment="Stretch" Margin="0,8,0,0" />
+                <Button Content="Open patient's account →" Command="{Binding OpenPatientCommand}" IsVisible="{Binding BedOccupied}" HorizontalAlignment="Stretch" Margin="0,8,0,0" />
+                <Button Content="✓ Cleaned — ready for use" Command="{Binding MarkReadyCommand}" IsVisible="{Binding BedCleaning}" HorizontalAlignment="Stretch" />
+                <Button Content="✓ Unblock" Command="{Binding MarkReadyCommand}" IsVisible="{Binding BedBlocked}" HorizontalAlignment="Stretch" />
+                <Button Content="Block bed…" Command="{Binding BlockBedCommand}" IsVisible="{Binding BedFree}" HorizontalAlignment="Stretch" />
+              </StackPanel>
+              <Border Height="1" Background="#EAECF0" Margin="0,8" />
+              <TextBlock Classes="label" Text="Colours" />
+              <WrapPanel>
+                <Border Background="#D1FADF" CornerRadius="4" Padding="6,2" Margin="0,0,4,4"><TextBlock FontSize="11" Text="Free" /></Border>
+                <Border Background="#D1E9FF" CornerRadius="4" Padding="6,2" Margin="0,0,4,4"><TextBlock FontSize="11" Text="Occupied" /></Border>
+                <Border Background="#FEF0C7" CornerRadius="4" Padding="6,2" Margin="0,0,4,4"><TextBlock FontSize="11" Text="Discharge advised" /></Border>
+                <Border Background="#FFEAD5" CornerRadius="4" Padding="6,2" Margin="0,0,4,4"><TextBlock FontSize="11" Text="Cleaning" /></Border>
+                <Border Background="#EAECF0" CornerRadius="4" Padding="6,2" Margin="0,0,4,4"><TextBlock FontSize="11" Text="Blocked" /></Border>
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </TabItem>
+
+      <!-- ============================================================ ADMIT -->
+      <TabItem Header="Admit" IsVisible="{Binding CanAdmit}">
+        <ScrollViewer Margin="0,8,0,0">
+          <Grid ColumnDefinitions="*,12,*" MaxWidth="1100" HorizontalAlignment="Left">
+            <Border Classes="card">
+              <StackPanel Spacing="6">
+                <TextBlock Classes="h2" Text="Patient" />
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBox Text="{Binding PatientQuery}" Watermark="UHID / name / phone" />
+                  <Button Grid.Column="1" Content="Find" Command="{Binding SearchPatientCommand}" Margin="6,0,0,0" IsDefault="True" />
+                </Grid>
+                <ListBox ItemsSource="{Binding PatientResults}" SelectedItem="{Binding AdmitPatient}" MaxHeight="140">
+                  <ListBox.ItemTemplate><DataTemplate x:DataType="s:PatientListItem"><TextBlock><Run Text="{Binding Uhid, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding FullName, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding AgeText, Mode=OneWay}" Foreground="Gray" /><Run Text="  " /><Run Text="{Binding Phone, Mode=OneWay}" Foreground="Gray" /></TextBlock></DataTemplate></ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock FontWeight="SemiBold" IsVisible="{Binding AdmitPatient, Converter={x:Static ObjectConverters.IsNotNull}}"><Run Text="Admitting: " /><Run Text="{Binding AdmitPatient.FullName, Mode=OneWay}" /><Run Text="  (" /><Run Text="{Binding AdmitPatient.Uhid, Mode=OneWay}" /><Run Text=")" /></TextBlock>
+                <TextBlock Classes="h2" Text="Attendant / bystander" Margin="0,8,0,0" />
+                <TextBox Text="{Binding AttendantName}" Watermark="Attendant's name" />
+                <Grid ColumnDefinitions="*,8,*">
+                  <TextBox Text="{Binding AttendantPhone}" Watermark="Phone" />
+                  <TextBox Grid.Column="2" Text="{Binding AttendantRelation}" Watermark="Relation (son, wife...)" />
+                </Grid>
+                <CheckBox Content="Medico-legal case (MLC)" IsChecked="{Binding IsMlc}" Margin="0,6,0,0" />
+                <TextBox Text="{Binding MlcNo}" Watermark="MLC / police intimation number" IsVisible="{Binding IsMlc}" />
+              </StackPanel>
+            </Border>
+            <Border Grid.Column="2" Classes="card">
+              <StackPanel Spacing="6">
+                <TextBlock Classes="h2" Text="Admission" />
+                <TextBlock Classes="label" Text="Bed (free beds only)" />
+                <ComboBox ItemsSource="{Binding FreeBeds}" SelectedItem="{Binding AdmitBed}" HorizontalAlignment="Stretch">
+                  <ComboBox.ItemTemplate><DataTemplate x:DataType="s:BedDto"><TextBlock><Run Text="{Binding Display, Mode=OneWay}" /><Run Text="  ₹ " /><Run Text="{Binding DailyRate, Mode=OneWay, StringFormat='{}{0:#,##0}'}" /><Run Text="/day" /></TextBlock></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+                <Grid ColumnDefinitions="*,8,160">
+                  <StackPanel>
+                    <TextBlock Classes="label" Text="Admitting doctor" />
+                    <ComboBox ItemsSource="{Binding Doctors}" SelectedItem="{Binding AdmitDoctor}" HorizontalAlignment="Stretch">
+                      <ComboBox.ItemTemplate><DataTemplate x:DataType="s:DoctorDto"><TextBlock Text="{Binding FullName}" /></DataTemplate></ComboBox.ItemTemplate>
+                    </ComboBox>
+                  </StackPanel>
+                  <StackPanel Grid.Column="2">
+                    <TextBlock Classes="label" Text="Type" />
+                    <ComboBox ItemsSource="{Binding AdmissionTypes}" SelectedItem="{Binding AdmitType}" HorizontalAlignment="Stretch" />
+                  </StackPanel>
+                </Grid>
+                <TextBlock Classes="label" Text="Provisional diagnosis / reason for admission" />
+                <TextBox Text="{Binding Diagnosis}" AcceptsReturn="True" Height="60" TextWrapping="Wrap" />
+                <TextBlock Classes="h2" Text="Advance (optional)" Margin="0,8,0,0" />
+                <Grid ColumnDefinitions="130,8,130,8,*">
+                  <NumericUpDown Value="{Binding AdvanceAmount}" Minimum="0" Increment="1000" FormatString="0" ShowButtonSpinner="False" Watermark="Amount ₹" />
+                  <ComboBox Grid.Column="2" ItemsSource="{Binding AdvanceModes}" SelectedItem="{Binding AdvanceMode}" HorizontalAlignment="Stretch" />
+                  <TextBox Grid.Column="4" Text="{Binding AdvanceReference}" Watermark="Card / UPI reference" />
+                </Grid>
+                <Button Classes="primary" Content="Admit patient" Command="{Binding AdmitCommand}" IsEnabled="{Binding !IsBusy}" HorizontalAlignment="Right" Margin="0,10,0,0" />
+              </StackPanel>
+            </Border>
+          </Grid>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- ============================================================ IN-PATIENTS -->
+      <TabItem Header="In-patients">
+        <Grid ColumnDefinitions="360,12,*" Margin="0,8,0,0">
+          <Border Classes="card" Padding="8">
+            <DockPanel>
+              <Grid DockPanel.Dock="Top" ColumnDefinitions="*,6,Auto" Margin="0,0,0,6">
+                <TextBox Text="{Binding AdmissionQuery}" Watermark="IP no / UHID / name / phone" />
+                <Button Grid.Column="2" Content="Find" Command="{Binding SearchAdmissionsCommand}" />
+              </Grid>
+              <CheckBox DockPanel.Dock="Top" Content="Only patients still admitted" IsChecked="{Binding CurrentOnly}" Margin="0,0,0,6" />
+              <DataGrid ItemsSource="{Binding Admissions}" SelectedItem="{Binding SelectedAdmission}" IsReadOnly="True">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="IP no" Binding="{Binding IpNo, Mode=OneWay}" Width="105" />
+                  <DataGridTextColumn Header="Patient" Binding="{Binding PatientName, Mode=OneWay}" Width="*" />
+                  <DataGridTextColumn Header="Status" Binding="{Binding StatusLabel, Mode=OneWay}" Width="105" />
+                </DataGrid.Columns>
+              </DataGrid>
+            </DockPanel>
+          </Border>
+          <Border Grid.Column="2" Classes="card">
+            <Panel>
+              <TextBlock Classes="muted" Text="Select an admission on the left." IsVisible="{Binding !HasAdmission}" />
+              <DockPanel IsVisible="{Binding HasAdmission}">
+                <StackPanel DockPanel.Dock="Top" Spacing="3">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock FontWeight="SemiBold" FontSize="16"><Run Text="{Binding SelectedAdmission.PatientName, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding SelectedAdmission.AgeText, Mode=OneWay}" Foreground="Gray" FontSize="13" /><Run Text=" " /><Run Text="{Binding SelectedAdmission.Gender, Mode=OneWay}" Foreground="Gray" FontSize="13" /></TextBlock>
+                    <TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding SelectedAdmission.IpNo}" />
+                  </Grid>
+                  <TextBlock Classes="muted" TextWrapping="Wrap"><Run Text="{Binding SelectedAdmission.Uhid, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding SelectedAdmission.BedText, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding SelectedAdmission.DoctorName, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding SelectedAdmission.PatientCategoryName, Mode=OneWay}" /></TextBlock>
+                  <TextBlock TextWrapping="Wrap"><Run Text="Admitted " /><Run Text="{Binding SelectedAdmission.AdmittedAt, Mode=OneWay, StringFormat='{}{0:dd-MM-yyyy hh:mm tt}'}" /><Run Text="  ·  " /><Run Text="{Binding SelectedAdmission.Type, Mode=OneWay}" /><Run Text="  ·  Attendant: " /><Run Text="{Binding SelectedAdmission.AttendantName, Mode=OneWay}" /><Run Text=" " /><Run Text="{Binding SelectedAdmission.AttendantPhone, Mode=OneWay}" /></TextBlock>
+                  <TextBlock TextWrapping="Wrap" Text="{Binding SelectedAdmission.ProvisionalDiagnosis, StringFormat='Diagnosis: {0}'}" />
+                  <TextBlock FontWeight="SemiBold" Foreground="#B54708" TextWrapping="Wrap" Text="{Binding StatusText}" />
+                  <WrapPanel Margin="0,6,0,0">
+                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,12,6" IsVisible="{Binding ShowTransfer}">
+                      <ComboBox ItemsSource="{Binding FreeBeds}" SelectedItem="{Binding TransferBed}" Width="260" PlaceholderText="Move to bed…">
+                        <ComboBox.ItemTemplate><DataTemplate x:DataType="s:BedDto"><TextBlock Text="{Binding Display}" /></DataTemplate></ComboBox.ItemTemplate>
+                      </ComboBox>
+                      <Button Content="Transfer" Command="{Binding TransferCommand}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,12,6" IsVisible="{Binding ShowAdvise}">
+                      <ComboBox ItemsSource="{Binding DischargeTypes}" SelectedItem="{Binding DischargeType}" Width="120" />
+                      <Button Content="Advise discharge" Command="{Binding AdviseDischargeCommand}" />
+                    </StackPanel>
+                    <Button Content="Withdraw discharge advice" Command="{Binding RevokeAdviceCommand}" IsVisible="{Binding ShowRevoke}" Margin="0,0,8,6" />
+                    <Button Classes="primary" Content="Make final bill" Command="{Binding FinalBillCommand}" IsVisible="{Binding ShowFinalBill}" Margin="0,0,8,6" />
+                    <Button Content="🖨 Final bill" Command="{Binding PrintFinalBillCommand}" IsVisible="{Binding ShowPrintBill}" Margin="0,0,8,6" />
+                    <Button Classes="primary" Content="Discharge" Command="{Binding DischargeCommand}" IsVisible="{Binding ShowDischarge}" Margin="0,0,8,6" />
+                    <Button Content="Cancel admission" Command="{Binding CancelAdmissionCommand}" IsVisible="{Binding ShowCancel}" Margin="0,0,8,6" />
+                  </WrapPanel>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,8,0,0">
+                  <Grid ColumnDefinitions="*,8,80,8,200,8,Auto" IsVisible="{Binding ShowCharging}">
+                    <ComboBox ItemsSource="{Binding Services}" SelectedItem="{Binding ChargeService}" HorizontalAlignment="Stretch" PlaceholderText="Add a service / procedure / visit…" IsTextSearchEnabled="True">
+                      <ComboBox.ItemTemplate><DataTemplate x:DataType="s:ServiceItemDto"><TextBlock><Run Text="{Binding Name, Mode=OneWay}" /><Run Text="  ₹ " Foreground="Gray" /><Run Text="{Binding Rate, Mode=OneWay, StringFormat='{}{0:#,##0}'}" Foreground="Gray" /></TextBlock></DataTemplate></ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <NumericUpDown Grid.Column="2" Value="{Binding ChargeQuantity}" Minimum="0.5" Increment="1" FormatString="0.##" ShowButtonSpinner="False" />
+                    <ComboBox Grid.Column="4" ItemsSource="{Binding Doctors}" SelectedItem="{Binding ChargeDoctor}" HorizontalAlignment="Stretch" PlaceholderText="Doctor (visits)">
+                      <ComboBox.ItemTemplate><DataTemplate x:DataType="s:DoctorDto"><TextBlock Text="{Binding FullName}" /></DataTemplate></ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button Grid.Column="6" Classes="primary" Content="Add" Command="{Binding AddChargeCommand}" />
+                  </Grid>
+                  <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding AccountText}" />
+                </StackPanel>
+                <DataGrid ItemsSource="{Binding Charges}" IsReadOnly="True">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="Date" Binding="{Binding ChargedAt, Mode=OneWay, StringFormat='{}{0:dd-MM HH:mm}'}" Width="96" />
+                    <DataGridTextColumn Header="Charge" Binding="{Binding Description, Mode=OneWay}" Width="*" />
+                    <DataGridTextColumn Header="Doctor" Binding="{Binding DoctorName, Mode=OneWay}" Width="115" />
+                    <DataGridTextColumn Header="Qty" Binding="{Binding Quantity, Mode=OneWay, StringFormat='{}{0:0.##}'}" Width="60" />
+                    <DataGridTextColumn Header="Rate" Binding="{Binding Rate, Mode=OneWay, StringFormat='{}{0:#,##0}'}" Width="78" />
+                    <DataGridTextColumn Header="Amount" Binding="{Binding Amount, Mode=OneWay, StringFormat='{}{0:#,##0.00}'}" Width="92" />
+                    <DataGridTemplateColumn Header="" Width="84">
+                      <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate x:DataType="s:IpChargeDto">
+                          <Panel>
+                            <TextBlock Text="removed" Foreground="#C01048" VerticalAlignment="Center" Margin="6,0" IsVisible="{Binding IsCancelled}" ToolTip.Tip="{Binding CancelReason}" />
+                            <TextBlock Text="auto" Foreground="Gray" VerticalAlignment="Center" Margin="6,0" IsVisible="{Binding IsBedCharge}" />
+                            <Button Content="Remove" Padding="6,2" FontSize="12" Command="{Binding $parent[UserControl].((vm:InpatientViewModel)DataContext).RemoveChargeCommand}" CommandParameter="{Binding .}"
+                                    IsVisible="{Binding CanRemove}" />
+                          </Panel>
+                        </DataTemplate>
+                      </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                  </DataGrid.Columns>
+                </DataGrid>
+              </DockPanel>
+            </Panel>
+          </Border>
+        </Grid>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</UserControl>

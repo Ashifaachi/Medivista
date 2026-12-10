@@ -124,6 +124,7 @@ public class IpChargeDto
     public string? CancelReason { get; set; }
     public bool IsBedCharge { get; set; }
     public string? CreatedBy { get; set; }
+    public bool CanRemove => !IsBedCharge && !IsCancelled;
 }
 
 public class BedStayDto
@@ -170,6 +171,11 @@ public class AdmissionDto
     public string? FinalBillNo { get; set; }
     public string? CancelReason { get; set; }
     public int DaysAdmitted { get; set; }
+    public string StatusLabel => Status switch
+    {
+        AdmissionStatus.DischargeAdvised => FinalBillId == null ? "To discharge" : "Billed",
+        _ => Status.ToString()
+    };
     public string? CreatedBy { get; set; }
     public List<BedStayDto> Stays { get; set; } = new();
 }
