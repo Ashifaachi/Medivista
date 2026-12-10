@@ -120,6 +120,31 @@ public class PharmacyTests
         Assert.All(ledger, m => Assert.Equal(StockMovementType.Receipt, m.Type));
     }
 
+    [Fact]
+    public async Task Sale_warns_about_patient_allergy_until_confirmed()
+    {
+        var drug = await NewDrug();   // generic "Testamol"
+        var ph = await _app.LoginAsync("pharmacist");
+        var pharm = (await Stores(ph))["PHARM"].Id;
+        await Receive(pharm, Line(drug.Id, "ALG" + Next(), 24, 20));
+        var patient = await NewPatient();
+        var nurse = await _app.LoginAsync("nurse");
+        await nurse.Post($"/api/patients/{patient.Id}/allergies", new AllergyDto
+        {
+            Type = AllergyType.Drug, Allergen = "Testamol", Reaction = "Swelling", Severity = AllergySeverity.Severe
+        }).Ok<AllergyDto>();
+
+        var sale = new PharmacySaleRequest
+        {
+            PatientId = patient.Id, StoreId = pharm,
+            Items = { new PharmacySaleItemInput { DrugId = drug.Id, Quantity = 2 } }
+        };
+        Assert.Contains("ALLERGY WARNING", await ph.Post("/api/pharmacy/sales", sale).Fails());
+        sale.AllergyOverride = true;
+        var bill = await ph.Post("/api/pharmacy/sales", sale).Ok<BillDto>();
+        Assert.Equal(30m, bill.NetAmount);
+    }
+
     private static DateOnly StockLedgerMonthEnd(DateOnly d) => StockLedger.MonthEnd(d);
 
     [Fact]

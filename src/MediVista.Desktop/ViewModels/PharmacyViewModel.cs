@@ -227,7 +227,24 @@ public partial class PharmacyViewModel : ViewModelBase
             Items = Lines.Select(l => new PharmacySaleItemInput { DrugId = l.DrugId, Quantity = l.Quantity, DiscountPercent = l.DiscountPercent }).ToList(),
             Payments = Payments.Where(p => p.Amount > 0).Select(p => new PaymentInput { Mode = p.Mode, Amount = p.Amount, Reference = p.Reference }).ToList()
         };
-        if (await RunAsync(async () => Result = await Api.PostAsync<BillDto>("api/pharmacy/sales", req)))
+        var saved = false;
+        try
+        {
+            IsBusy = true; Error = null; Info = null;
+            Result = await Api.PostAsync<BillDto>("api/pharmacy/sales", req);
+            saved = true;
+        }
+        catch (ApiException ex) when (ex.Message.Contains("ALLERGY WARNING"))
+        {
+            IsBusy = false;
+            if (!await Dialogs.ConfirmAsync("Allergy warning", ex.Message.Replace("ALLERGY WARNING: ", "") +
+                    "\n\nGive the medicine anyway (doctor confirmed)? This is recorded in the audit log.", "Give anyway")) return;
+            req.AllergyOverride = true;
+            saved = await RunAsync(async () => Result = await Api.PostAsync<BillDto>("api/pharmacy/sales", req));
+        }
+        catch (Exception ex) { Error = ex.Message; }
+        finally { IsBusy = false; }
+        if (saved)
         {
             Info = $"Bill {Result!.BillNo} saved. Net ₹ {Result.NetAmount:0.00}" + (Result.Balance > 0 ? $", due ₹ {Result.Balance:0.00} (on the patient's account)." : ", fully paid.");
             OnPropertyChanged(nameof(HasResult));

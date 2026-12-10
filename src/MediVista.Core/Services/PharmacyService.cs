@@ -19,10 +19,11 @@ public class PharmacyService
     private readonly AuditService _audit;
     private readonly IClock _clock;
     private readonly ICurrentUser _user;
+    private readonly EmrService _emr;
 
-    public PharmacyService(AppDbContext db, BillingService billing, StockLedger ledger, AuditService audit, IClock clock, ICurrentUser user)
+    public PharmacyService(AppDbContext db, BillingService billing, StockLedger ledger, AuditService audit, IClock clock, ICurrentUser user, EmrService emr)
     {
-        _db = db; _billing = billing; _ledger = ledger; _audit = audit; _clock = clock; _user = user;
+        _db = db; _billing = billing; _ledger = ledger; _audit = audit; _clock = clock; _user = user; _emr = emr;
     }
 
     // ================================================================ sale
@@ -60,6 +61,16 @@ public class PharmacyService
                 throw new BusinessException($"'{drug.Name}' is a Schedule {drug.Schedule} medicine. Enter the prescribing doctor's name (or sell it against the OP visit that prescribed it).");
             if (drug.Schedule == DrugSchedule.X && string.IsNullOrWhiteSpace(r.PrescriptionRef))
                 throw new BusinessException($"'{drug.Name}' is Schedule X. Enter the prescription number; keep the prescription copy for 2 years.");
+        }
+
+        // Allergy check on medicines the doctor did not prescribe in this visit (the doctor already confirmed those).
+        var unchecked_ = lines.Select(l => drugs[l.DrugId]).Where(d => !prescribed.Contains(d.Id)).DistinctBy(d => d.Id).ToList();
+        var conflicts = await _emr.AllergyConflictsAsync(patient.Id, unchecked_.Select(d => ((string?)d.Name, d.GenericName)));
+        if (conflicts.Count > 0)
+        {
+            if (!r.AllergyOverride)
+                throw new BusinessException("ALLERGY WARNING: " + string.Join("; ", conflicts) + ". Check with the doctor before giving this medicine.");
+            _audit.Log("AllergyOverride", "Patient", patient.Id, "Pharmacy sale: " + string.Join("; ", conflicts));
         }
 
         var bill = new Bill

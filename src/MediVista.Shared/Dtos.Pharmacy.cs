@@ -291,6 +291,8 @@ public class PharmacySaleRequest
     public string? PrescriberName { get; set; }
     public string? PrescriptionRef { get; set; }
     public string? DiscountReason { get; set; }
+    /// <summary>The pharmacist has seen the allergy warning and the doctor confirmed the medicine.</summary>
+    public bool AllergyOverride { get; set; }
     public List<PharmacySaleItemInput> Items { get; set; } = new();
     public List<PaymentInput> Payments { get; set; } = new();
 }
