@@ -7,8 +7,22 @@ namespace MediVista.Core.Data;
 public static partial class DataSeeder
 {
     /// <summary>Starter bed tariff (the hospital changes the rates in Masters). Runs once.</summary>
+    /// <summary>Sample packages (prices are placeholders: the hospital sets its own in Masters).</summary>
+    public static async Task SeedIpPackagesAsync(AppDbContext db)
+    {
+        if (await db.IpPackages.AnyAsync()) return;
+        db.IpPackages.AddRange(
+            new IpPackage { Code = "NVD", Name = "Normal delivery", Amount = 18000, StayDays = 2, IncludesRadiology = false, Notes = "Mother's stay, labour room, delivery, routine lab. Baby care extra.", CreatedBy = "system" },
+            new IpPackage { Code = "LSCS", Name = "Caesarean section (LSCS)", Amount = 45000, StayDays = 4, Notes = "Surgery, OT, anaesthesia, routine lab. Implants and blood extra.", CreatedBy = "system" },
+            new IpPackage { Code = "LAPAPPX", Name = "Laparoscopic appendicectomy", Amount = 55000, StayDays = 3, IncludesRadiology = true, CreatedBy = "system" },
+            new IpPackage { Code = "HERNIA", Name = "Hernia repair (with mesh extra)", Amount = 40000, StayDays = 2, CreatedBy = "system" },
+            new IpPackage { Code = "PHACO", Name = "Cataract (phaco) — day care", Amount = 22000, StayDays = 1, IncludesLab = true, Notes = "Lens (IOL) billed as implant.", CreatedBy = "system" });
+        await db.SaveChangesAsync();
+    }
+
     public static async Task SeedInpatientEssentialsAsync(AppDbContext db)
     {
+        await SeedIpPackagesAsync(db);
         if (await db.BedCategories.AnyAsync()) return;
         db.BedCategories.AddRange(
             new BedCategory { Code = "GEN", Name = "General Ward", DailyRate = 800, NursingRate = 300, CreatedBy = "system" },

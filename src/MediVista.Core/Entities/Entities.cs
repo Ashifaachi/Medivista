@@ -801,9 +801,32 @@ public class Admission : Entity
     [MaxLength(500)] public string? DischargeNotes { get; set; }
     public int? FinalBillId { get; set; }
     [MaxLength(300)] public string? CancelReason { get; set; }
+    /// <summary>Fixed-price package (if any); <see cref="PackageAmount"/> is the price agreed for this patient.</summary>
+    public int? PackageId { get; set; }
+    public IpPackage? Package { get; set; }
+    public decimal? PackageAmount { get; set; }
+    [MaxLength(60)] public string? PackageBy { get; set; }
+    [MaxLength(300)] public string? PackageNote { get; set; }
     public List<BedStay> Stays { get; set; } = new();
     public List<IpCharge> Charges { get; set; } = new();
     [Timestamp] public uint Version { get; set; }
+}
+
+/// <summary>A fixed-price in-patient package (e.g. normal delivery, cataract, appendicectomy). Bed and nursing for
+/// <see cref="StayDays"/> days and the ticked service groups are inside the price; implants, extra days and
+/// anything else are billed on top.</summary>
+public class IpPackage : Entity
+{
+    [MaxLength(20)] public string Code { get; set; } = "";
+    [MaxLength(150)] public string Name { get; set; } = "";
+    public decimal Amount { get; set; }
+    public int StayDays { get; set; }
+    public bool IncludesConsultation { get; set; } = true;
+    public bool IncludesProcedures { get; set; } = true;
+    public bool IncludesLab { get; set; } = true;
+    public bool IncludesRadiology { get; set; }
+    [MaxLength(500)] public string? Notes { get; set; }
+    public bool IsActive { get; set; } = true;
 }
 
 /// <summary>Which bed the patient was in, and when (admission bed, then each transfer).</summary>

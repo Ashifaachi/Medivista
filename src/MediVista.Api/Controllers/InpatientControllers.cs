@@ -21,6 +21,22 @@ public class BedCategoriesController : ControllerBase
     public Task<BedCategoryDto> Update(int id, BedCategoryDto d) => _ip.SaveBedCategoryAsync(id, d);
 }
 
+[ApiController, Route("api/ip-packages")]
+public class IpPackagesController : ControllerBase
+{
+    private readonly InpatientService _ip;
+    public IpPackagesController(InpatientService ip) => _ip = ip;
+
+    [HttpGet, Authorize]
+    public Task<List<IpPackageDto>> List(bool includeInactive = false) => _ip.PackagesAsync(includeInactive);
+
+    [HttpPost, Authorize(Policy = Policies.Masters)]
+    public Task<IpPackageDto> Create(IpPackageDto d) => _ip.SavePackageAsync(null, d);
+
+    [HttpPut("{id:int}"), Authorize(Policy = Policies.Masters)]
+    public Task<IpPackageDto> Update(int id, IpPackageDto d) => _ip.SavePackageAsync(id, d);
+}
+
 [ApiController, Route("api/wards")]
 public class WardsController : ControllerBase
 {
@@ -98,6 +114,9 @@ public class AdmissionsController : ControllerBase
 
     [HttpPost("{id:int}/charges/{chargeId:int}/cancel"), Authorize(Policy = Policies.IpCharges)]
     public Task<IpChargeDto> CancelCharge(int id, int chargeId, ReasonRequest b) => _ip.CancelChargeAsync(id, chargeId, b.Reason);
+
+    [HttpPut("{id:int}/package"), Authorize(Policy = Policies.IpCharges)]
+    public Task<AdmissionDto> SetPackage(int id, IpPackageRequest r) => _ip.SetPackageAsync(id, r);
 
     [HttpPost("{id:int}/final-bill"), Authorize(Policy = Policies.Billing)]
     public Task<BillDto> FinalBill(int id, FinalBillRequest r) => _ip.PrepareFinalBillAsync(id, r.DiscountReason, r.Discounts);

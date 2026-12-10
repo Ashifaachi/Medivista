@@ -100,6 +100,21 @@ namespace MediVista.Core.Data.Migrations
                     b.Property<int?>("OpVisitId")
                         .HasColumnType("integer");
 
+                    b.Property<decimal?>("PackageAmount")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.Property<string>("PackageBy")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<int?>("PackageId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PackageNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
                     b.Property<int>("PatientId")
                         .HasColumnType("integer");
 
@@ -139,6 +154,8 @@ namespace MediVista.Core.Data.Migrations
 
                     b.HasIndex("IpNo")
                         .IsUnique();
+
+                    b.HasIndex("PackageId");
 
                     b.HasIndex("PatientId")
                         .IsUnique()
@@ -2146,6 +2163,72 @@ namespace MediVista.Core.Data.Migrations
                     b.ToTable("IpNotes");
                 });
 
+            modelBuilder.Entity("MediVista.Core.Entities.IpPackage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<bool>("IncludesConsultation")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IncludesLab")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IncludesProcedures")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IncludesRadiology")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("StayDays")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("IpPackages");
+                });
+
             modelBuilder.Entity("MediVista.Core.Entities.IpVital", b =>
                 {
                     b.Property<int>("Id")
@@ -4005,6 +4088,10 @@ namespace MediVista.Core.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("MediVista.Core.Entities.IpPackage", "Package")
+                        .WithMany()
+                        .HasForeignKey("PackageId");
+
                     b.HasOne("MediVista.Core.Entities.Patient", "Patient")
                         .WithMany()
                         .HasForeignKey("PatientId")
@@ -4016,6 +4103,8 @@ namespace MediVista.Core.Data.Migrations
                     b.Navigation("Department");
 
                     b.Navigation("Doctor");
+
+                    b.Navigation("Package");
 
                     b.Navigation("Patient");
                 });

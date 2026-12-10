@@ -518,4 +518,55 @@ public class InpatientTests
         Assert.Contains("MEDICO-LEGAL CASE REGISTER", html);
         Assert.Contains(v.MlcNo!, html);
     }
+
+    [Fact]
+    public async Task Package_covers_stay_and_included_services_extras_billed_on_top()
+    {
+        var admin = await _app.LoginAsync("admin", "Admin@123");
+        var packages = await admin.GetAsync("/api/ip-packages").Ok<List<IpPackageDto>>();
+        var hernia = packages.Single(p => p.Code == "HERNIA");
+        Assert.False(hernia.IncludesRadiology);
+        Assert.Contains("already used", await admin.Post("/api/ip-packages", new IpPackageDto { Code = "hernia", Name = "Dup", Amount = 1, StayDays = 1 }).Fails());
+        var front = await _app.LoginAsync("reception");
+        await front.Post("/api/ip-packages", new IpPackageDto { Code = "X1", Name = "X", Amount = 1 }).Fails(HttpStatusCode.Forbidden);
+
+        var patient = await NewPatient();
+        var bed = await FreeBed(front, "GW-F");
+        var a = await front.Post("/api/admissions", new AdmitRequest
+        {
+            PatientId = patient.Id, BedId = bed.Id, DoctorId = await DoctorId(front), Type = AdmissionType.Planned,
+            ProvisionalDiagnosis = "Right inguinal hernia", AttendantName = "Salim", AttendantPhone = "9447000222", AttendantRelation = "Husband"
+        }).Ok<AdmissionDto>();
+
+        var nurse = await _app.LoginAsync("nurse");
+        Assert.Contains("Manager", await nurse.Put($"/api/admissions/{a.Id}/package", new IpPackageRequest { PackageId = hernia.Id, Amount = 38000 }).Fails());
+        var manager = await _app.LoginAsync("manager");
+        Assert.Contains("why", await manager.Put($"/api/admissions/{a.Id}/package", new IpPackageRequest { PackageId = hernia.Id, Amount = 38000 }).Fails());
+        a = await manager.Put($"/api/admissions/{a.Id}/package", new IpPackageRequest { PackageId = hernia.Id, Amount = 38000, Note = "Staff relative" }).Ok<AdmissionDto>();
+        Assert.Equal(38000m, a.PackageAmount);
+        Assert.Contains("Hernia", a.PackageText);
+
+        var services = await front.GetAsync("/api/services").Ok<List<ServiceItemDto>>();
+        var visit = services.First(s => s.Code == "IPV");
+        var xray = services.First(s => s.Category == ServiceCategory.Radiology && s.IsActive);
+        await nurse.Post($"/api/admissions/{a.Id}/charges", new IpChargeInput { ServiceItemId = visit.Id, DoctorId = a.DoctorId }).Ok<IpChargeDto>();
+        var rad = await nurse.Post($"/api/admissions/{a.Id}/charges", new IpChargeInput { ServiceItemId = xray.Id }).Ok<IpChargeDto>();
+        await manager.Post($"/api/admissions/{a.Id}/charges", new IpChargeInput { Description = "Implant: Prolene mesh 15x15", Category = ServiceCategory.Procedure, Rate = 3000 }).Ok<IpChargeDto>();
+
+        var account = await nurse.GetAsync($"/api/admissions/{a.Id}/account").Ok<IpAccountDto>();
+        Assert.Equal(38000m + rad.Amount + 3000m, account.ChargesTotal);
+        Assert.All(account.Charges.Where(c => c.Category is ServiceCategory.Room or ServiceCategory.Nursing), c => Assert.True(c.InPackage));
+        Assert.True(account.Charges.Single(c => c.Description.StartsWith("Doctor Visit")).InPackage);
+        Assert.False(account.Charges.Single(c => c.Description.StartsWith("Implant:")).InPackage);
+
+        var doctor = await _app.LoginAsync("dr.anil");
+        await doctor.Post($"/api/admissions/{a.Id}/advise-discharge", new DischargeAdviceRequest { Type = DischargeType.Normal }).Ok<AdmissionDto>();
+        var cashier = await _app.LoginAsync("cashier");
+        var bill = await cashier.Post($"/api/admissions/{a.Id}/final-bill", new FinalBillRequest()).Ok<BillDto>();
+        Assert.Equal(38000m, bill.Items.Single(i => i.Category == ServiceCategory.Package).Rate);
+        Assert.DoesNotContain(bill.Items, i => i.Description.StartsWith("Doctor Visit") || i.Category == ServiceCategory.Room);
+        Assert.Contains(bill.Items, i => i.Description.StartsWith("Implant:"));
+        Assert.Equal(38000m + rad.Amount + 3000m, bill.NetAmount);
+        Assert.Contains("final bill is ready", await manager.Put($"/api/admissions/{a.Id}/package", new IpPackageRequest { Note = "x" }).Fails());
+    }
 }

@@ -11,7 +11,7 @@ namespace MediVista.Core.Services;
 /// Bed and nursing charges are worked out by midnight census: each midnight is charged at the bed the
 /// patient was in at that midnight; a stay with no midnight (day care) is charged one day.
 /// </summary>
-public class InpatientService
+public partial class InpatientService
 {
     private readonly AppDbContext _db;
     private readonly NumberingService _numbers;
@@ -145,7 +145,7 @@ public class InpatientService
 
     private IQueryable<Admission> Query() => _db.Admissions
         .Include(a => a.Patient).ThenInclude(p => p.PatientCategory)
-        .Include(a => a.Doctor).Include(a => a.Department)
+        .Include(a => a.Doctor).Include(a => a.Department).Include(a => a.Package)
         .Include(a => a.Bed).ThenInclude(b => b.Ward)
         .Include(a => a.Stays).ThenInclude(s => s.Bed).ThenInclude(b => b.Ward)
         .Include(a => a.Stays).ThenInclude(s => s.BedCategory);
@@ -384,22 +384,27 @@ public class InpatientService
         var until = a.DischargedAt ?? _clock.UtcNow;
         var charges = await _db.IpCharges.AsNoTracking().Include(c => c.Doctor).Where(c => c.AdmissionId == id)
             .OrderBy(c => c.ChargedAt).ToListAsync();
+        var pkg = a.PackageId is { } pid ? await _db.IpPackages.AsNoTracking().FirstAsync(p => p.Id == pid) : null;
         var list = new List<IpChargeDto>();
-        foreach (var (cat, days) in BedDays(a, until))
-        {
+        var admittedLocal = _clock.ToLocal(a.AdmittedAt);
+        if (pkg != null)
             list.Add(new IpChargeDto
             {
-                Description = $"Bed charges — {cat.Name}", Category = ServiceCategory.Room, Quantity = days, Rate = cat.DailyRate,
-                Amount = Money.R(days * cat.DailyRate), IsBedCharge = true, ChargedAt = _clock.ToLocal(a.AdmittedAt)
+                Description = $"Package — {pkg.Name}", Category = ServiceCategory.Package, Quantity = 1, Rate = a.PackageAmount ?? pkg.Amount,
+                Amount = a.PackageAmount ?? pkg.Amount, IsBedCharge = true, ChargedAt = admittedLocal
             });
-            if (cat.NursingRate > 0)
-                list.Add(new IpChargeDto
-                {
-                    Description = $"Nursing charges — {cat.Name}", Category = ServiceCategory.Nursing, Quantity = days, Rate = cat.NursingRate,
-                    Amount = Money.R(days * cat.NursingRate), IsBedCharge = true, ChargedAt = _clock.ToLocal(a.AdmittedAt)
-                });
+        foreach (var line in BedLines(BedDays(a, until), pkg))
+            list.Add(new IpChargeDto
+            {
+                Description = line.Description, Category = line.Category, Quantity = line.Quantity, Rate = line.Rate,
+                Amount = line.InPackage ? 0 : Money.R(line.Quantity * line.Rate), IsBedCharge = true, InPackage = line.InPackage, ChargedAt = admittedLocal
+            });
+        foreach (var c in charges)
+        {
+            var dto = ToDto(c, c.Doctor?.FullName);
+            if (pkg != null && !c.IsCancelled && Covers(pkg, c.Category, c.Description)) { dto.InPackage = true; dto.Amount = 0; }
+            list.Add(dto);
         }
-        list.AddRange(charges.Select(c => ToDto(c, c.Doctor?.FullName)));
         return new IpAccountDto
         {
             Admission = await GetAsync(id), Charges = list,
@@ -431,13 +436,13 @@ public class InpatientService
         if (await HasLiveFinalBillAsync(a)) throw new BusinessException("The final bill is already made.");
         foreach (var s in a.Stays) await _db.Entry(s).Reference(x => x.BedCategory).LoadAsync();
         var items = new List<BillItemInput>();
-        foreach (var (cat, days) in BedDays(a, _clock.UtcNow))
-        {
-            items.Add(new BillItemInput { Description = $"Bed charges — {cat.Name}", Category = ServiceCategory.Room, Quantity = days, Rate = cat.DailyRate });
-            if (cat.NursingRate > 0)
-                items.Add(new BillItemInput { Description = $"Nursing charges — {cat.Name}", Category = ServiceCategory.Nursing, Quantity = days, Rate = cat.NursingRate });
-        }
-        var charges = await _db.IpCharges.Where(c => c.AdmissionId == a.Id && !c.IsCancelled).OrderBy(c => c.ChargedAt).ToListAsync();
+        var pkg = a.PackageId is { } pid ? await _db.IpPackages.FirstAsync(p => p.Id == pid) : null;
+        if (pkg != null)
+            items.Add(new BillItemInput { Description = $"Package — {pkg.Name}", Category = ServiceCategory.Package, Quantity = 1, Rate = a.PackageAmount ?? pkg.Amount });
+        foreach (var line in BedLines(BedDays(a, _clock.UtcNow), pkg).Where(l => !l.InPackage))
+            items.Add(new BillItemInput { Description = line.Description, Category = line.Category, Quantity = line.Quantity, Rate = line.Rate });
+        var charges = (await _db.IpCharges.Where(c => c.AdmissionId == a.Id && !c.IsCancelled).OrderBy(c => c.ChargedAt).ToListAsync())
+            .Where(c => pkg == null || !Covers(pkg, c.Category, c.Description)).ToList();
         // same service on the same rate is one line on the bill
         foreach (var g in charges.GroupBy(c => (c.ServiceItemId, c.Description, c.Rate, c.DoctorId, c.Category)))
             items.Add(new BillItemInput
@@ -530,7 +535,7 @@ public class InpatientService
             DischargedAt = a.DischargedAt == null ? null : _clock.ToLocal(a.DischargedAt.Value), DischargeType = a.DischargeType,
             DischargeNotes = a.DischargeNotes, FinalBillId = a.FinalBillId, FinalBillNo = billNo, CancelReason = a.CancelReason,
             DaysAdmitted = Math.Max(1, DateOnly.FromDateTime(_clock.ToLocal(until)).DayNumber - DateOnly.FromDateTime(_clock.ToLocal(a.AdmittedAt)).DayNumber),
-            CreatedBy = a.CreatedBy,
+            CreatedBy = a.CreatedBy, PackageId = a.PackageId, PackageName = a.Package?.Name, PackageAmount = a.PackageAmount, PackageNote = a.PackageNote,
             Stays = stays.Select(s => new BedStayDto
             {
                 BedText = BedText(s.Bed), BedCategoryName = s.BedCategory?.Name ?? "", FromAt = _clock.ToLocal(s.FromAt),

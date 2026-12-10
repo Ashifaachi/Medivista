@@ -17,6 +17,7 @@ public class AppDbContext : DbContext
     }
 
     public DbSet<HospitalSetting> HospitalSettings => Set<HospitalSetting>();
+    public DbSet<IpPackage> IpPackages => Set<IpPackage>();
     public DbSet<Department> Departments => Set<Department>();
     public DbSet<AppUser> Users => Set<AppUser>();
     public DbSet<PatientCategory> PatientCategories => Set<PatientCategory>();
@@ -92,6 +93,7 @@ public class AppDbContext : DbContext
         m.Entity<AppUser>().HasIndex(x => x.Username).IsUnique();
         m.Entity<PatientCategory>().HasIndex(x => x.Code).IsUnique();
         m.Entity<Doctor>().HasIndex(x => x.Code).IsUnique();
+        m.Entity<IpPackage>().HasIndex(x => x.Code).IsUnique();
         m.Entity<Doctor>().HasIndex(x => x.UserId).IsUnique();
         m.Entity<Doctor>().HasMany(x => x.Schedules).WithOne().HasForeignKey(x => x.DoctorId).OnDelete(DeleteBehavior.Cascade);
 

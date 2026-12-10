@@ -190,7 +190,7 @@ public class OtService
         var hours = Math.Max(1, (int)Math.Ceiling((now - s.StartedAt!.Value).TotalMinutes / 60.0));
         if (s.Theatre.HourlyRate > 0) Charge($"OT charges — {s.Theatre.Name}", ServiceCategory.Procedure, hours, s.Theatre.HourlyRate);
         foreach (var i in s.Implants)
-            Charge($"Implant: {i.Name} (S/N {i.SerialNo})", ServiceCategory.Procedure, i.Quantity, i.Rate);
+            Charge($"{InpatientService.ImplantPrefix} {i.Name} (S/N {i.SerialNo})", ServiceCategory.Procedure, i.Quantity, i.Rate);
         _audit.Log("Complete", "Surgery", s.Id, $"{s.SurgeryNo} {hours} h, {s.Implants.Count} implants");
         await _db.SaveChangesAsync();
         return await GetAsync(id);

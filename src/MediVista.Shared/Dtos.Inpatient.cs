@@ -2,6 +2,33 @@ namespace MediVista.Shared;
 
 // ---------------- Wards, beds, tariff ----------------
 
+public class IpPackageDto
+{
+    public int Id { get; set; }
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public decimal Amount { get; set; }
+    public int StayDays { get; set; }
+    public bool IncludesConsultation { get; set; } = true;
+    public bool IncludesProcedures { get; set; } = true;
+    public bool IncludesLab { get; set; } = true;
+    public bool IncludesRadiology { get; set; }
+    public string? Notes { get; set; }
+    public bool IsActive { get; set; } = true;
+    public string Display => $"{Name} — ₹ {Amount:0} ({StayDays} day{(StayDays == 1 ? "" : "s")})";
+    public string IncludesText => string.Join(", ", new[] { $"{StayDays} days bed & nursing",
+        IncludesConsultation ? "doctor visits" : null, IncludesProcedures ? "procedures & OT" : null,
+        IncludesLab ? "lab" : null, IncludesRadiology ? "radiology" : null }.Where(x => x != null));
+}
+
+/// <summary>Put a package on an admission (PackageId null removes it). A price other than the list price needs a Manager and a note.</summary>
+public class IpPackageRequest
+{
+    public int? PackageId { get; set; }
+    public decimal? Amount { get; set; }
+    public string? Note { get; set; }
+}
+
 public class BedCategoryDto
 {
     public int Id { get; set; }
@@ -123,6 +150,8 @@ public class IpChargeDto
     public bool IsCancelled { get; set; }
     public string? CancelReason { get; set; }
     public bool IsBedCharge { get; set; }
+    /// <summary>Covered by the admission's package: shown on the account, not billed.</summary>
+    public bool InPackage { get; set; }
     public string? CreatedBy { get; set; }
     public bool CanRemove => !IsBedCharge && !IsCancelled;
 }
@@ -170,6 +199,11 @@ public class AdmissionDto
     public int? FinalBillId { get; set; }
     public string? FinalBillNo { get; set; }
     public string? CancelReason { get; set; }
+    public int? PackageId { get; set; }
+    public string? PackageName { get; set; }
+    public decimal? PackageAmount { get; set; }
+    public string? PackageNote { get; set; }
+    public string? PackageText => PackageName == null ? null : $"{PackageName} — ₹ {PackageAmount:0.00}";
     public int DaysAdmitted { get; set; }
     public string StatusLabel => Status switch
     {
