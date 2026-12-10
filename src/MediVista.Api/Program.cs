@@ -41,6 +41,7 @@ builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<PharmacyService>();
 builder.Services.AddScoped<PharmacyReportService>();
 builder.Services.AddScoped<InpatientService>();
+builder.Services.AddScoped<DischargeSummaryService>();
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<PrintService>();
 

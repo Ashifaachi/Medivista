@@ -115,7 +115,7 @@ async Task Run()
         {
             var tabs = main.GetVisualDescendants().OfType<Avalonia.Controls.TabControl>().FirstOrDefault();
             if (tabs != null)
-                foreach (var ti in tabs.Items.OfType<Avalonia.Controls.TabItem>().Where(t => t.Header as string is "Lab tests" or "Drugs" or "Stores").ToList())
+                foreach (var ti in tabs.Items.OfType<Avalonia.Controls.TabItem>().Where(t => t.Header as string is "Lab tests" or "Drugs" or "Stores" or "Wards & beds").ToList())
                 {
                     tabs.SelectedItem = ti; await Settle(800);
                     if (ti.Header as string == "Lab tests" && mv.LabTests.Count > 0) { mv.SelectedLabTest = mv.LabTests.FirstOrDefault(t => t.Code == "CBC") ?? mv.LabTests[0]; await Settle(); }

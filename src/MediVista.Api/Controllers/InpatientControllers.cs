@@ -105,3 +105,22 @@ public class AdmissionsController : ControllerBase
     [HttpPost("{id:int}/discharge"), Authorize(Policy = Policies.Admission)]
     public Task<AdmissionDto> Discharge(int id, DischargeRequest r) => _ip.DischargeAsync(id, r);
 }
+
+[ApiController, Route("api/admissions/{id:int}/discharge-summary")]
+public class DischargeSummaryController : ControllerBase
+{
+    private readonly DischargeSummaryService _ds;
+    public DischargeSummaryController(DischargeSummaryService ds) => _ds = ds;
+
+    [HttpGet, Authorize(Policy = Policies.InpatientView)]
+    public Task<DischargeSummaryDto> Get(int id) => _ds.GetAsync(id);
+
+    [HttpPut, Authorize(Policy = Policies.DischargeAdvice)]
+    public Task<DischargeSummaryDto> Save(int id, DischargeSummaryDto d) => _ds.SaveAsync(id, d);
+
+    [HttpPost("finalize"), Authorize(Policy = Policies.DischargeAdvice)]
+    public Task<DischargeSummaryDto> Finalize(int id, DischargeSummaryDto d) => _ds.FinalizeAsync(id, d);
+
+    [HttpPost("reopen"), Authorize(Roles = Roles.Admin)]
+    public Task<DischargeSummaryDto> Reopen(int id, ReasonRequest r) => _ds.ReopenAsync(id, r.Reason ?? "");
+}

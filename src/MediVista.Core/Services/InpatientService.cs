@@ -418,7 +418,8 @@ public class InpatientService
         return bills.Select(b => new IpPharmacyBillDto
         {
             BillId = b.Id, BillNo = b.BillNo, BillDate = _clock.ToLocal(b.BillDate), Items = b.Items.Count, NetAmount = b.NetAmount,
-            ReturnedAmount = b.ReturnedAmount, PaidAmount = b.PaidAmount - b.RefundedAmount, Balance = b.Balance
+            ReturnedAmount = b.ReturnedAmount, PaidAmount = b.PaidAmount - b.RefundedAmount, Balance = b.Balance,
+            Medicines = b.Items.Where(i => i.Quantity > i.ReturnedQuantity).Select(i => i.Description).Distinct().ToList()
         }).ToList();
     }
 

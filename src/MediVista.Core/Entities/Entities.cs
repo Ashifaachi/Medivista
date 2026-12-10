@@ -838,3 +838,39 @@ public class IpCharge : Entity
     public bool IsCancelled { get; set; }
     [MaxLength(300)] public string? CancelReason { get; set; }
 }
+
+/// <summary>The doctor's discharge (or death) summary for an admission. Draft until finalised; then only Admin can reopen it.</summary>
+public class DischargeSummary : Entity
+{
+    public int AdmissionId { get; set; }
+    public Admission Admission { get; set; } = null!;
+    [MaxLength(500)] public string? FinalDiagnosis { get; set; }
+    [MaxLength(2000)] public string? PresentingComplaints { get; set; }
+    [MaxLength(4000)] public string? Findings { get; set; }
+    [MaxLength(8000)] public string? CourseInHospital { get; set; }
+    [MaxLength(2000)] public string? Procedures { get; set; }
+    [MaxLength(4000)] public string? KeyInvestigations { get; set; }
+    [MaxLength(500)] public string? ConditionAtDischarge { get; set; }
+    [MaxLength(2000)] public string? Advice { get; set; }
+    public DateOnly? FollowUpDate { get; set; }
+    [MaxLength(300)] public string? FollowUpNote { get; set; }
+    public bool IsFinal { get; set; }
+    [MaxLength(60)] public string? FinalizedBy { get; set; }
+    public DateTime? FinalizedAt { get; set; }
+    public List<DischargeMedication> Medications { get; set; } = new();
+    [Timestamp] public uint Version { get; set; }
+}
+
+public class DischargeMedication : Entity
+{
+    public int DischargeSummaryId { get; set; }
+    public int? DrugId { get; set; }
+    public Drug? Drug { get; set; }
+    [MaxLength(160)] public string DrugName { get; set; } = "";
+    [MaxLength(60)] public string? Dose { get; set; }
+    [MaxLength(40)] public string? Frequency { get; set; }
+    [MaxLength(40)] public string? Duration { get; set; }
+    [MaxLength(30)] public string? Route { get; set; }
+    [MaxLength(200)] public string? Instructions { get; set; }
+    public int SortOrder { get; set; }
+}

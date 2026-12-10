@@ -32,6 +32,7 @@ public partial class MastersViewModel
         WardStoreOptions.Clear();
         WardStoreOptions.Add(new StoreDto { Id = 0, Name = "(none)" });
         foreach (var s in StoreList.Where(s => s.IsActive)) WardStoreOptions.Add(s);
+        WardFormStore = WardStoreOptions.FirstOrDefault(s => s.Id == (WardForm.StoreId ?? 0));
         await LoadBeds();
     }
 

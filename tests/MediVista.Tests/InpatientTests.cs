@@ -237,6 +237,7 @@ public class InpatientTests
         var acc = await nurse.GetAsync($"/api/admissions/{a.Id}/account").Ok<IpAccountDto>();
         Assert.Equal(bill.BillNo, acc.PharmacyBills.Single().BillNo);
         Assert.Equal(120m, acc.PharmacyDue);
+        Assert.Equal(drug.Name, acc.PharmacyBills.Single().Medicines.Single());
 
         var doctor = await _app.LoginAsync("dr.anil");
         await doctor.Post($"/api/admissions/{a.Id}/advise-discharge", new DischargeAdviceRequest { Type = DischargeType.Normal }).Ok<AdmissionDto>();
@@ -249,5 +250,59 @@ public class InpatientTests
         Assert.Equal(AdmissionStatus.Discharged, a.Status);
 
         Assert.Contains("closed", await ph.Post("/api/pharmacy/sales", sale).Fails());
+    }
+
+    [Fact]
+    public async Task Discharge_summary_draft_final_allergy_check_and_reopen()
+    {
+        var front = await _app.LoginAsync("reception");
+        var patient = await NewPatient();
+        var nurse = await _app.LoginAsync("nurse");
+        await nurse.Post($"/api/patients/{patient.Id}/allergies", new AllergyDto
+        {
+            Type = AllergyType.Drug, Allergen = "Penicillin", Reaction = "Rash", Severity = AllergySeverity.Moderate
+        }).Ok<AllergyDto>();
+        var a = await front.Post("/api/admissions", new AdmitRequest
+        {
+            PatientId = patient.Id, BedId = (await FreeBed(front, "GW-F")).Id, DoctorId = await DoctorId(front),
+            AttendantName = "Sasi", AttendantPhone = "9447000444", ProvisionalDiagnosis = "Community acquired pneumonia"
+        }).Ok<AdmissionDto>();
+
+        var doctor = await _app.LoginAsync("dr.anil");
+        var d = await doctor.GetAsync($"/api/admissions/{a.Id}/discharge-summary").Ok<DischargeSummaryDto>();
+        Assert.False(d.Exists);
+        Assert.Equal("Community acquired pneumonia", d.FinalDiagnosis);   // started from the admission
+
+        d.CourseInHospital = "Treated with IV antibiotics. Afebrile from day 3.";
+        d.Medications.Add(new PrescriptionItemDto { DrugName = "Amoxicillin 500", Dose = "1 cap", Frequency = "1-1-1", Duration = "5 days" });
+        await nurse.Put($"/api/admissions/{a.Id}/discharge-summary", d).Fails(HttpStatusCode.Forbidden);
+        d = await doctor.Put($"/api/admissions/{a.Id}/discharge-summary", d).Ok<DischargeSummaryDto>();
+        Assert.True(d.Exists);
+        Assert.False(d.IsFinal);
+        Assert.Contains("Advise discharge", await doctor.Post($"/api/admissions/{a.Id}/discharge-summary/finalize", d).Fails());
+
+        await doctor.Post($"/api/admissions/{a.Id}/advise-discharge", new DischargeAdviceRequest { Type = DischargeType.Normal }).Ok<AdmissionDto>();
+        Assert.Contains("condition at discharge", await doctor.Post($"/api/admissions/{a.Id}/discharge-summary/finalize", d).Fails());
+        d.ConditionAtDischarge = "Stable, afebrile";
+        d.FollowUpDate = _app.Clock.Today.AddDays(7);
+        // a medicine matching the recorded allergy needs the doctor to confirm
+        d.Medications[0].DrugName = "Penicillin V 250";
+        Assert.Contains("ALLERGY WARNING", await doctor.Post($"/api/admissions/{a.Id}/discharge-summary/finalize", d).Fails());
+        d.Medications[0] = new PrescriptionItemDto { DrugName = "Azithromycin 500", Dose = "1 tab", Frequency = "1-0-0", Duration = "3 days" };
+        d = await doctor.Post($"/api/admissions/{a.Id}/discharge-summary/finalize", d).Ok<DischargeSummaryDto>();
+        Assert.True(d.IsFinal);
+        Assert.Equal("dr.anil", d.FinalizedBy);
+        Assert.Single(d.Medications);
+
+        Assert.Contains("final", await doctor.Put($"/api/admissions/{a.Id}/discharge-summary", d).Fails());
+        var html = await (await nurse.GetAsync($"/api/print/discharge-summary/{a.Id}")).EnsureSuccessStatusCode().Content.ReadAsStringAsync();
+        Assert.Contains("DISCHARGE SUMMARY", html);
+        Assert.Contains("Azithromycin 500", html);
+        Assert.DoesNotContain("not valid until finalised", html);
+
+        await doctor.Post($"/api/admissions/{a.Id}/discharge-summary/reopen", new ReasonRequest { Reason = "Correct dose" }).Fails(HttpStatusCode.Forbidden);
+        var admin = await _app.LoginAsync("admin", "Admin@123");
+        d = await admin.Post($"/api/admissions/{a.Id}/discharge-summary/reopen", new ReasonRequest { Reason = "Correct dose" }).Ok<DischargeSummaryDto>();
+        Assert.False(d.IsFinal);
     }
 }

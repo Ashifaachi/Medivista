@@ -233,6 +233,70 @@
           </Border>
         </Grid>
       </TabItem>
+      <TabItem Header="Discharge summary">
+        <ScrollViewer Margin="0,8,0,0">
+          <Border Classes="card">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel>
+                  <TextBlock Classes="h2" Text="{Binding SummaryHeader}" />
+                  <TextBlock Classes="muted" Text="{Binding Summary.StatusText, FallbackValue=''}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+                  <Button Content="Save draft" Command="{Binding SaveSummaryCommand}" IsVisible="{Binding CanEditSummary}" />
+                  <Button Classes="primary" Content="Finalise" Command="{Binding FinalizeSummaryCommand}" IsVisible="{Binding CanFinalizeSummary}" />
+                  <Button Content="Reopen" Command="{Binding ReopenSummaryCommand}" IsVisible="{Binding CanReopenSummary}" />
+                  <Button Content="🖨 Print" Command="{Binding PrintSummaryCommand}" IsVisible="{Binding HasAdmission}" />
+                </StackPanel>
+              </Grid>
+              <StackPanel Spacing="6" IsVisible="{Binding Summary, Converter={x:Static ObjectConverters.IsNotNull}}" IsEnabled="{Binding CanEditSummary}">
+                <TextBlock Classes="label" Text="Final diagnosis *" />
+                <TextBox Text="{Binding Summary.FinalDiagnosis}" />
+                <Grid ColumnDefinitions="*,12,*">
+                  <StackPanel><TextBlock Classes="label" Text="Presenting complaints" /><TextBox Text="{Binding Summary.PresentingComplaints}" AcceptsReturn="True" TextWrapping="Wrap" Height="70" /></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Examination findings" /><TextBox Text="{Binding Summary.Findings}" AcceptsReturn="True" TextWrapping="Wrap" Height="70" /></StackPanel>
+                </Grid>
+                <Grid ColumnDefinitions="*,12,*">
+                  <StackPanel><TextBlock Classes="label" Text="Key investigations" /><TextBox Text="{Binding Summary.KeyInvestigations}" AcceptsReturn="True" TextWrapping="Wrap" Height="70" /></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Procedures done" /><TextBox Text="{Binding Summary.Procedures}" AcceptsReturn="True" TextWrapping="Wrap" Height="70" /></StackPanel>
+                </Grid>
+                <TextBlock Classes="label" Text="Course in hospital *" />
+                <TextBox Text="{Binding Summary.CourseInHospital}" AcceptsReturn="True" TextWrapping="Wrap" Height="100" />
+                <TextBlock Classes="label" Text="Condition at discharge * (cause / condition for a death summary)" />
+                <TextBox Text="{Binding Summary.ConditionAtDischarge}" />
+                <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,6,0,0">
+                  <TextBlock Classes="h2" Text="Medicines on discharge" VerticalAlignment="Center" />
+                  <Button Grid.Column="1" Content="From IP pharmacy" Command="{Binding CopyIpMedicinesCommand}" Margin="0,0,8,0" />
+                  <Button Grid.Column="2" Content="+ Add medicine" Command="{Binding AddSummaryMedCommand}" />
+                </Grid>
+                <DataGrid ItemsSource="{Binding SummaryMeds}" Height="200" CanUserSortColumns="False">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="Medicine" Binding="{Binding DrugName}" Width="2*" />
+                    <DataGridTextColumn Header="Dose" Binding="{Binding Dose}" Width="100" />
+                    <DataGridTextColumn Header="Route" Binding="{Binding Route}" Width="90" />
+                    <DataGridTextColumn Header="Frequency" Binding="{Binding Frequency}" Width="110" />
+                    <DataGridTextColumn Header="Duration" Binding="{Binding Duration}" Width="100" />
+                    <DataGridTextColumn Header="Instructions" Binding="{Binding Instructions}" Width="*" />
+                    <DataGridTemplateColumn Width="44">
+                      <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate x:DataType="s:PrescriptionItemDto">
+                          <Button Content="✕" Padding="6,2" Command="{Binding $parent[UserControl].((vm:InpatientViewModel)DataContext).RemoveSummaryMedCommand}" CommandParameter="{Binding}" />
+                        </DataTemplate>
+                      </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                  </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock Classes="label" Text="Advice" />
+                <TextBox Text="{Binding Summary.Advice}" AcceptsReturn="True" TextWrapping="Wrap" Height="70" />
+                <Grid ColumnDefinitions="170,12,*">
+                  <StackPanel><TextBlock Classes="label" Text="Review on" /><CalendarDatePicker SelectedDate="{Binding SummaryFollowUp}" HorizontalAlignment="Stretch" /></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Follow-up note" /><TextBox Text="{Binding Summary.FollowUpNote}" Watermark="OP, Dr. Anil, with reports" /></StackPanel>
+                </Grid>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </ScrollViewer>
+      </TabItem>
     </TabControl>
   </DockPanel>
 </UserControl>

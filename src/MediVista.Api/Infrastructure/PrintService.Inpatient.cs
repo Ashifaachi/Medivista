@@ -1,5 +1,6 @@
 using System.Text;
 using MediVista.Shared;
+using Microsoft.EntityFrameworkCore;
 
 namespace MediVista.Api.Infrastructure;
 
@@ -96,5 +97,55 @@ public partial class PrintService
             are applied on the final bill. Pharmacy bills are settled separately.</div>
             """;
         return Page("Interim bill " + a.IpNo, body);
+    }
+
+    public async Task<string> DischargeSummaryAsync(int admissionId)
+    {
+        var a = await _ip.GetAsync(admissionId);
+        var d = await _summary.GetAsync(admissionId);
+        var h = await Hospital();
+        var doc = await _db.Doctors.AsNoTracking().FirstAsync(x => x.Id == a.DoctorId);
+        var emr = await _emr.GetSummaryAsync(a.PatientId, null);
+        var allergy = string.Join(", ", emr.Allergies.Select(x => x.Allergen));
+        var death = a.DischargeType == DischargeType.Death;
+        string Sec(string title, string? text) => string.IsNullOrWhiteSpace(text) ? "" :
+            $"<div style='margin-top:8px'><div class=b style='color:#0b6e6e;border-bottom:1px solid #cde'>{title}</div><div style='white-space:pre-wrap;margin-top:2px'>{E(text)}</div></div>";
+        var rx = new StringBuilder();
+        if (d.Medications.Count > 0)
+        {
+            rx.Append("<div style='margin-top:8px'><div class=b style='color:#0b6e6e;border-bottom:1px solid #cde'>Medicines on discharge</div>");
+            rx.Append("<table class='items' style='margin-top:4px'><tr><th>#</th><th>Medicine</th><th>Dose</th><th>Route</th><th>Frequency</th><th>Duration</th><th>Instructions</th></tr>");
+            var n = 0;
+            foreach (var m in d.Medications)
+                rx.Append($"<tr><td>{++n}</td><td class=b>{E(m.DrugName)}</td><td>{E(m.Dose)}</td><td>{E(m.Route)}</td><td>{E(m.Frequency)}</td><td>{E(m.Duration)}</td><td>{E(m.Instructions)}</td></tr>");
+            rx.Append("</table></div>");
+        }
+        var stays = string.Join("<br>", a.Stays.Select(s => $"{E(s.BedText)} — {s.FromAt:dd-MM-yy hh:mm tt} to {(s.ToAt is { } t ? t.ToString("dd-MM-yy hh:mm tt") : "now")}"));
+        var draft = d.IsFinal ? "" : "<div style='position:fixed;top:40%;left:15%;font-size:110px;color:rgba(200,0,0,.12);transform:rotate(-30deg)'>DRAFT</div>";
+        var body = $"""
+            {draft}
+            {Header(h)}
+            <h2>{(death ? "DEATH SUMMARY" : "DISCHARGE SUMMARY")}</h2>
+            {AdmissionInfo(a, $"""
+              <tr><td class=l>Discharged</td><td>{(a.DischargedAt is { } dt ? dt.ToString("dd-MM-yyyy hh:mm tt") : "—")}</td><td class=l>Type</td><td>{(a.DischargeType is { } ty ? ty.ToString() : "—")}</td></tr>
+              <tr><td class=l>Allergies</td><td colspan=3 style="color:#c00">{E(allergy.Length == 0 ? "None known" : allergy)}</td></tr>
+              {(a.IsMlc ? $"<tr><td class=l>MLC</td><td colspan=3 class=b style='color:#c00'>Medico-legal case · No: {E(a.MlcNo)}</td></tr>" : "")}
+              """)}
+            <div style="margin-top:8px"><b>Final diagnosis:</b> {E(d.FinalDiagnosis)}</div>
+            {Sec("Presenting complaints", d.PresentingComplaints)}
+            {Sec("Examination findings", d.Findings)}
+            {Sec("Key investigations", d.KeyInvestigations)}
+            {Sec("Procedures done", d.Procedures)}
+            {Sec("Course in hospital", d.CourseInHospital)}
+            {(a.Stays.Count > 1 ? $"<div style='margin-top:6px;font-size:11px;color:#555'><b>Bed movements:</b><br>{stays}</div>" : "")}
+            {Sec(death ? "Cause / condition" : "Condition at discharge", d.ConditionAtDischarge)}
+            {rx}
+            {Sec("Advice", d.Advice)}
+            {(d.FollowUpDate is { } f ? $"<div style='margin-top:8px'><b>Review on:</b> {f:dd-MM-yyyy} {E(d.FollowUpNote)}</div>" : Sec("Follow-up", d.FollowUpNote))}
+            <div style="margin-top:10px;font-size:11px">In an emergency (fever, breathlessness, chest pain, bleeding, unconsciousness) come to the casualty at once{(string.IsNullOrEmpty(h.Phone) ? "" : $" or call {E(h.Phone)}")}.</div>
+            <div class="sign"><div>{(d.IsFinal ? $"<small>Finalised {d.FinalizedAt:dd-MM-yyyy hh:mm tt}</small>" : "<small>DRAFT — not valid until finalised</small>")}</div>
+            <div>Dr. {E(a.DoctorName)}, {E(doc.Qualification)}<br><small>Reg. No: {E(doc.RegistrationNo)}</small></div></div>
+            """;
+        return Page((death ? "Death summary " : "Discharge summary ") + a.IpNo, body);
     }
 }

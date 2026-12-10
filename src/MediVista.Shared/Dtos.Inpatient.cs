@@ -204,6 +204,8 @@ public class IpPharmacyBillDto
     public decimal ReturnedAmount { get; set; }
     public decimal PaidAmount { get; set; }
     public decimal Balance { get; set; }
+    /// <summary>Medicines still with the patient (sold minus returned).</summary>
+    public List<string> Medicines { get; set; } = new();
 }
 
 public class FinalBillRequest
@@ -211,4 +213,31 @@ public class FinalBillRequest
     public string? DiscountReason { get; set; }
     /// <summary>Discounts on particular lines, matched by the line's description.</summary>
     public List<BillItemInput> Discounts { get; set; } = new();
+}
+
+// ---------------- Discharge summary ----------------
+
+public class DischargeSummaryDto
+{
+    public int AdmissionId { get; set; }
+    public bool Exists { get; set; }
+    public string? FinalDiagnosis { get; set; }
+    public string? PresentingComplaints { get; set; }
+    public string? Findings { get; set; }
+    public string? CourseInHospital { get; set; }
+    public string? Procedures { get; set; }
+    public string? KeyInvestigations { get; set; }
+    public string? ConditionAtDischarge { get; set; }
+    public string? Advice { get; set; }
+    public DateOnly? FollowUpDate { get; set; }
+    public string? FollowUpNote { get; set; }
+    public List<PrescriptionItemDto> Medications { get; set; } = new();
+    public bool IsFinal { get; set; }
+    public string? PreparedBy { get; set; }
+    public DateTime? UpdatedAt { get; set; }
+    public string? FinalizedBy { get; set; }
+    public DateTime? FinalizedAt { get; set; }
+    /// <summary>Input only: the doctor has seen the allergy warning and confirms the medicines.</summary>
+    public bool AllergyOverride { get; set; }
+    public string StatusText => !Exists ? "Not started" : IsFinal ? $"Final · {FinalizedBy} · {FinalizedAt:dd-MM-yyyy hh:mm tt}" : $"Draft · last saved by {PreparedBy}";
 }

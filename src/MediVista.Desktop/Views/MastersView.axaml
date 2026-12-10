@@ -328,8 +328,8 @@
                       <DataGridTextColumn Header="Category" Binding="{Binding Name, Mode=OneWay}" Width="*" />
                       <DataGridTextColumn Header="Bed ₹" Binding="{Binding DailyRate, Mode=OneWay, StringFormat=N2}" Width="110" />
                       <DataGridTextColumn Header="Nursing ₹" Binding="{Binding NursingRate, Mode=OneWay, StringFormat=N2}" Width="110" />
-                      <DataGridCheckBoxColumn Header="ICU" Binding="{Binding IsIntensive, Mode=OneWay}" Width="56" />
-                      <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive, Mode=OneWay}" Width="64" />
+                      <DataGridCheckBoxColumn Header="ICU" Binding="{Binding IsIntensive, Mode=OneWay}" Width="72" />
+                      <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive, Mode=OneWay}" Width="84" />
                     </DataGrid.Columns>
                   </DataGrid>
                 </DockPanel>
@@ -361,11 +361,11 @@
                     <DataGrid.Columns>
                       <DataGridTextColumn Header="Code" Binding="{Binding Code, Mode=OneWay}" Width="90" />
                       <DataGridTextColumn Header="Ward" Binding="{Binding Name, Mode=OneWay}" Width="*" />
-                      <DataGridTextColumn Header="Floor" Binding="{Binding Floor, Mode=OneWay}" Width="90" />
+                      <DataGridTextColumn Header="Floor" Binding="{Binding Floor, Mode=OneWay}" Width="110" />
                       <DataGridTextColumn Header="Store" Binding="{Binding StoreName, Mode=OneWay}" Width="150" />
-                      <DataGridTextColumn Header="Beds" Binding="{Binding Beds, Mode=OneWay}" Width="64" />
-                      <DataGridTextColumn Header="In use" Binding="{Binding Occupied, Mode=OneWay}" Width="72" />
-                      <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive, Mode=OneWay}" Width="64" />
+                      <DataGridTextColumn Header="Beds" Binding="{Binding Beds, Mode=OneWay}" Width="76" />
+                      <DataGridTextColumn Header="In use" Binding="{Binding Occupied, Mode=OneWay}" Width="90" />
+                      <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive, Mode=OneWay}" Width="84" />
                     </DataGrid.Columns>
                   </DataGrid>
                 </DockPanel>
@@ -396,7 +396,7 @@
                       <DataGridTextColumn Header="Room" Binding="{Binding RoomNo, Mode=OneWay}" Width="80" />
                       <DataGridTextColumn Header="Category" Binding="{Binding BedCategoryName, Mode=OneWay}" Width="150" />
                       <DataGridTextColumn Header="Status" Binding="{Binding Status, Mode=OneWay}" Width="100" />
-                      <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive, Mode=OneWay}" Width="64" />
+                      <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive, Mode=OneWay}" Width="84" />
                     </DataGrid.Columns>
                   </DataGrid>
                 </DockPanel>
