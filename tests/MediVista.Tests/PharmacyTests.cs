@@ -378,6 +378,7 @@ public class PharmacyTests
         var ward = await nurse.GetAsync($"/api/stock?storeId={s["WARD-OPD"].Id}&q={item.Name}").Ok<List<StockSummaryDto>>();
         Assert.Equal(20m, ward.Single().Quantity);
         Assert.True(ward.Single().BelowReorder);
+        Assert.Equal(5m, ward.Single().LastPurchaseRate);   // from the goods receipt, for the next purchase order
 
         var patient = await NewPatient();
         var bill = await nurse.Post("/api/pharmacy/patient-issue", new PatientIssueRequest

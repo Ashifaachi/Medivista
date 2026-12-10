@@ -114,6 +114,11 @@ public class InventoryService
             ? await drugs.OrderBy(d => d.Name).ToListAsync()
             : await drugs.Where(d => byDrug.Keys.Contains(d.Id)).OrderBy(d => d.Name).ToListAsync();
 
+        var ids = drugList.Select(d => d.Id).ToList();
+        var lastRates = (await _db.GrnItems.AsNoTracking().Where(i => ids.Contains(i.DrugId))
+                .GroupBy(i => i.DrugId).Select(g => g.OrderByDescending(i => i.Id).Select(i => new { i.DrugId, i.PurchaseRate }).First())
+                .ToListAsync())
+            .ToDictionary(x => x.DrugId, x => x.PurchaseRate);
         var rows = drugList.Select(d =>
         {
             var bs = byDrug.GetValueOrDefault(d.Id) ?? new();
@@ -124,7 +129,7 @@ public class InventoryService
                 IsConsumable = d.IsConsumable, Quantity = bs.Sum(b => b.Quantity), SaleableQuantity = good.Sum(b => b.Quantity),
                 ReorderLevel = d.ReorderLevel, StockValue = Money.R(bs.Sum(b => b.Quantity * b.PurchaseRate)),
                 NearestExpiry = bs.Count == 0 ? null : bs.Min(b => b.ExpiryDate), Mrp = good.FirstOrDefault()?.Mrp,
-                Batches = bs.Count
+                Batches = bs.Count, LastPurchaseRate = lastRates.TryGetValue(d.Id, out var lr) ? lr : null
             };
         });
         if (belowReorderOnly) rows = rows.Where(r => r.BelowReorder);

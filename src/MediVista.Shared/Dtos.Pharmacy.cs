@@ -68,6 +68,8 @@ public class StockSummaryDto
     public decimal SaleableQuantity { get; set; }
     public decimal ReorderLevel { get; set; }
     public decimal StockValue { get; set; }
+    /// <summary>Rate on the latest goods receipt of this medicine (any store), for purchase orders.</summary>
+    public decimal? LastPurchaseRate { get; set; }
     public DateOnly? NearestExpiry { get; set; }
     public decimal? Mrp { get; set; }
     public int Batches { get; set; }

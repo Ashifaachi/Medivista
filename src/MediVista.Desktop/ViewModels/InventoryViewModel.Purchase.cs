@@ -140,10 +140,10 @@ public partial class InventoryViewModel
         foreach (var s in low.Where(s => PoLines.All(l => l.DrugId != s.DrugId)))
         {
             var d = _drugs.FirstOrDefault(x => x.Id == s.DrugId);
-            AddPoLine(new PoLine { DrugId = s.DrugId, DrugName = s.DrugName, Quantity = Math.Max(1, s.ReorderLevel * 2 - s.SaleableQuantity), GstPercent = d?.GstPercent ?? 12 });
+            AddPoLine(new PoLine { DrugId = s.DrugId, DrugName = s.DrugName, Quantity = Math.Max(1, s.ReorderLevel * 2 - s.SaleableQuantity), GstPercent = d?.GstPercent ?? 12, Rate = s.LastPurchaseRate ?? 0 });
             added++;
         }
-        Info = added == 0 ? "Nothing is below its reorder level in this store." : $"{added} item(s) below reorder level added. Enter the rates.";
+        Info = added == 0 ? "Nothing is below its reorder level in this store." : $"{added} item(s) below reorder level added (quantity tops up to twice the reorder level, rate from the last purchase). Check them before saving.";
     });
 
     [RelayCommand]
