@@ -189,6 +189,8 @@
                     <Button Content="🖨 Final bill" Command="{Binding PrintFinalBillCommand}" IsVisible="{Binding ShowPrintBill}" Margin="0,0,8,6" />
                     <Button Classes="primary" Content="Discharge" Command="{Binding DischargeCommand}" IsVisible="{Binding ShowDischarge}" Margin="0,0,8,6" />
                     <Button Content="Cancel admission" Command="{Binding CancelAdmissionCommand}" IsVisible="{Binding ShowCancel}" Margin="0,0,8,6" />
+                    <Button Content="🖨 Admission slip" Command="{Binding PrintAdmissionSlipCommand}" Margin="0,0,8,6" />
+                    <Button Content="🖨 Interim bill" Command="{Binding PrintInterimCommand}" IsVisible="{Binding ShowInterim}" Margin="0,0,8,6" />
                   </WrapPanel>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,8,0,0">

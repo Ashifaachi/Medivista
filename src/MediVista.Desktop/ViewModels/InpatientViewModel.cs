@@ -79,6 +79,7 @@ public partial class InpatientViewModel : ViewModelBase
     public bool ShowDischarge => CanAdmit && SelectedAdmission?.Status == AdmissionStatus.DischargeAdvised && Billed;
     public bool ShowCancel => CanAdmit && IsOpen && !Billed;
     public bool ShowPrintBill => Billed;
+    public bool ShowInterim => IsOpen && !Billed;
     public string AccountText => Account == null ? "" :
         $"Charges so far ₹ {Account.ChargesTotal:#,##0.00}   ·   Advance ₹ {Account.AdvanceBalance:#,##0.00}   ·   " +
         (Account.EstimatedDue >= 0 ? $"Estimated due ₹ {Account.EstimatedDue:#,##0.00}" : $"Advance left ₹ {-Account.EstimatedDue:#,##0.00}") +
@@ -124,7 +125,7 @@ public partial class InpatientViewModel : ViewModelBase
     private void Notify()
     {
         foreach (var n in new[] { nameof(HasAdmission), nameof(ShowCharging), nameof(ShowTransfer), nameof(ShowAdvise), nameof(ShowRevoke),
-                     nameof(ShowFinalBill), nameof(ShowDischarge), nameof(ShowCancel), nameof(ShowPrintBill), nameof(AccountText), nameof(StatusText) })
+                     nameof(ShowFinalBill), nameof(ShowDischarge), nameof(ShowCancel), nameof(ShowPrintBill), nameof(ShowInterim), nameof(AccountText), nameof(StatusText) })
             OnPropertyChanged(n);
     }
 
@@ -321,6 +322,14 @@ public partial class InpatientViewModel : ViewModelBase
             await RunAsync(() => Api.OpenPrintAsync($"api/print/bill/{bill.Id}", "Bill" + bill.BillNo));
         }
     }
+
+    [RelayCommand]
+    private Task PrintAdmissionSlip() => SelectedAdmission is not { } a ? Task.CompletedTask :
+        RunAsync(() => Api.OpenPrintAsync($"api/print/admission/{a.Id}", "Admission" + a.IpNo));
+
+    [RelayCommand]
+    private Task PrintInterim() => SelectedAdmission is not { } a ? Task.CompletedTask :
+        RunAsync(() => Api.OpenPrintAsync($"api/print/ip-interim/{a.Id}", "Interim" + a.IpNo));
 
     [RelayCommand]
     private Task PrintFinalBill() => SelectedAdmission?.FinalBillId is not { } id ? Task.CompletedTask :

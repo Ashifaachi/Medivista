@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace MediVista.Api.Infrastructure;
 
 /// <summary>Printable HTML for token slips, bills, receipts and OP case sheets. Opens in any browser; print with Ctrl+P.</summary>
-public class PrintService
+public partial class PrintService
 {
     private readonly AppDbContext _db;
     private readonly BillingService _billing;
@@ -20,11 +20,12 @@ public class PrintService
     private readonly EmrService _emr;
 
     private readonly InventoryService _stock;
+    private readonly InpatientService _ip;
 
     public PrintService(AppDbContext db, BillingService billing, OpVisitService visits, PatientService patients, InvestigationService inv, EmrService emr,
-        InventoryService stock)
+        InventoryService stock, InpatientService ip)
     {
-        _db = db; _billing = billing; _visits = visits; _patients = patients; _inv = inv; _emr = emr; _stock = stock;
+        _db = db; _billing = billing; _visits = visits; _patients = patients; _inv = inv; _emr = emr; _stock = stock; _ip = ip;
     }
 
     // ================================================================ store documents

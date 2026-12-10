@@ -124,5 +124,11 @@ public class PrintController : ControllerBase
     [HttpGet("transfer/{id:int}"), Authorize(Policy = Policies.StockView)]
     public async Task<ContentResult> Transfer(int id) => Html(await _print.TransferAsync(id));
 
+    [HttpGet("admission/{id:int}"), Authorize(Policy = Policies.InpatientView)]
+    public async Task<ContentResult> Admission(int id) => Html(await _print.AdmissionSlipAsync(id));
+
+    [HttpGet("ip-interim/{id:int}"), Authorize(Policy = Policies.InpatientView)]
+    public async Task<ContentResult> IpInterim(int id) => Html(await _print.IpInterimBillAsync(id));
+
     private static ContentResult Html(string html) => new() { Content = html, ContentType = "text/html; charset=utf-8", StatusCode = 200 };
 }

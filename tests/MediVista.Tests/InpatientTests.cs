@@ -58,6 +58,9 @@ public class InpatientTests
         Assert.Equal(AdmissionStatus.Admitted, a.Status);
         Assert.Contains(bed.BedNo, a.BedText);
         Assert.Contains("already admitted", await front.Post("/api/admissions", admit).Fails());
+        var slip = await (await front.GetAsync($"/api/print/admission/{a.Id}")).EnsureSuccessStatusCode().Content.ReadAsStringAsync();
+        Assert.Contains("GENERAL CONSENT", slip);
+        Assert.Contains(a.IpNo, slip);
         var other = await NewPatient();
         Assert.Contains("occupied", await front.Post("/api/admissions", new AdmitRequest
         {
@@ -92,6 +95,8 @@ public class InpatientTests
 
         var cashier = await _app.LoginAsync("cashier");
         Assert.Contains("advise discharge", await cashier.Post($"/api/admissions/{a.Id}/final-bill", new FinalBillRequest()).Fails());
+        var interim = await (await cashier.GetAsync($"/api/print/ip-interim/{a.Id}")).EnsureSuccessStatusCode().Content.ReadAsStringAsync();
+        Assert.Contains("INTERIM BILL", interim);
         await cashier.Post($"/api/admissions/{a.Id}/advise-discharge", new DischargeAdviceRequest()).Fails(HttpStatusCode.Forbidden);
         var doctor = await _app.LoginAsync("dr.anil");
         a = await doctor.Post($"/api/admissions/{a.Id}/advise-discharge", new DischargeAdviceRequest { Type = DischargeType.Normal, Notes = "Review in OP after 1 week" }).Ok<AdmissionDto>();
