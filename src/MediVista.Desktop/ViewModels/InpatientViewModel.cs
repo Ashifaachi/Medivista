@@ -111,7 +111,7 @@ public partial class InpatientViewModel : ViewModelBase
     }
 
     partial void OnWardChanged(WardDto? value) => _ = RunAsync(LoadBoard);
-    partial void OnTabChanged(int value) { if (value == 2) _ = RunAsync(LoadAdmissions); SummaryTabOpened(value); }
+    partial void OnTabChanged(int value) { if (value == 2) _ = RunAsync(LoadAdmissions); SummaryTabOpened(value); NursingTabOpened(value); }
     partial void OnSelectedBedChanged(BedDto? value)
     {
         OnPropertyChanged(nameof(BedFree)); OnPropertyChanged(nameof(BedOccupied));
@@ -121,8 +121,9 @@ public partial class InpatientViewModel : ViewModelBase
     {
         Account = null; Charges.Clear();
         if (value != null) _ = RunAsync(() => LoadAccount(value.Id));
-        _summaryFor = null;
+        _summaryFor = null; _chartFor = null;
         if (Tab == SummaryTab) SummaryTabOpened(Tab); else RefreshSummaryFlags();
+        if (Tab == NursingTab) NursingTabOpened(Tab);
         Notify();
     }
 

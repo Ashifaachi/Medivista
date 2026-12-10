@@ -24,4 +24,17 @@ public static class Converters
     /// <summary>Red when true (short stock, expired, below reorder), normal text otherwise.</summary>
     public static readonly IValueConverter WarnBrush =
         new FuncValueConverter<bool, IBrush>(warn => warn ? new SolidColorBrush(Color.Parse("#C01048")) : new SolidColorBrush(Color.Parse("#344054")));
+
+    /// <summary>Red for readings outside the normal range, normal text otherwise.</summary>
+    public static readonly IValueConverter AlertBrush =
+        new FuncValueConverter<bool, IBrush>(bad => bad ? new SolidColorBrush(Color.Parse("#C01048")) : new SolidColorBrush(Color.Parse("#101828")));
+
+    /// <summary>Stopped / completed drug orders are dimmed.</summary>
+    public static readonly IValueConverter ActiveOpacity = new FuncValueConverter<bool, double>(active => active ? 1.0 : 0.5);
+
+    /// <summary>Struck-out notes are dimmed.</summary>
+    public static readonly IValueConverter StruckOpacity = new FuncValueConverter<bool, double>(struck => struck ? 0.55 : 1.0);
+
+    public static readonly IValueConverter StrikeThrough =
+        new FuncValueConverter<bool, TextDecorationCollection?>(struck => struck ? TextDecorations.Strikethrough : null);
 }

@@ -261,6 +261,9 @@ public class IpVitalDto
     public string? Note { get; set; }
     public string? RecordedBy { get; set; }
     public string Bp => BpSystolic == null ? "" : $"{BpSystolic}/{BpDiastolic}";
+    public string IoText => IntakeMl == null && OutputMl == null ? "" : $"{IntakeMl?.ToString() ?? "-"} / {OutputMl?.ToString() ?? "-"}";
+    public string ByText => string.Join(" · ", new[] { RecordedBy, BloodSugar is { } g ? $"sugar {g:0}" : null, PainScore is { } p ? $"pain {p}" : null, Note }
+        .Where(x => !string.IsNullOrEmpty(x)));
     /// <summary>Values outside the usual adult range (shown in red on the chart).</summary>
     public bool Abnormal => TemperatureF is > 100.4m or < 96m || Pulse is > 110 or < 50 || SpO2 is < 92 || RespiratoryRate is > 24 or < 10
                             || BpSystolic is > 160 or < 90;
@@ -282,6 +285,8 @@ public class IpNoteDto
     public string? Author { get; set; }
     public bool IsStruck { get; set; }
     public string? StruckReason { get; set; }
+    /// <summary>Set by the client: the logged-in user wrote it and it is not struck out yet.</summary>
+    public bool CanStrike { get; set; }
     public string TypeLabel => Type switch { IpNoteType.DoctorProgress => "Doctor", IpNoteType.Handover => "Handover", _ => "Nursing" };
 }
 
@@ -318,8 +323,14 @@ public class MedOrderDto
     public string? LastGivenBy { get; set; }
     public int GivenToday { get; set; }
     public bool IsActive => Status == MedOrderStatus.Active;
-    public string Display => $"{DrugName} {Dose} {Route} {Frequency}".Replace("  ", " ").Trim() + (IsStat ? " (STAT)" : IsPrn ? " (SOS)" : "");
+    public string Display => $"{DrugName} {Dose} {Route} {Frequency}".Replace("  ", " ").Trim() + (IsStat ? " (STAT)" : IsPrn && !Frequency.Contains("SOS", StringComparison.OrdinalIgnoreCase) ? " (SOS)" : "");
     public string LastGivenText => LastGivenAt == null ? "not given yet" : $"last {LastGivenAt:dd-MM hh:mm tt} · {GivenToday} today";
+    public string StatusLine => Status switch
+    {
+        MedOrderStatus.Stopped => $"Stopped {StoppedAt:dd-MM hh:mm tt}: {StopReason}",
+        MedOrderStatus.Completed => $"STAT given {LastGivenAt:dd-MM hh:mm tt} by {LastGivenBy}",
+        _ => $"Dr. {OrderedByName} · from {StartAt:dd-MM hh:mm tt} · {LastGivenText}"
+    };
 }
 
 public class DoseInput

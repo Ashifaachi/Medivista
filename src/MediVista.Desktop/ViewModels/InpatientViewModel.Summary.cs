@@ -9,7 +9,7 @@ namespace MediVista.Desktop.ViewModels;
 /// <summary>In-Patients → Discharge summary: the doctor writes it, finalises at discharge; anyone on the ward can print it.</summary>
 public partial class InpatientViewModel
 {
-    public const int SummaryTab = 3;
+    public const int SummaryTab = 4;
 
     [ObservableProperty] private DischargeSummaryDto? _summary;
     [ObservableProperty] private DateTime? _summaryFollowUp;

@@ -108,4 +108,43 @@ public static partial class DataSeeder
         }
         await db.SaveChangesAsync();
     }
+
+    /// <summary>Demo: a nursing chart for the admitted demo patients (vitals every 6 hours, notes, a drug chart with doses).</summary>
+    public static async Task SeedDemoNursingAsync(AppDbContext db)
+    {
+        if (await db.IpVitals.AnyAsync()) return;
+        var open = await db.Admissions.Include(a => a.Doctor)
+            .Where(a => a.Status == AdmissionStatus.Admitted || a.Status == AdmissionStatus.DischargeAdvised).OrderBy(a => a.Id).Take(5).ToListAsync();
+        var rnd = new Random(7);
+        var now = DateTime.UtcNow;
+        foreach (var a in open)
+        {
+            var n = 0;
+            for (var t = a.AdmittedAt.AddMinutes(20); t < now && n < 10; t = t.AddHours(6), n++)
+                db.IpVitals.Add(new IpVital
+                {
+                    AdmissionId = a.Id, RecordedAt = t, CreatedBy = "nurse", TemperatureF = Math.Round(98.4m + (n == 0 ? 2.6m : rnd.Next(0, 12) / 10m), 1),
+                    Pulse = n == 0 ? 112 : rnd.Next(72, 96), BpSystolic = rnd.Next(112, 138), BpDiastolic = rnd.Next(70, 88), SpO2 = rnd.Next(95, 100),
+                    RespiratoryRate = rnd.Next(14, 20), IntakeMl = n % 2 == 0 ? 500 : null, OutputMl = n % 2 == 1 ? 350 : null
+                });
+            db.IpNotes.Add(new IpNote { AdmissionId = a.Id, Type = IpNoteType.Nursing, NotedAt = a.AdmittedAt.AddMinutes(30), CreatedBy = "nurse", AuthorName = "Staff Nurse",
+                Text = "Received in the ward. Oriented to the ward and call bell. IV line secured. Vitals charted." });
+            db.IpNotes.Add(new IpNote { AdmissionId = a.Id, Type = IpNoteType.DoctorProgress, NotedAt = a.AdmittedAt.AddHours(2), CreatedBy = "dr.anil",
+                AuthorName = a.Doctor.FullName, Text = $"{a.ProvisionalDiagnosis}. Plan: IV fluids, monitor vitals 6th hourly, review with reports." });
+            var orders = new[]
+            {
+                new IpMedicationOrder { AdmissionId = a.Id, DrugName = "Inj. Pantoprazole", Dose = "40 mg", Route = "IV", Frequency = "Once daily", StartAt = a.AdmittedAt.AddHours(1),
+                    Status = MedOrderStatus.Active, OrderedByName = a.Doctor.FullName, CreatedBy = "dr.anil", Instructions = "before breakfast" },
+                new IpMedicationOrder { AdmissionId = a.Id, DrugName = "Inj. Ondansetron", Dose = "4 mg", Route = "IV", Frequency = "SOS", IsPrn = true, StartAt = a.AdmittedAt.AddHours(1),
+                    Status = MedOrderStatus.Active, OrderedByName = a.Doctor.FullName, CreatedBy = "dr.anil", Instructions = "if vomiting" },
+                new IpMedicationOrder { AdmissionId = a.Id, DrugName = "Tab. Paracetamol", Dose = "650 mg", Route = "Oral", Frequency = "1-1-1", StartAt = a.AdmittedAt.AddHours(1),
+                    Status = MedOrderStatus.Active, OrderedByName = a.Doctor.FullName, CreatedBy = "dr.anil", Instructions = "after food" },
+            };
+            db.IpMedicationOrders.AddRange(orders);
+            await db.SaveChangesAsync();
+            db.IpMedicationDoses.Add(new IpMedicationDose { OrderId = orders[0].Id, AdmissionId = a.Id, GivenAt = a.AdmittedAt.AddHours(1.5), Status = DoseStatus.Given, GivenByName = "Staff Nurse", CreatedBy = "nurse" });
+            db.IpMedicationDoses.Add(new IpMedicationDose { OrderId = orders[2].Id, AdmissionId = a.Id, GivenAt = a.AdmittedAt.AddHours(1.5), Status = DoseStatus.Given, GivenByName = "Staff Nurse", CreatedBy = "nurse" });
+        }
+        await db.SaveChangesAsync();
+    }
 }

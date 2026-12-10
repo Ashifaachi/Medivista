@@ -233,6 +233,133 @@
           </Border>
         </Grid>
       </TabItem>
+      <TabItem Header="Nursing">
+        <Grid RowDefinitions="Auto,*" Margin="0,8,0,0">
+          <Grid ColumnDefinitions="*,Auto" Margin="2,0,2,8">
+            <TextBlock Classes="h2" Text="{Binding ChartHeader}" />
+            <TextBlock Grid.Column="1" Classes="muted" Text="{Binding IoText}" VerticalAlignment="Center" />
+          </Grid>
+          <Grid Grid.Row="1" ColumnDefinitions="3*,12,2*" RowDefinitions="*,12,*">
+            <!-- vitals -->
+            <Border Classes="card" Padding="10">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Classes="h2" Text="Vitals" Margin="0,0,0,6" />
+                <StackPanel DockPanel.Dock="Top" Spacing="6" IsVisible="{Binding CanChart}" Margin="0,0,0,8">
+                  <Grid ColumnDefinitions="*,6,*,6,*,6,*,6,*,6,*">
+                    <StackPanel><TextBlock Classes="label" Text="Temp °F" /><NumericUpDown Value="{Binding VTemp}" FormatString="0.0" Increment="0.1" ShowButtonSpinner="False" HorizontalAlignment="Stretch" /></StackPanel>
+                    <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Pulse" /><NumericUpDown Value="{Binding VPulse}" FormatString="0" ShowButtonSpinner="False" HorizontalAlignment="Stretch" /></StackPanel>
+                    <StackPanel Grid.Column="4"><TextBlock Classes="label" Text="BP sys" /><NumericUpDown Value="{Binding VSys}" FormatString="0" ShowButtonSpinner="False" HorizontalAlignment="Stretch" /></StackPanel>
+                    <StackPanel Grid.Column="6"><TextBlock Classes="label" Text="BP dia" /><NumericUpDown Value="{Binding VDia}" FormatString="0" ShowButtonSpinner="False" HorizontalAlignment="Stretch" /></StackPanel>
+                    <StackPanel Grid.Column="8"><TextBlock Classes="label" Text="SpO2 %" /><NumericUpDown Value="{Binding VSpo2}" FormatString="0" ShowButtonSpinner="False" HorizontalAlignment="Stretch" /></StackPanel>
+                    <StackPanel Grid.Column="10"><TextBlock Classes="label" Text="RR" /><NumericUpDown Value="{Binding VRr}" FormatString="0" ShowButtonSpinner="False" HorizontalAlignment="Stretch" /></StackPanel>
+                  </Grid>
+                  <Grid ColumnDefinitions="*,6,*,6,*,6,*,6,2*,6,Auto">
+                    <StackPanel><TextBlock Classes="label" Text="Sugar" /><NumericUpDown Value="{Binding VSugar}" FormatString="0" ShowButtonSpinner="False" HorizontalAlignment="Stretch" /></StackPanel>
+                    <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Pain 0-10" /><NumericUpDown Value="{Binding VPain}" FormatString="0" ShowButtonSpinner="False" HorizontalAlignment="Stretch" /></StackPanel>
+                    <StackPanel Grid.Column="4"><TextBlock Classes="label" Text="Intake ml" /><NumericUpDown Value="{Binding VIn}" FormatString="0" ShowButtonSpinner="False" HorizontalAlignment="Stretch" /></StackPanel>
+                    <StackPanel Grid.Column="6"><TextBlock Classes="label" Text="Output ml" /><NumericUpDown Value="{Binding VOut}" FormatString="0" ShowButtonSpinner="False" HorizontalAlignment="Stretch" /></StackPanel>
+                    <StackPanel Grid.Column="8"><TextBlock Classes="label" Text="Note" /><TextBox Text="{Binding VNote}" /></StackPanel>
+                    <Button Grid.Column="10" Classes="primary" Content="Chart" Command="{Binding SaveVitalsCommand}" VerticalAlignment="Bottom" />
+                  </Grid>
+                </StackPanel>
+                <DataGrid ItemsSource="{Binding ChartVitals}" IsReadOnly="True">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="Time" Binding="{Binding RecordedAt, Mode=OneWay, StringFormat='dd-MM hh:mm tt'}" Width="118" />
+                    <DataGridTemplateColumn Header="Temp" Width="84">
+                      <DataGridTemplateColumn.CellTemplate><DataTemplate x:DataType="s:IpVitalDto">
+                        <TextBlock Text="{Binding TemperatureF, StringFormat='0.0'}" Foreground="{Binding Abnormal, Converter={x:Static vm:Converters.AlertBrush}}" VerticalAlignment="Center" Margin="12,0" />
+                      </DataTemplate></DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Pulse" Binding="{Binding Pulse, Mode=OneWay}" Width="86" />
+                    <DataGridTextColumn Header="BP" Binding="{Binding Bp, Mode=OneWay}" Width="84" />
+                    <DataGridTextColumn Header="SpO2" Binding="{Binding SpO2, Mode=OneWay}" Width="86" />
+                    <DataGridTextColumn Header="RR" Binding="{Binding RespiratoryRate, Mode=OneWay}" Width="66" />
+                    <DataGridTextColumn Header="In / out" Binding="{Binding IoText, Mode=OneWay}" Width="104" />
+                    <DataGridTextColumn Header="By / note" Binding="{Binding ByText, Mode=OneWay}" Width="*" MinWidth="120" />
+                  </DataGrid.Columns>
+                </DataGrid>
+              </DockPanel>
+            </Border>
+            <!-- drug chart -->
+            <Border Grid.Column="2" Grid.RowSpan="3" Classes="card" Padding="10">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Classes="h2" Text="Drug chart" Margin="0,0,0,6" />
+                <StackPanel DockPanel.Dock="Top" Spacing="6" IsVisible="{Binding CanOrder}" Margin="0,0,0,8">
+                  <Grid ColumnDefinitions="2*,6,*,6,*">
+                    <StackPanel><TextBlock Classes="label" Text="Medicine" /><TextBox Text="{Binding OrderDrug}" Watermark="Inj. Ceftriaxone" /></StackPanel>
+                    <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Dose" /><TextBox Text="{Binding OrderDose}" Watermark="1 g" /></StackPanel>
+                    <StackPanel Grid.Column="4"><TextBlock Classes="label" Text="Route" /><ComboBox ItemsSource="{Binding Routes}" SelectedItem="{Binding OrderRoute}" HorizontalAlignment="Stretch" /></StackPanel>
+                  </Grid>
+                  <Grid ColumnDefinitions="*,6,2*,6,Auto,6,Auto,6,Auto">
+                    <StackPanel><TextBlock Classes="label" Text="Frequency" /><AutoCompleteBox Text="{Binding OrderFreq}" ItemsSource="{Binding Frequencies}" FilterMode="Contains" MinimumPrefixLength="0" /></StackPanel>
+                    <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Instructions" /><TextBox Text="{Binding OrderInstr}" Watermark="after food / over 30 min" /></StackPanel>
+                    <CheckBox Grid.Column="4" Content="SOS" IsChecked="{Binding OrderPrn}" VerticalAlignment="Bottom" />
+                    <CheckBox Grid.Column="6" Content="STAT" IsChecked="{Binding OrderStat}" VerticalAlignment="Bottom" />
+                    <Button Grid.Column="8" Classes="primary" Content="Order" Command="{Binding AddOrderCommand}" VerticalAlignment="Bottom" />
+                  </Grid>
+                </StackPanel>
+                <TextBlock DockPanel.Dock="Bottom" Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"
+                           Text="Give = record the dose now. Not given = held / refused / not available, with the reason. A second dose within 15 minutes is refused." />
+                <ScrollViewer>
+                  <ItemsControl ItemsSource="{Binding ChartOrders}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="s:MedOrderDto">
+                        <Border BorderBrush="#E4E7EC" BorderThickness="0,0,0,1" Padding="2,6">
+                          <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Opacity="{Binding IsActive, Converter={x:Static vm:Converters.ActiveOpacity}}">
+                              <TextBlock Text="{Binding Display}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                              <TextBlock Classes="muted" FontSize="12" Text="{Binding Instructions}" IsVisible="{Binding Instructions, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                              <TextBlock Classes="muted" FontSize="12" Text="{Binding StatusLine}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" IsVisible="{Binding IsActive}">
+                              <Button Content="Give" Padding="8,3" Classes="primary" Command="{Binding $parent[UserControl].((vm:InpatientViewModel)DataContext).GiveDoseCommand}" CommandParameter="{Binding .}"
+                                      IsVisible="{Binding $parent[UserControl].((vm:InpatientViewModel)DataContext).CanChart}" />
+                              <Button Content="Not given" Padding="8,3" Command="{Binding $parent[UserControl].((vm:InpatientViewModel)DataContext).HoldDoseCommand}" CommandParameter="{Binding .}"
+                                      IsVisible="{Binding $parent[UserControl].((vm:InpatientViewModel)DataContext).CanChart}" />
+                              <Button Content="Stop" Padding="8,3" Command="{Binding $parent[UserControl].((vm:InpatientViewModel)DataContext).StopOrderCommand}" CommandParameter="{Binding .}"
+                                      IsVisible="{Binding $parent[UserControl].((vm:InpatientViewModel)DataContext).CanOrder}" />
+                            </StackPanel>
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </DockPanel>
+            </Border>
+            <!-- notes -->
+            <Border Grid.Row="2" Classes="card" Padding="10">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Classes="h2" Text="Notes" Margin="0,0,0,6" />
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="130,6,*,6,Auto" IsVisible="{Binding CanChart}" Margin="0,0,0,8">
+                  <ComboBox ItemsSource="{Binding NoteTypes}" SelectedItem="{Binding NoteType}" HorizontalAlignment="Stretch" VerticalAlignment="Top" />
+                  <TextBox Grid.Column="2" Text="{Binding NoteText}" AcceptsReturn="True" TextWrapping="Wrap" Height="56" Watermark="Observation, care given, plan, handover…" />
+                  <Button Grid.Column="4" Classes="primary" Content="Add note" Command="{Binding AddNoteCommand}" VerticalAlignment="Top" />
+                </Grid>
+                <ScrollViewer>
+                  <ItemsControl ItemsSource="{Binding ChartNotes}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="s:IpNoteDto">
+                        <Border BorderBrush="#E4E7EC" BorderThickness="0,0,0,1" Padding="2,5">
+                          <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Opacity="{Binding IsStruck, Converter={x:Static vm:Converters.StruckOpacity}}">
+                              <TextBlock Classes="muted" FontSize="12"><Run Text="{Binding NotedAt, StringFormat='dd-MM hh:mm tt'}" /><Run Text="  ·  " /><Run Text="{Binding TypeLabel}" FontWeight="SemiBold" /><Run Text="  ·  " /><Run Text="{Binding AuthorName}" /></TextBlock>
+                              <TextBlock Text="{Binding Text}" TextWrapping="Wrap" TextDecorations="{Binding IsStruck, Converter={x:Static vm:Converters.StrikeThrough}}" />
+                              <TextBlock Classes="muted" FontSize="12" Foreground="#B42318" Text="{Binding StruckReason, StringFormat='Struck out: {0}'}" IsVisible="{Binding IsStruck}" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="Strike" Padding="6,2" FontSize="12" VerticalAlignment="Top" IsVisible="{Binding CanStrike}"
+                                    Command="{Binding $parent[UserControl].((vm:InpatientViewModel)DataContext).StrikeNoteCommand}" CommandParameter="{Binding .}" />
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </DockPanel>
+            </Border>
+          </Grid>
+        </Grid>
+      </TabItem>
       <TabItem Header="Discharge summary">
         <ScrollViewer Margin="0,8,0,0">
           <Border Classes="card">
