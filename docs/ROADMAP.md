@@ -25,7 +25,7 @@ Each phase is delivered working and tested before the next one starts. The modul
 - **Radiology (RIS):** X-ray, USG, CT and MRI orders, scan booking, report templates, draft by radiographer, finalize by radiologist, report print. PACS link (later)
 - **Doctor orders:** lab and radiology orders from the consultation straight into the bill
 
-## Phase 3: Pharmacy and inventory
+## ✅ Phase 3: Pharmacy and inventory (done)
 
 - **Pharmacy:** drug master (generic, brand, schedule H/H1/X), batches and expiry, OP and IP sales, returns, GST
 - **Inventory:**

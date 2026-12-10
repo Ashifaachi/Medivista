@@ -42,7 +42,8 @@ STEP 3 - Start the app
     Other users and all data are not touched.
     Demo staff logins (password Demo@123):
       reception, nurse, cashier, manager, accounts, dr.anil, dr.fathima,
-      lab, lab2 (laboratory), radiology (radiographer)
+      lab, lab2 (laboratory), radiology (radiographer),
+      pharmacist (pharmacy), store (store keeper)
 
 TRY THE NEW PHASE 2 FLOW
   1. reception: New OP Visit for a patient with Dr. Anil Kumar.
@@ -53,6 +54,19 @@ TRY THE NEW PHASE 2 FLOW
      lab2: Validate > Print report.
   5. radiology: Radiology > book a time or "Scan done" > write the report;
      dr.anil (or admin) finalizes it > Print report.
+
+TRY THE NEW PHASE 3 FLOW (pharmacy and stores)
+  1. dr.anil: write medicines for a patient (as above).
+  2. pharmacist: Pharmacy > find the patient > pick the visit >
+     "Add prescribed medicines" > take payment > Save & bill > Print.
+     Returns: Returns tab > bill number > quantity back.
+  3. store: Stores & Purchase > Purchase orders > new order
+     ("Add items below reorder level"); manager approves it.
+     store: "Receive goods" > batch, expiry, rate, MRP > Save > Print GRN.
+  4. nurse: Ward Stock > raise an indent; store issues it from
+     Indents & transfers; nurse issues gloves / IV set to a patient.
+  5. manager or accounts: Pharmacy Reports > Sales & GST, Purchase register,
+     Stock value, Schedule H1 / X register (Export to Excel).
 
 Windows messages you may see
   * "Windows protected your PC"  -> More info -> Run anyway  (the files are not code-signed)
