@@ -148,4 +148,24 @@ public partial class PrintService
             """;
         return Page((death ? "Death summary " : "Discharge summary ") + a.IpNo, body);
     }
+
+    public async Task<string> MlcRegisterAsync(DateOnly from, DateOnly to)
+    {
+        var rows = await _er.MlcRegisterAsync(from, to);
+        var h = await Hospital();
+        var sb = new StringBuilder("<table class='items' style='font-size:11px'><tr><th>MLC no</th><th>Date &amp; time</th><th>Ref</th><th>Patient</th><th>Age / sex</th><th>Address</th><th>Brought by</th><th>Police stn</th><th>Details</th><th>Police informed</th><th>Outcome</th></tr>");
+        foreach (var r in rows)
+            sb.Append($"<tr><td class=b>{E(r.MlcNo)}</td><td>{r.At:dd-MM-yy hh:mm tt}</td><td>{E(r.RefNo)}</td><td>{E(r.PatientName)}<br><small>{E(r.Uhid)}</small></td><td>{E(r.AgeSex)}</td>" +
+                      $"<td>{E(r.Address)}</td><td>{E(r.BroughtBy)}</td><td>{E(r.PoliceStation)}</td><td>{E(r.Details)}</td><td>{(r.PoliceInformedAt is { } p ? p.ToString("dd-MM-yy hh:mm tt") : "")}</td><td>{E(r.Outcome)}</td></tr>");
+        if (rows.Count == 0) sb.Append("<tr><td colspan=11 class=c>No medico-legal cases in this period.</td></tr>");
+        sb.Append("</table>");
+        var body = $"""
+            {Header(h)}
+            <h2>MEDICO-LEGAL CASE REGISTER</h2>
+            <div class=c style="margin-bottom:6px">{from:dd-MM-yyyy} to {to:dd-MM-yyyy} · {rows.Count} cases</div>
+            {sb}
+            {Signatures("Casualty Medical Officer", "Medical Superintendent")}
+            """;
+        return Page("MLC register", body, "A4 landscape");
+    }
 }

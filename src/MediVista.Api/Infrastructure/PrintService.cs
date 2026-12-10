@@ -22,11 +22,12 @@ public partial class PrintService
     private readonly InventoryService _stock;
     private readonly InpatientService _ip;
     private readonly DischargeSummaryService _summary;
+    private readonly EmergencyService _er;
 
     public PrintService(AppDbContext db, BillingService billing, OpVisitService visits, PatientService patients, InvestigationService inv, EmrService emr,
-        InventoryService stock, InpatientService ip, DischargeSummaryService summary)
+        InventoryService stock, InpatientService ip, DischargeSummaryService summary, EmergencyService er)
     {
-        _db = db; _billing = billing; _visits = visits; _patients = patients; _inv = inv; _emr = emr; _stock = stock; _ip = ip; _summary = summary;
+        _db = db; _billing = billing; _visits = visits; _patients = patients; _inv = inv; _emr = emr; _stock = stock; _ip = ip; _summary = summary; _er = er;
     }
 
     // ================================================================ store documents

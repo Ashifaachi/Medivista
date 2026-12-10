@@ -1,0 +1,147 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediVista.Desktop.ViewModels"
+             xmlns:s="using:MediVista.Shared"
+             xmlns:c="using:MediVista.Desktop.Views.Controls"
+             x:Class="MediVista.Desktop.Views.EmergencyView"
+             x:DataType="vm:EmergencyViewModel">
+  <DockPanel>
+    <c:MessageBar DockPanel.Dock="Top" Margin="0,0,0,6" />
+    <TabControl SelectedIndex="{Binding Tab}">
+      <TabItem Header="Casualty board">
+        <DockPanel Margin="0,8,0,0">
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="0,0,0,8">
+            <CheckBox Content="Open cases only" IsChecked="{Binding OpenOnly}" />
+            <CalendarDatePicker SelectedDate="{Binding BoardDate}" Width="150" IsVisible="{Binding !OpenOnly}" />
+            <Button Content="⟳ Refresh" Command="{Binding RefreshCommand}" />
+            <Button Classes="primary" Content="+ New casualty" Command="{Binding NewCaseCommand}" />
+          </StackPanel>
+          <Grid ColumnDefinitions="*,12,470">
+            <Border Classes="card" Padding="8">
+              <DataGrid ItemsSource="{Binding Board}" SelectedItem="{Binding Selected}" IsReadOnly="True">
+                <DataGrid.Columns>
+                  <DataGridTemplateColumn Header="Triage" Width="132">
+                    <DataGridTemplateColumn.CellTemplate><DataTemplate x:DataType="s:ErVisitDto">
+                      <Border Background="{Binding Triage, Converter={x:Static vm:Converters.TriageBrush}}" CornerRadius="4" Padding="6,2" Margin="6,3" HorizontalAlignment="Left">
+                        <TextBlock Text="{Binding TriageText}" Foreground="White" FontWeight="SemiBold" FontSize="12" />
+                      </Border>
+                    </DataTemplate></DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                  <DataGridTextColumn Header="Arrived" Binding="{Binding ArrivedAt, Mode=OneWay, StringFormat='hh:mm tt'}" Width="84" />
+                  <DataGridTextColumn Header="Patient" Binding="{Binding PatientName, Mode=OneWay}" Width="*" MinWidth="120" />
+                  <DataGridTextColumn Header="Waiting" Binding="{Binding WaitText, Mode=OneWay}" Width="90" />
+                  <DataGridTextColumn Header="Doctor" Binding="{Binding DoctorName, Mode=OneWay}" Width="110" />
+                  <DataGridTextColumn Header="MLC" Binding="{Binding MlcNo, Mode=OneWay}" Width="116" />
+                </DataGrid.Columns>
+              </DataGrid>
+            </Border>
+            <Border Grid.Column="2" Classes="card">
+              <ScrollViewer>
+                <StackPanel Spacing="6">
+                  <!-- registration -->
+                  <StackPanel Spacing="6" IsVisible="{Binding IsNew}">
+                    <TextBlock Classes="h2" Text="Casualty registration" />
+                    <Grid ColumnDefinitions="*,6,Auto" IsVisible="{Binding !UnknownPatient}">
+                      <TextBox Text="{Binding PatientQuery}" Watermark="UHID / name / phone" />
+                      <Button Grid.Column="2" Content="Search" Command="{Binding SearchPatientCommand}" IsDefault="True" />
+                    </Grid>
+                    <ComboBox ItemsSource="{Binding PatientResults}" SelectedItem="{Binding RPatient}" HorizontalAlignment="Stretch" IsVisible="{Binding !UnknownPatient}" PlaceholderText="Patient">
+                      <ComboBox.ItemTemplate><DataTemplate x:DataType="s:PatientListItem"><TextBlock><Run Text="{Binding FullName}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding Uhid}" /></TextBlock></DataTemplate></ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <CheckBox Content="New / unknown patient (quick registration)" IsChecked="{Binding UnknownPatient}" />
+                    <Grid ColumnDefinitions="2*,6,*,6,70" IsVisible="{Binding UnknownPatient}">
+                      <TextBox Text="{Binding QName}" Watermark="Name (blank = Unknown)" />
+                      <ComboBox Grid.Column="2" ItemsSource="{Binding Genders}" SelectedItem="{Binding QGender}" HorizontalAlignment="Stretch" />
+                      <NumericUpDown Grid.Column="4" Value="{Binding QAge}" Watermark="Age" Minimum="0" Maximum="120" ShowButtonSpinner="False" FormatString="0" HorizontalAlignment="Stretch" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,6,*">
+                      <StackPanel><TextBlock Classes="label" Text="Triage" /><ComboBox ItemsSource="{Binding TriageLevels}" SelectedItem="{Binding RTriage}" HorizontalAlignment="Stretch" /></StackPanel>
+                      <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Arrived by" /><ComboBox ItemsSource="{Binding ArrivalModes}" SelectedItem="{Binding RArrival}" HorizontalAlignment="Stretch" /></StackPanel>
+                    </Grid>
+                    <TextBlock Classes="label" Text="Complaint *" />
+                    <TextBox Text="{Binding RComplaint}" Watermark="Chest pain since 1 hour / RTA / fall…" />
+                    <Grid ColumnDefinitions="*,4,*,4,*,4,*,4,*,4,*">
+                      <StackPanel><TextBlock Classes="label" Text="Pulse" /><NumericUpDown Value="{Binding RPulse}" ShowButtonSpinner="False" FormatString="0" HorizontalAlignment="Stretch" /></StackPanel>
+                      <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="BP sys" /><NumericUpDown Value="{Binding RSys}" ShowButtonSpinner="False" FormatString="0" HorizontalAlignment="Stretch" /></StackPanel>
+                      <StackPanel Grid.Column="4"><TextBlock Classes="label" Text="BP dia" /><NumericUpDown Value="{Binding RDia}" ShowButtonSpinner="False" FormatString="0" HorizontalAlignment="Stretch" /></StackPanel>
+                      <StackPanel Grid.Column="6"><TextBlock Classes="label" Text="SpO2" /><NumericUpDown Value="{Binding RSpo2}" ShowButtonSpinner="False" FormatString="0" HorizontalAlignment="Stretch" /></StackPanel>
+                      <StackPanel Grid.Column="8"><TextBlock Classes="label" Text="RR" /><NumericUpDown Value="{Binding RRr}" ShowButtonSpinner="False" FormatString="0" HorizontalAlignment="Stretch" /></StackPanel>
+                      <StackPanel Grid.Column="10"><TextBlock Classes="label" Text="GCS" /><NumericUpDown Value="{Binding RGcs}" Minimum="3" Maximum="15" ShowButtonSpinner="False" FormatString="0" HorizontalAlignment="Stretch" /></StackPanel>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,6,*">
+                      <StackPanel><TextBlock Classes="label" Text="Brought by" /><TextBox Text="{Binding RBroughtBy}" /></StackPanel>
+                      <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Their phone" /><TextBox Text="{Binding RBroughtPhone}" /></StackPanel>
+                    </Grid>
+                    <CheckBox Content="Medico-legal case (MLC)" IsChecked="{Binding RMlc}" />
+                    <Grid ColumnDefinitions="*,6,2*" IsVisible="{Binding RMlc}">
+                      <TextBox Text="{Binding RPolice}" Watermark="Police station" />
+                      <TextBox Grid.Column="2" Text="{Binding RInjury}" Watermark="Injury / alleged cause" />
+                    </Grid>
+                    <Button Classes="primary" Content="Register" HorizontalAlignment="Right" Command="{Binding RegisterCommand}" />
+                    <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="Red: immediate · Orange: within 10 min · Yellow: within 60 min · Green: standard · Black: brought dead (closed as MLC death)." />
+                  </StackPanel>
+
+                  <!-- selected -->
+                  <StackPanel Spacing="8" IsVisible="{Binding HasSelected}">
+                    <TextBlock Classes="h2" Text="Casualty case" />
+                    <TextBlock Text="{Binding SelectedText}" TextWrapping="Wrap" LineHeight="20" />
+                    <StackPanel Spacing="6" IsVisible="{Binding IsOpenCase}">
+                      <Grid ColumnDefinitions="*,6,*">
+                        <StackPanel><TextBlock Classes="label" Text="Triage" /><ComboBox ItemsSource="{Binding OpenTriageLevels}" SelectedItem="{Binding UTriage}" HorizontalAlignment="Stretch" /></StackPanel>
+                        <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Doctor" /><ComboBox ItemsSource="{Binding Doctors}" SelectedItem="{Binding UDoctor}" DisplayMemberBinding="{Binding FullName}" HorizontalAlignment="Stretch" /></StackPanel>
+                      </Grid>
+                      <TextBlock Classes="label" Text="Casualty notes / treatment" />
+                      <TextBox Text="{Binding UNotes}" AcceptsReturn="True" TextWrapping="Wrap" Height="90" />
+                      <Grid ColumnDefinitions="*,Auto,6,Auto">
+                        <CheckBox Content="Police informed" IsChecked="{Binding UPolice}" />
+                        <Button Grid.Column="1" Content="Mark as MLC" Command="{Binding MarkMlcCommand}" IsVisible="{Binding CanMarkMlc}" />
+                        <Button Grid.Column="3" Classes="primary" Content="Save" Command="{Binding SaveCaseCommand}" />
+                      </Grid>
+                      <Border Background="#F9FAFB" BorderBrush="#E4E7EC" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,6,0,0">
+                        <StackPanel Spacing="6">
+                          <TextBlock FontWeight="SemiBold" Text="Outcome" />
+                          <Grid ColumnDefinitions="140,6,*,6,Auto">
+                            <ComboBox ItemsSource="{Binding Dispositions}" SelectedItem="{Binding CDisposition}" HorizontalAlignment="Stretch" />
+                            <TextBox Grid.Column="2" Text="{Binding CNote}" Watermark="Note (cause, referred to, reason)" />
+                            <Button Grid.Column="4" Content="Close visit" Command="{Binding CloseCaseCommand}" />
+                          </Grid>
+                          <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="Admitted: admit the patient in In-Patients first; the MLC number goes with the admission." />
+                        </StackPanel>
+                      </Border>
+                    </StackPanel>
+                  </StackPanel>
+                </StackPanel>
+              </ScrollViewer>
+            </Border>
+          </Grid>
+        </DockPanel>
+      </TabItem>
+      <TabItem Header="MLC register" IsVisible="{Binding CanMlcRegister}">
+        <DockPanel Margin="0,8,0,0">
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+            <CalendarDatePicker SelectedDate="{Binding MlcFrom}" Width="150" />
+            <TextBlock Text="to" VerticalAlignment="Center" />
+            <CalendarDatePicker SelectedDate="{Binding MlcTo}" Width="150" />
+            <Button Classes="primary" Content="Show" Command="{Binding ShowMlcCommand}" />
+            <Button Content="🖨 Print register" Command="{Binding PrintMlcCommand}" />
+          </StackPanel>
+          <Border Classes="card" Padding="8">
+            <DataGrid ItemsSource="{Binding MlcRows}" IsReadOnly="True">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="MLC no" Binding="{Binding MlcNo, Mode=OneWay}" Width="130" />
+                <DataGridTextColumn Header="Date" Binding="{Binding At, Mode=OneWay, StringFormat='dd-MM-yy hh:mm tt'}" Width="140" />
+                <DataGridTextColumn Header="From" Binding="{Binding Source, Mode=OneWay}" Width="100" />
+                <DataGridTextColumn Header="Patient" Binding="{Binding PatientName, Mode=OneWay}" Width="*" />
+                <DataGridTextColumn Header="Age / sex" Binding="{Binding AgeSex, Mode=OneWay}" Width="110" />
+                <DataGridTextColumn Header="Police stn" Binding="{Binding PoliceStation, Mode=OneWay}" Width="110" />
+                <DataGridTextColumn Header="Details" Binding="{Binding Details, Mode=OneWay}" Width="1.5*" />
+                <DataGridTextColumn Header="Police told" Binding="{Binding PoliceInformedAt, Mode=OneWay, StringFormat='dd-MM hh:mm tt'}" Width="120" />
+                <DataGridTextColumn Header="Outcome" Binding="{Binding Outcome, Mode=OneWay}" Width="*" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </Border>
+        </DockPanel>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</UserControl>

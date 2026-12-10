@@ -514,5 +514,8 @@ public class InpatientTests
         var reg = await doctor.GetAsync($"/api/emergency/mlc-register?from={today}&to={today}").Ok<List<MlcRegisterRow>>();
         Assert.Single(reg, r => r.MlcNo == v.MlcNo);   // counted once, not again from the admission
         Assert.Contains(reg, r => r.MlcNo == minor.MlcNo && r.PoliceInformedAt != null);
+        var html = await (await doctor.GetAsync($"/api/print/mlc-register?from={today}&to={today}")).EnsureSuccessStatusCode().Content.ReadAsStringAsync();
+        Assert.Contains("MEDICO-LEGAL CASE REGISTER", html);
+        Assert.Contains(v.MlcNo!, html);
     }
 }

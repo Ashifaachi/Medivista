@@ -195,4 +195,48 @@ public static partial class DataSeeder
         });
         await db.SaveChangesAsync();
     }
+
+    /// <summary>Demo: two patients waiting in casualty (one MLC).</summary>
+    public static async Task SeedDemoEmergencyAsync(AppDbContext db)
+    {
+        if (await db.EmergencyVisits.AnyAsync()) return;
+        var busy = await db.Admissions.Where(a => a.Status == AdmissionStatus.Admitted || a.Status == AdmissionStatus.DischargeAdvised).Select(a => a.PatientId).ToListAsync();
+        var patients = await db.Patients.Where(p => !busy.Contains(p.Id)).OrderBy(p => p.Id).Take(2).ToListAsync();
+        var numbers = new Infrastructure.NumberingService(db);
+        if (patients.Count < 2)
+        {
+            // Casualty walk-ins are usually new registrations: add two quick-registered patients.
+            var prefix = (await db.HospitalSettings.Select(h => h.UhidPrefix).FirstOrDefaultAsync()) ?? "MV";
+            var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(5.5));
+            var gen = await db.PatientCategories.Where(c => c.Code == "GEN").Select(c => c.Id).FirstAsync();
+            var fresh = new[]
+            {
+                new Patient { FirstName = "Mohammed", LastName = "Rafi", Gender = Gender.Male, DateOfBirth = today.AddYears(-56), IsDobEstimated = true, Phone = "9447012345", City = "Kozhikode", PatientCategoryId = gen, CreatedBy = "reception" },
+                new Patient { FirstName = "Anil", LastName = "Kumar", Gender = Gender.Male, DateOfBirth = today.AddYears(-29), IsDobEstimated = true, Phone = "9447054321", City = "Kozhikode", PatientCategoryId = gen, CreatedBy = "reception" },
+            };
+            foreach (var p in fresh.Take(2 - patients.Count))
+            {
+                p.Uhid = $"{prefix}{await numbers.NextAsync("UHID"):D7}";
+                db.Patients.Add(p);
+                patients.Add(p);
+            }
+            await db.SaveChangesAsync();
+        }
+        var yy = DateTime.UtcNow.AddHours(5.5).ToString("yy");
+        var now = DateTime.UtcNow;
+        db.EmergencyVisits.Add(new EmergencyVisit
+        {
+            CasualtyNo = $"ER{yy}{await numbers.NextAsync($"ER-{yy}"):D6}", PatientId = patients[0].Id, ArrivedAt = now.AddMinutes(-18), ArrivalMode = ArrivalMode.Ambulance,
+            Triage = TriageLevel.Red, ChiefComplaint = "Chest pain radiating to left arm, sweating", Pulse = 108, BpSystolic = 92, BpDiastolic = 60, SpO2 = 93,
+            RespiratoryRate = 24, Status = ErStatus.Waiting, BroughtBy = "Son", BroughtByPhone = "9447012345", CreatedBy = "reception"
+        });
+        db.EmergencyVisits.Add(new EmergencyVisit
+        {
+            CasualtyNo = $"ER{yy}{await numbers.NextAsync($"ER-{yy}"):D6}", PatientId = patients[1].Id, ArrivedAt = now.AddMinutes(-42), ArrivalMode = ArrivalMode.Police,
+            Triage = TriageLevel.Yellow, ChiefComplaint = "Cut injury on forearm, alleged assault", Pulse = 92, BpSystolic = 128, BpDiastolic = 82, SpO2 = 98,
+            Status = ErStatus.Waiting, IsMlc = true, MlcNo = $"MLC/{yy}/{await numbers.NextAsync($"MLC-{yy}"):D5}", PoliceStation = "Kasaba",
+            InjuryDetails = "5 cm incised wound, right forearm", BroughtBy = "CPO Suresh", BroughtByPhone = "9447054321", CreatedBy = "reception"
+        });
+        await db.SaveChangesAsync();
+    }
 }

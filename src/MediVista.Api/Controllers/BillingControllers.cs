@@ -130,6 +130,9 @@ public class PrintController : ControllerBase
     [HttpGet("discharge-summary/{id:int}"), Authorize(Policy = Policies.InpatientView)]
     public async Task<ContentResult> DischargeSummary(int id) => Html(await _print.DischargeSummaryAsync(id));
 
+    [HttpGet("mlc-register"), Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Doctor}")]
+    public async Task<ContentResult> MlcRegister(DateOnly from, DateOnly to) => Html(await _print.MlcRegisterAsync(from, to));
+
     [HttpGet("ip-interim/{id:int}"), Authorize(Policy = Policies.InpatientView)]
     public async Task<ContentResult> IpInterim(int id) => Html(await _print.IpInterimBillAsync(id));
 

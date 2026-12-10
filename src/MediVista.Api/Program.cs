@@ -163,7 +163,7 @@ if (cfg.GetValue("Database:AutoMigrate", true))
     if (cfg.GetValue("Seed:DemoData", false)) await DataSeeder.SeedDemoPhase3Async(db);
     await DataSeeder.SeedInpatientEssentialsAsync(db);
     await DataSeeder.SeedOtEssentialsAsync(db);
-    if (cfg.GetValue("Seed:DemoData", false)) { await DataSeeder.SeedDemoPhase4Async(db); await DataSeeder.SeedDemoNursingAsync(db); await DataSeeder.SeedDemoOtAsync(db); }
+    if (cfg.GetValue("Seed:DemoData", false)) { await DataSeeder.SeedDemoPhase4Async(db); await DataSeeder.SeedDemoNursingAsync(db); await DataSeeder.SeedDemoOtAsync(db); await DataSeeder.SeedDemoEmergencyAsync(db); }
 }
 
 app.UseMiddleware<ErrorHandlingMiddleware>();

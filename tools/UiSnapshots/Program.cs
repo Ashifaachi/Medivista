@@ -107,6 +107,7 @@ async Task Run()
             ipv.SelectedAdmission = ipv.Admissions.FirstOrDefault();
             await Settle(1200);
         }
+        if (vm.Page is EmergencyViewModel erv) { await Settle(1500); erv.Selected = erv.Board.FirstOrDefault(); await Settle(500); }
         if (vm.Page is OtViewModel otv) { await Settle(1500); otv.Selected = otv.Surgeries.FirstOrDefault(); await Settle(500); }
         if (vm.Page is WardStockViewModel ws) { await Settle(1500); if (ws.Stock.Count > 0) { ws.AddIssueItemCommand.Execute(ws.Stock[0]); await Settle(300); } }
         var file = Path.Combine(outDir, $"{i++:00}-{string.Concat(nav.Title.Where(char.IsLetterOrDigit))}.png");
@@ -125,7 +126,7 @@ async Task Run()
                 }
             tabs!.SelectedIndex = 0; await Settle(300);
         }
-        if (vm.Page is InventoryViewModel or PharmacyViewModel or PharmacyReportsViewModel or InpatientViewModel)
+        if (vm.Page is InventoryViewModel or PharmacyViewModel or PharmacyReportsViewModel or InpatientViewModel or EmergencyViewModel)
         {
             var tabs = main.GetVisualDescendants().OfType<Avalonia.Controls.TabControl>().FirstOrDefault();
             if (tabs != null)

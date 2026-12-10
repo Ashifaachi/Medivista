@@ -37,4 +37,14 @@ public static class Converters
 
     public static readonly IValueConverter StrikeThrough =
         new FuncValueConverter<bool, TextDecorationCollection?>(struck => struck ? TextDecorations.Strikethrough : null);
+
+    /// <summary>Triage colour for the casualty board.</summary>
+    public static readonly IValueConverter TriageBrush = new FuncValueConverter<MediVista.Shared.TriageLevel, IBrush>(t => new SolidColorBrush(Color.Parse(t switch
+    {
+        MediVista.Shared.TriageLevel.Red => "#D92D20",
+        MediVista.Shared.TriageLevel.Orange => "#E8590C",
+        MediVista.Shared.TriageLevel.Yellow => "#CA8504",
+        MediVista.Shared.TriageLevel.Green => "#039855",
+        _ => "#101828"
+    })));
 }
