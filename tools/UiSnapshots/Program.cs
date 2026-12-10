@@ -117,11 +117,12 @@ async Task Run()
         {
             var tabs = main.GetVisualDescendants().OfType<Avalonia.Controls.TabControl>().FirstOrDefault();
             if (tabs != null)
-                foreach (var ti in tabs.Items.OfType<Avalonia.Controls.TabItem>().Where(t => t.Header as string is "Lab tests" or "Drugs" or "Stores" or "Wards & beds").ToList())
+                foreach (var ti in tabs.Items.OfType<Avalonia.Controls.TabItem>().Where(t => t.Header as string is "Lab tests" or "Drugs" or "Stores" or "Wards & beds" or "IP packages").ToList())
                 {
                     tabs.SelectedItem = ti; await Settle(800);
                     if (ti.Header as string == "Lab tests" && mv.LabTests.Count > 0) { mv.SelectedLabTest = mv.LabTests.FirstOrDefault(t => t.Code == "CBC") ?? mv.LabTests[0]; await Settle(); }
                     if (ti.Header as string == "Drugs" && mv.Drugs.Count > 0) { mv.SelectedDrug = mv.Drugs[0]; await Settle(500); }
+                    if (ti.Header as string == "IP packages" && mv.PackageList.Count > 0) { mv.SelectedPackage = mv.PackageList[0]; await Settle(300); }
                     main.CaptureRenderedFrame()?.Save(file.Replace(".png", "-" + string.Concat(((string)ti.Header!).Where(char.IsLetter)) + ".png"));
                 }
             tabs!.SelectedIndex = 0; await Settle(300);
@@ -133,6 +134,12 @@ async Task Run()
                 foreach (var ti in tabs.Items.OfType<Avalonia.Controls.TabItem>().Skip(1).ToList())
                 {
                     tabs.SelectedItem = ti; await Settle(1000);
+                    if (vm.Page is InpatientViewModel ip2 && ti.Header as string == "In-patients")
+                    {
+                        await Settle(1500);
+                        ip2.SelectedAdmission = ip2.Admissions.FirstOrDefault();
+                        await Settle(1500);
+                    }
                     main.CaptureRenderedFrame()?.Save(file.Replace(".png", "-" + string.Concat(((string)ti.Header!).Where(char.IsLetter)) + ".png"));
                 }
             if (tabs != null) { tabs.SelectedIndex = 0; await Settle(300); }

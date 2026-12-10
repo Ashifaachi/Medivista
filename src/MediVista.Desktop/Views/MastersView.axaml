@@ -421,6 +421,50 @@
           </StackPanel>
         </ScrollViewer>
       </TabItem>
+      <TabItem Header="IP packages">
+        <Grid ColumnDefinitions="*,16,400" Margin="0,8,0,0">
+          <Border Classes="card" Padding="8">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Top" Classes="h2" Text="Packages" Margin="4,0,0,6" />
+              <DataGrid ItemsSource="{Binding PackageList}" SelectedItem="{Binding SelectedPackage}" IsReadOnly="True">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Code" Binding="{Binding Code, Mode=OneWay}" Width="100" />
+                  <DataGridTextColumn Header="Package" Binding="{Binding Name, Mode=OneWay}" Width="1.3*" />
+                  <DataGridTextColumn Header="Price ₹" Binding="{Binding Amount, Mode=OneWay, StringFormat=N0}" Width="96" />
+                  <DataGridTextColumn Header="Days" Binding="{Binding StayDays, Mode=OneWay}" Width="74" />
+                  <DataGridTextColumn Header="Includes" Binding="{Binding IncludesText, Mode=OneWay}" Width="1.4*" />
+                  <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive, Mode=OneWay}" Width="84" />
+                </DataGrid.Columns>
+              </DataGrid>
+            </DockPanel>
+          </Border>
+          <Border Grid.Column="2" Classes="card">
+            <StackPanel Spacing="6">
+              <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="h2" Text="Package" /><Button Grid.Column="1" Content="+ New" Command="{Binding NewPackageCommand}" /></Grid>
+              <Grid ColumnDefinitions="110,8,*">
+                <StackPanel><TextBlock Classes="label" Text="Code" /><TextBox Text="{Binding PackageForm.Code}" Watermark="LSCS" /></StackPanel>
+                <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Name" /><TextBox Text="{Binding PackageForm.Name}" Watermark="Caesarean section" /></StackPanel>
+              </Grid>
+              <Grid ColumnDefinitions="*,8,*">
+                <StackPanel><TextBlock Classes="label" Text="Price ₹" /><NumericUpDown Value="{Binding PackageForm.Amount}" Minimum="0" FormatString="N2" ShowButtonSpinner="False" /></StackPanel>
+                <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Days of stay included" /><NumericUpDown Value="{Binding PackageDays}" Minimum="0" Maximum="60" Increment="1" FormatString="0" /></StackPanel>
+              </Grid>
+              <TextBlock Classes="label" Text="Also inside the price" />
+              <WrapPanel>
+                <CheckBox Content="Doctor visits" IsChecked="{Binding PackageForm.IncludesConsultation}" Margin="0,0,16,0" />
+                <CheckBox Content="Procedures &amp; OT" IsChecked="{Binding PackageForm.IncludesProcedures}" Margin="0,0,16,0" />
+                <CheckBox Content="Lab" IsChecked="{Binding PackageForm.IncludesLab}" Margin="0,0,16,0" />
+                <CheckBox Content="Radiology" IsChecked="{Binding PackageForm.IncludesRadiology}" />
+              </WrapPanel>
+              <TextBlock Classes="label" Text="Notes (shown to billing)" />
+              <TextBox Text="{Binding PackageForm.Notes}" AcceptsReturn="True" TextWrapping="Wrap" Height="60" />
+              <CheckBox Content="Active" IsChecked="{Binding PackageForm.IsActive}" />
+              <Button Classes="primary" Content="Save package" HorizontalAlignment="Right" Command="{Binding SavePackageCommand}" />
+              <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="Bed and nursing for the included days and the ticked groups are covered by the price. Extra days, implants, pharmacy and anything not ticked are billed on top." />
+            </StackPanel>
+          </Border>
+        </Grid>
+      </TabItem>
       <TabItem Header="Departments">
         <Grid ColumnDefinitions="*,16,380" Margin="0,10,0,0">
           <Border Classes="card">

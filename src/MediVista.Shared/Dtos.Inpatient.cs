@@ -16,7 +16,7 @@ public class IpPackageDto
     public string? Notes { get; set; }
     public bool IsActive { get; set; } = true;
     public string Display => $"{Name} — ₹ {Amount:0} ({StayDays} day{(StayDays == 1 ? "" : "s")})";
-    public string IncludesText => string.Join(", ", new[] { $"{StayDays} days bed & nursing",
+    public string IncludesText => string.Join(", ", new[] { $"{StayDays} day{(StayDays == 1 ? "" : "s")} bed & nursing",
         IncludesConsultation ? "doctor visits" : null, IncludesProcedures ? "procedures & OT" : null,
         IncludesLab ? "lab" : null, IncludesRadiology ? "radiology" : null }.Where(x => x != null));
 }
@@ -154,6 +154,8 @@ public class IpChargeDto
     public bool InPackage { get; set; }
     public string? CreatedBy { get; set; }
     public bool CanRemove => !IsBedCharge && !IsCancelled;
+    /// <summary>Small tag on the account grid.</summary>
+    public string? TagText => IsCancelled ? null : Category == ServiceCategory.Package && IsBedCharge ? "package" : InPackage ? (IsBedCharge ? "in pkg" : null) : IsBedCharge ? "auto" : null;
 }
 
 public class BedStayDto
@@ -203,7 +205,7 @@ public class AdmissionDto
     public string? PackageName { get; set; }
     public decimal? PackageAmount { get; set; }
     public string? PackageNote { get; set; }
-    public string? PackageText => PackageName == null ? null : $"{PackageName} — ₹ {PackageAmount:0.00}";
+    public string? PackageText => PackageName == null ? null : $"{PackageName} — ₹ {PackageAmount:#,##0.00}";
     public int DaysAdmitted { get; set; }
     public string StatusLabel => Status switch
     {

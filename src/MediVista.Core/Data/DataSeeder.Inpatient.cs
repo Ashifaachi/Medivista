@@ -35,6 +35,28 @@ public static partial class DataSeeder
     }
 
     /// <summary>Demo wards and beds, and the in-patient services (doctor visits, oxygen, monitor...).</summary>
+    /// <summary>Quick-registered demo patients (fresh demo databases have none).</summary>
+    private static async Task<List<Patient>> NewDemoPatientsAsync(AppDbContext db, params (string First, string Last, Gender Sex, int Age, string Phone)[] people)
+    {
+        var prefix = (await db.HospitalSettings.Select(h => h.UhidPrefix).FirstOrDefaultAsync()) ?? "MV";
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(5.5));
+        var gen = await db.PatientCategories.Where(c => c.Code == "GEN").Select(c => c.Id).FirstAsync();
+        var numbers = new Infrastructure.NumberingService(db);
+        var list = new List<Patient>();
+        foreach (var x in people)
+        {
+            var p = new Patient
+            {
+                FirstName = x.First, LastName = x.Last, Gender = x.Sex, DateOfBirth = today.AddYears(-x.Age), IsDobEstimated = true, Phone = x.Phone,
+                City = "Kozhikode", PatientCategoryId = gen, CreatedBy = "reception", Uhid = $"{prefix}{await numbers.NextAsync("UHID"):D7}"
+            };
+            db.Patients.Add(p);
+            list.Add(p);
+        }
+        await db.SaveChangesAsync();
+        return list;
+    }
+
     public static async Task SeedDemoPhase4Async(AppDbContext db)
     {
         if (await db.Wards.AnyAsync()) return;
@@ -84,7 +106,10 @@ public static partial class DataSeeder
         // a few patients already in the wards
         var patients = await db.Patients.OrderBy(p => p.Id).Take(3).ToListAsync();
         var doctors = await db.Doctors.Where(d => d.IsActive).OrderBy(d => d.Id).Take(2).ToListAsync();
-        if (patients.Count < 3 || doctors.Count == 0) return;
+        if (doctors.Count == 0) return;
+        if (patients.Count < 3)
+            patients.AddRange((await NewDemoPatientsAsync(db, ("Abdul", "Kareem", Gender.Male, 64, "9447011111"), ("Lakshmi", "Nair", Gender.Female, 58, "9447022222"),
+                ("Joseph", "Mathew", Gender.Male, 49, "9447033333"))).Take(3 - patients.Count));
         var ipv = await db.ServiceItems.FirstAsync(x => x.Code == "IPV");
         var mon = await db.ServiceItems.FirstAsync(x => x.Code == "MON-DAY");
         var numbers = new Infrastructure.NumberingService(db);
@@ -218,24 +243,9 @@ public static partial class DataSeeder
         var patients = await db.Patients.Where(p => !busy.Contains(p.Id)).OrderBy(p => p.Id).Take(2).ToListAsync();
         var numbers = new Infrastructure.NumberingService(db);
         if (patients.Count < 2)
-        {
-            // Casualty walk-ins are usually new registrations: add two quick-registered patients.
-            var prefix = (await db.HospitalSettings.Select(h => h.UhidPrefix).FirstOrDefaultAsync()) ?? "MV";
-            var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(5.5));
-            var gen = await db.PatientCategories.Where(c => c.Code == "GEN").Select(c => c.Id).FirstAsync();
-            var fresh = new[]
-            {
-                new Patient { FirstName = "Mohammed", LastName = "Rafi", Gender = Gender.Male, DateOfBirth = today.AddYears(-56), IsDobEstimated = true, Phone = "9447012345", City = "Kozhikode", PatientCategoryId = gen, CreatedBy = "reception" },
-                new Patient { FirstName = "Anil", LastName = "Kumar", Gender = Gender.Male, DateOfBirth = today.AddYears(-29), IsDobEstimated = true, Phone = "9447054321", City = "Kozhikode", PatientCategoryId = gen, CreatedBy = "reception" },
-            };
-            foreach (var p in fresh.Take(2 - patients.Count))
-            {
-                p.Uhid = $"{prefix}{await numbers.NextAsync("UHID"):D7}";
-                db.Patients.Add(p);
-                patients.Add(p);
-            }
-            await db.SaveChangesAsync();
-        }
+            // casualty walk-ins are usually new registrations
+            patients.AddRange((await NewDemoPatientsAsync(db, ("Mohammed", "Rafi", Gender.Male, 56, "9447012345"), ("Anil", "Kumar", Gender.Male, 29, "9447054321")))
+                .Take(2 - patients.Count));
         var yy = DateTime.UtcNow.AddHours(5.5).ToString("yy");
         var now = DateTime.UtcNow;
         db.EmergencyVisits.Add(new EmergencyVisit

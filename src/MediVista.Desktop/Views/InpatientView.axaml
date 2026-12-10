@@ -194,6 +194,13 @@
                   </WrapPanel>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,8,0,0">
+                  <TextBlock Text="{Binding PackageText}" Foreground="#0E7C7B" FontWeight="SemiBold" TextWrapping="Wrap" />
+                  <Grid ColumnDefinitions="0,0,*,8,Auto,8,Auto" IsVisible="{Binding ShowCharging}">
+                    <ComboBox Grid.Column="2" ItemsSource="{Binding Packages}" SelectedItem="{Binding ChargePackage}" DisplayMemberBinding="{Binding Display}"
+                              HorizontalAlignment="Stretch" PlaceholderText="Put on a package…" IsVisible="{Binding ShowCharging}" />
+                    <Button Grid.Column="4" Content="Apply package" Command="{Binding ApplyPackageCommand}" IsVisible="{Binding ShowCharging}" />
+                    <Button Grid.Column="6" Content="Remove package" Command="{Binding RemovePackageCommand}" IsVisible="{Binding ShowRemovePackage}" />
+                  </Grid>
                   <Grid ColumnDefinitions="*,8,80,8,200,8,Auto" IsVisible="{Binding ShowCharging}">
                     <ComboBox ItemsSource="{Binding Services}" SelectedItem="{Binding ChargeService}" HorizontalAlignment="Stretch" PlaceholderText="Add a service / procedure / visit…" IsTextSearchEnabled="True">
                       <ComboBox.ItemTemplate><DataTemplate x:DataType="s:ServiceItemDto"><TextBlock><Run Text="{Binding Name, Mode=OneWay}" /><Run Text="  ₹ " Foreground="Gray" /><Run Text="{Binding Rate, Mode=OneWay, StringFormat='{}{0:#,##0}'}" Foreground="Gray" /></TextBlock></DataTemplate></ComboBox.ItemTemplate>
@@ -219,7 +226,7 @@
                         <DataTemplate x:DataType="s:IpChargeDto">
                           <Panel>
                             <TextBlock Text="removed" Foreground="#C01048" VerticalAlignment="Center" Margin="6,0" IsVisible="{Binding IsCancelled}" ToolTip.Tip="{Binding CancelReason}" />
-                            <TextBlock Text="auto" Foreground="Gray" VerticalAlignment="Center" Margin="6,0" IsVisible="{Binding IsBedCharge}" />
+                            <TextBlock Text="{Binding TagText}" Foreground="Gray" VerticalAlignment="Center" Margin="6,0" />
                             <Button Content="Remove" Padding="6,2" FontSize="12" Command="{Binding $parent[UserControl].((vm:InpatientViewModel)DataContext).RemoveChargeCommand}" CommandParameter="{Binding .}"
                                     IsVisible="{Binding CanRemove}" />
                           </Panel>

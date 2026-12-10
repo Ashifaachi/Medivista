@@ -22,6 +22,10 @@ public partial class MastersViewModel
     [ObservableProperty] private WardDto? _bedFormWard;
     [ObservableProperty] private BedCategoryDto? _bedFormCategory;
     [ObservableProperty] private StoreDto? _wardFormStore;
+    public ObservableCollection<IpPackageDto> PackageList { get; } = new();
+    [ObservableProperty] private IpPackageDto? _selectedPackage;
+    [ObservableProperty] private IpPackageDto _packageForm = new();
+    [ObservableProperty] private decimal _packageDays = 1;
 
     private async Task LoadWards()
     {
@@ -33,6 +37,8 @@ public partial class MastersViewModel
         WardStoreOptions.Add(new StoreDto { Id = 0, Name = "(none)" });
         foreach (var s in StoreList.Where(s => s.IsActive)) WardStoreOptions.Add(s);
         WardFormStore = WardStoreOptions.FirstOrDefault(s => s.Id == (WardForm.StoreId ?? 0));
+        PackageList.Clear();
+        foreach (var p in await Api.GetAsync<List<IpPackageDto>>("api/ip-packages?includeInactive=true")) PackageList.Add(p);
         await LoadBeds();
     }
 
@@ -42,6 +48,30 @@ public partial class MastersViewModel
         var q = SelectedWard != null ? $"&wardId={SelectedWard.Id}" : "";
         foreach (var b in await Api.GetAsync<List<BedDto>>($"api/beds?includeInactive=true{q}")) BedList.Add(b);
     }
+
+    // ----- IP packages
+    partial void OnSelectedPackageChanged(IpPackageDto? v)
+    {
+        if (v == null) return;
+        PackageForm = new IpPackageDto
+        {
+            Id = v.Id, Code = v.Code, Name = v.Name, Amount = v.Amount, StayDays = v.StayDays, IncludesConsultation = v.IncludesConsultation,
+            IncludesProcedures = v.IncludesProcedures, IncludesLab = v.IncludesLab, IncludesRadiology = v.IncludesRadiology, Notes = v.Notes, IsActive = v.IsActive
+        };
+        PackageDays = v.StayDays;
+    }
+
+    [RelayCommand] private void NewPackage() { SelectedPackage = null; PackageForm = new IpPackageDto(); PackageDays = 1; }
+
+    [RelayCommand]
+    private Task SavePackage() => RunAsync(async () =>
+    {
+        PackageForm.StayDays = (int)PackageDays;
+        if (PackageForm.Id == 0) await Api.PostAsync<IpPackageDto>("api/ip-packages", PackageForm);
+        else await Api.PutAsync<IpPackageDto>($"api/ip-packages/{PackageForm.Id}", PackageForm);
+        await LoadWards();
+        NewPackage();
+    }, "Package saved. Admissions that already have it keep their agreed price.");
 
     // ----- bed tariff
     partial void OnSelectedBedCategoryChanged(BedCategoryDto? v)
