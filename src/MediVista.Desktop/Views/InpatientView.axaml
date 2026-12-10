@@ -201,6 +201,13 @@
                     <Button Grid.Column="4" Content="Apply package" Command="{Binding ApplyPackageCommand}" IsVisible="{Binding ShowCharging}" />
                     <Button Grid.Column="6" Content="Remove package" Command="{Binding RemovePackageCommand}" IsVisible="{Binding ShowRemovePackage}" />
                   </Grid>
+                  <Grid ColumnDefinitions="*,8,120,8,Auto" IsVisible="{Binding ShowOrdering}">
+                    <ComboBox ItemsSource="{Binding TestServices}" SelectedItem="{Binding OrderTest}" HorizontalAlignment="Stretch" PlaceholderText="Order a lab test / X-ray / scan…" IsTextSearchEnabled="True">
+                      <ComboBox.ItemTemplate><DataTemplate x:DataType="s:ServiceItemDto"><TextBlock><Run Text="{Binding Name, Mode=OneWay}" /><Run Text="  ₹ " Foreground="Gray" /><Run Text="{Binding Rate, Mode=OneWay, StringFormat='{}{0:#,##0}'}" Foreground="Gray" /></TextBlock></DataTemplate></ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <ComboBox Grid.Column="2" ItemsSource="{Binding Priorities}" SelectedItem="{Binding OrderPriority}" HorizontalAlignment="Stretch" />
+                    <Button Grid.Column="4" Classes="primary" Content="Order test" Command="{Binding OrderWardTestCommand}" />
+                  </Grid>
                   <Grid ColumnDefinitions="*,8,80,8,200,8,Auto" IsVisible="{Binding ShowCharging}">
                     <ComboBox ItemsSource="{Binding Services}" SelectedItem="{Binding ChargeService}" HorizontalAlignment="Stretch" PlaceholderText="Add a service / procedure / visit…" IsTextSearchEnabled="True">
                       <ComboBox.ItemTemplate><DataTemplate x:DataType="s:ServiceItemDto"><TextBlock><Run Text="{Binding Name, Mode=OneWay}" /><Run Text="  ₹ " Foreground="Gray" /><Run Text="{Binding Rate, Mode=OneWay, StringFormat='{}{0:#,##0}'}" Foreground="Gray" /></TextBlock></DataTemplate></ComboBox.ItemTemplate>

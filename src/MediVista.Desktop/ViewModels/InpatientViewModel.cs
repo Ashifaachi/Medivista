@@ -105,6 +105,8 @@ public partial class InpatientViewModel : ViewModelBase
             foreach (var d in (await Api.GetAsync<List<DoctorDto>>("api/doctors")).OrderBy(d => d.FullName)) Doctors.Add(d);
             Services.Clear();
             foreach (var s in (await Api.GetAsync<List<ServiceItemDto>>("api/services")).Where(s => s.Category != ServiceCategory.Room).OrderBy(s => s.Name)) Services.Add(s);
+            TestServices.Clear();
+            foreach (var s in Services.Where(s => s.Category is ServiceCategory.Laboratory or ServiceCategory.Radiology)) TestServices.Add(s);
             Packages.Clear();
             foreach (var p in await Api.GetAsync<List<IpPackageDto>>("api/ip-packages")) Packages.Add(p);
         });
@@ -132,7 +134,7 @@ public partial class InpatientViewModel : ViewModelBase
     private void Notify()
     {
         foreach (var n in new[] { nameof(HasAdmission), nameof(ShowCharging), nameof(ShowTransfer), nameof(ShowAdvise), nameof(ShowRevoke),
-                     nameof(ShowFinalBill), nameof(ShowDischarge), nameof(ShowCancel), nameof(ShowPrintBill), nameof(ShowInterim), nameof(AccountText), nameof(StatusText), nameof(PackageText), nameof(ShowRemovePackage) })
+                     nameof(ShowFinalBill), nameof(ShowDischarge), nameof(ShowCancel), nameof(ShowPrintBill), nameof(ShowInterim), nameof(AccountText), nameof(StatusText), nameof(PackageText), nameof(ShowRemovePackage), nameof(ShowOrdering) })
             OnPropertyChanged(n);
     }
 
