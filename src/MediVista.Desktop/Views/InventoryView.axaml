@@ -1,0 +1,399 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediVista.Desktop.ViewModels"
+             xmlns:s="using:MediVista.Shared"
+             xmlns:c="using:MediVista.Desktop.Views.Controls"
+             x:Class="MediVista.Desktop.Views.InventoryView"
+             x:DataType="vm:InventoryViewModel">
+  <DockPanel>
+    <c:MessageBar DockPanel.Dock="Top" Margin="0,0,0,8" />
+    <TabControl SelectedIndex="{Binding SelectedTab}">
+
+      <!-- ============================================================ STOCK -->
+      <TabItem Header="Stock">
+        <Grid RowDefinitions="Auto,8,*,12,260" Margin="0,8,0,0">
+          <Grid ColumnDefinitions="220,8,*,8,Auto,8,Auto">
+            <ComboBox ItemsSource="{Binding Stores}" SelectedItem="{Binding StockStore}" HorizontalAlignment="Stretch">
+              <ComboBox.ItemTemplate><DataTemplate x:DataType="s:StoreDto"><TextBlock Text="{Binding Display}" /></DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox>
+            <TextBox Grid.Column="2" Text="{Binding StockQuery}" Watermark="Search medicine / item" />
+            <CheckBox Grid.Column="4" Content="Below reorder level only" IsChecked="{Binding BelowReorderOnly}" />
+            <Button Grid.Column="6" Content="Refresh" Command="{Binding RefreshStockCommand}" IsDefault="True" />
+          </Grid>
+          <Border Grid.Row="2" Classes="card" Padding="8">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Bottom" Classes="muted" Margin="4,6,0,0" Text="{Binding StockSummary}" />
+              <DataGrid ItemsSource="{Binding Stock}" SelectedItem="{Binding SelectedStock}" IsReadOnly="True">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Medicine / item" Binding="{Binding DrugName, Mode=OneWay}" Width="*" MinWidth="170" />
+                  <DataGridTextColumn Header="Generic" Binding="{Binding GenericName, Mode=OneWay}" Width="150" />
+                  <DataGridTextColumn Header="Sch" Binding="{Binding ScheduleText, Mode=OneWay}" Width="70" />
+                  <DataGridTextColumn Header="Stock" Binding="{Binding Quantity, Mode=OneWay, StringFormat='{}{0:0.##}'}" Width="76" />
+                  <DataGridTextColumn Header="Sellable" Binding="{Binding SaleableQuantity, Mode=OneWay, StringFormat='{}{0:0.##}'}" Width="90" />
+                  <DataGridTextColumn Header="Unit" Binding="{Binding Unit, Mode=OneWay}" Width="80" />
+                  <DataGridTextColumn Header="Reorder" Binding="{Binding ReorderLevel, Mode=OneWay, StringFormat='{}{0:0.##}'}" Width="90" />
+                  <DataGridCheckBoxColumn Header="Low" Binding="{Binding BelowReorder, Mode=OneWay}" Width="72" />
+                  <DataGridTextColumn Header="Expiry" Binding="{Binding NearestExpiry, Mode=OneWay, StringFormat='{}{0:MM/yyyy}'}" Width="86" />
+                  <DataGridTextColumn Header="MRP ₹" Binding="{Binding Mrp, Mode=OneWay, StringFormat='{}{0:0.00}'}" Width="80" />
+                  <DataGridTextColumn Header="Value ₹" Binding="{Binding StockValue, Mode=OneWay, StringFormat='{}{0:#,##0}'}" Width="90" />
+                </DataGrid.Columns>
+              </DataGrid>
+            </DockPanel>
+          </Border>
+          <Grid Grid.Row="4" ColumnDefinitions="*,12,*">
+            <Border Classes="card" Padding="8">
+              <DockPanel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="4,0,0,6">
+                  <TextBlock Classes="h2" Text="Batches" Margin="0" />
+                  <Button Grid.Column="1" Content="Adjust stock…" Command="{Binding AdjustBatchCommand}" IsVisible="{Binding CanApprove}" />
+                </Grid>
+                <DataGrid ItemsSource="{Binding Batches}" SelectedItem="{Binding SelectedBatch}" IsReadOnly="True">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="Batch" Binding="{Binding BatchNo, Mode=OneWay}" Width="*" />
+                    <DataGridTextColumn Header="Expiry" Binding="{Binding ExpiryText, Mode=OneWay}" Width="86" />
+                    <DataGridTextColumn Header="Qty" Binding="{Binding Quantity, Mode=OneWay, StringFormat='{}{0:0.##}'}" Width="70" />
+                    <DataGridTextColumn Header="Cost ₹" Binding="{Binding PurchaseRate, Mode=OneWay, StringFormat='{}{0:0.00}'}" Width="80" />
+                    <DataGridTextColumn Header="MRP ₹" Binding="{Binding Mrp, Mode=OneWay, StringFormat='{}{0:0.00}'}" Width="80" />
+                    <DataGridTextColumn Header="GST" Binding="{Binding GstPercent, Mode=OneWay, StringFormat='{}{0:0}%'}" Width="66" />
+                  </DataGrid.Columns>
+                </DataGrid>
+              </DockPanel>
+            </Border>
+            <Border Grid.Column="2" Classes="card" Padding="8">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Classes="h2" Text="Stock ledger (last 100)" Margin="4,0,0,6" />
+                <DataGrid ItemsSource="{Binding Movements}" IsReadOnly="True">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="When" Binding="{Binding At, Mode=OneWay, StringFormat='{}{0:dd-MM HH:mm}'}" Width="96" />
+                    <DataGridTextColumn Header="Type" Binding="{Binding Type, Mode=OneWay}" Width="100" />
+                    <DataGridTextColumn Header="Batch" Binding="{Binding BatchNo, Mode=OneWay}" Width="80" />
+                    <DataGridTextColumn Header="Qty" Binding="{Binding Quantity, Mode=OneWay, StringFormat='{}{0:+0.##;-0.##}'}" Width="66" />
+                    <DataGridTextColumn Header="Bal." Binding="{Binding BalanceAfter, Mode=OneWay, StringFormat='{}{0:0.##}'}" Width="66" />
+                    <DataGridTextColumn Header="Ref" Binding="{Binding RefNo, Mode=OneWay}" Width="*" />
+                  </DataGrid.Columns>
+                </DataGrid>
+              </DockPanel>
+            </Border>
+          </Grid>
+        </Grid>
+      </TabItem>
+
+      <!-- ============================================================ EXPIRY -->
+      <TabItem Header="Expiry">
+        <DockPanel Margin="0,8,0,0">
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,8,110,8,Auto,*,Auto" Margin="0,0,0,8">
+            <TextBlock Text="Expiring within (days)" VerticalAlignment="Center" />
+            <ComboBox Grid.Column="2" ItemsSource="{x:Static vm:InventoryViewModel.ExpiryWindows}" SelectedItem="{Binding ExpiryDays}" HorizontalAlignment="Stretch" />
+            <Button Grid.Column="4" Content="Refresh" Command="{Binding RefreshExpiryCommand}" />
+            <Button Grid.Column="6" Content="Write off expired batch" Command="{Binding WriteOffExpiredCommand}" IsVisible="{Binding CanApprove}" />
+          </Grid>
+          <TextBlock DockPanel.Dock="Bottom" Classes="muted" Margin="4,6,0,0" Text="{Binding ExpirySummary}" />
+          <Border Classes="card" Padding="8">
+            <DataGrid ItemsSource="{Binding Expiring}" SelectedItem="{Binding SelectedExpiring}" IsReadOnly="True">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Store" Binding="{Binding StoreName, Mode=OneWay}" Width="150" />
+                <DataGridTextColumn Header="Medicine / item" Binding="{Binding DrugName, Mode=OneWay}" Width="*" />
+                <DataGridTextColumn Header="Batch" Binding="{Binding BatchNo, Mode=OneWay}" Width="90" />
+                <DataGridTextColumn Header="Expiry" Binding="{Binding ExpiryText, Mode=OneWay}" Width="90" />
+                <DataGridTextColumn Header="Days left" Binding="{Binding DaysToExpiry, Mode=OneWay}" Width="100" />
+                <DataGridCheckBoxColumn Header="Expired" Binding="{Binding IsExpired, Mode=OneWay}" Width="90" />
+                <DataGridTextColumn Header="Qty" Binding="{Binding Quantity, Mode=OneWay, StringFormat='{}{0:0.##}'}" Width="70" />
+                <DataGridTextColumn Header="Cost ₹" Binding="{Binding PurchaseRate, Mode=OneWay, StringFormat='{}{0:0.00}'}" Width="84" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </Border>
+        </DockPanel>
+      </TabItem>
+
+      <!-- ============================================================ PURCHASE ORDERS -->
+      <TabItem Header="Purchase orders">
+        <Grid ColumnDefinitions="420,12,*" Margin="0,8,0,0">
+          <Border Classes="card" Padding="8">
+            <DockPanel>
+              <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="4,0,0,6">
+                <CheckBox Content="Open and draft only" IsChecked="{Binding OpenPosOnly}" />
+                <Button Grid.Column="1" Classes="primary" Content="+ New order" Command="{Binding NewPoCommand}" />
+              </Grid>
+              <DataGrid ItemsSource="{Binding Pos}" SelectedItem="{Binding SelectedPo}" IsReadOnly="True">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="PO No" Binding="{Binding PoNo, Mode=OneWay}" Width="110" />
+                  <DataGridTextColumn Header="Vendor" Binding="{Binding VendorName, Mode=OneWay}" Width="*" />
+                  <DataGridTextColumn Header="Status" Binding="{Binding Status, Mode=OneWay}" Width="100" />
+                  <DataGridTextColumn Header="₹" Binding="{Binding TotalAmount, Mode=OneWay, StringFormat='{}{0:#,##0}'}" Width="70" />
+                </DataGrid.Columns>
+              </DataGrid>
+            </DockPanel>
+          </Border>
+          <ScrollViewer Grid.Column="2">
+            <Border Classes="card">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="h2" Text="{Binding PoTitle}" />
+                <Grid ColumnDefinitions="*,8,*,8,150" IsEnabled="{Binding PoEditable}">
+                  <StackPanel><TextBlock Classes="label" Text="Vendor" />
+                    <ComboBox ItemsSource="{Binding Vendors}" SelectedItem="{Binding PoVendor}" HorizontalAlignment="Stretch">
+                      <ComboBox.ItemTemplate><DataTemplate x:DataType="s:VendorDto"><TextBlock Text="{Binding Display}" /></DataTemplate></ComboBox.ItemTemplate>
+                    </ComboBox></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Deliver to store" />
+                    <ComboBox ItemsSource="{Binding Stores}" SelectedItem="{Binding PoStore}" HorizontalAlignment="Stretch">
+                      <ComboBox.ItemTemplate><DataTemplate x:DataType="s:StoreDto"><TextBlock Text="{Binding Display}" /></DataTemplate></ComboBox.ItemTemplate>
+                    </ComboBox></StackPanel>
+                  <StackPanel Grid.Column="4"><TextBlock Classes="label" Text="Expected by" />
+                    <CalendarDatePicker SelectedDate="{Binding PoExpected}" HorizontalAlignment="Stretch" /></StackPanel>
+                </Grid>
+                <Grid ColumnDefinitions="*,8,Auto,8,Auto" IsVisible="{Binding PoEditable}">
+                  <StackPanel>
+                    <TextBox Text="{Binding PoFinder.Query}" Watermark="Search medicine to add" />
+                    <ListBox ItemsSource="{Binding PoFinder.Matches}" SelectedItem="{Binding PoFinder.Selected}" MaxHeight="110" Margin="0,4,0,0">
+                      <ListBox.ItemTemplate><DataTemplate x:DataType="s:DrugDto"><TextBlock Text="{Binding Display}" /></DataTemplate></ListBox.ItemTemplate>
+                    </ListBox>
+                  </StackPanel>
+                  <Button Grid.Column="2" VerticalAlignment="Top" Content="Add" Command="{Binding AddPoDrugCommand}" />
+                  <Button Grid.Column="4" VerticalAlignment="Top" Content="Add items below reorder level" Command="{Binding AddReorderItemsCommand}" />
+                </Grid>
+                <Grid ColumnDefinitions="*,90,90,80,90,100,40" Margin="0,4,0,0">
+                  <TextBlock Classes="label" Text="Medicine" />
+                  <TextBlock Grid.Column="1" Classes="label" Text="Qty" />
+                  <TextBlock Grid.Column="2" Classes="label" Text="Rate ₹" />
+                  <TextBlock Grid.Column="3" Classes="label" Text="GST %" />
+                  <TextBlock Grid.Column="4" Classes="label" Text="Received" />
+                  <TextBlock Grid.Column="5" Classes="label" Text="Amount ₹" HorizontalAlignment="Right" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding PoLines}" IsEnabled="{Binding PoEditable}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PoLine">
+                      <Grid ColumnDefinitions="*,90,90,80,90,100,40" Margin="0,2">
+                        <TextBlock Text="{Binding DrugName}" VerticalAlignment="Center" />
+                        <NumericUpDown Grid.Column="1" Value="{Binding Quantity}" Minimum="1" FormatString="0.##" ShowButtonSpinner="False" Margin="0,0,6,0" />
+                        <NumericUpDown Grid.Column="2" Value="{Binding Rate}" Minimum="0" FormatString="0.00" ShowButtonSpinner="False" Margin="0,0,6,0" />
+                        <ComboBox Grid.Column="3" ItemsSource="{x:Static vm:InventoryViewModel.GstRates}" SelectedItem="{Binding GstPercent}" HorizontalAlignment="Stretch" Margin="0,0,6,0" />
+                        <TextBlock Grid.Column="4" VerticalAlignment="Center" Text="{Binding Received, StringFormat='{}{0:0.##}'}" />
+                        <TextBlock Grid.Column="5" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="SemiBold" Text="{Binding Amount, StringFormat='{}{0:#,##0.00}'}" />
+                        <Button Grid.Column="6" Content="✕" Padding="6,2" HorizontalAlignment="Right" Command="{Binding $parent[UserControl].((vm:InventoryViewModel)DataContext).RemovePoLineCommand}" CommandParameter="{Binding}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock FontWeight="SemiBold" Text="{Binding PoTotalText}" />
+                <TextBox Text="{Binding PoRemarks}" Watermark="Remarks (delivery, terms)" IsEnabled="{Binding PoEditable}" />
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                  <Button Content="Cancel order" Command="{Binding CancelPoCommand}" IsVisible="{Binding PoCanCancel}" />
+                  <Button Content="Receive goods →" Command="{Binding ReceivePoCommand}" IsVisible="{Binding PoCanReceive}" />
+                  <Button Content="Approve" Command="{Binding ApprovePoCommand}" IsVisible="{Binding PoCanApprove}" />
+                  <Button Classes="primary" Content="Save draft" Command="{Binding SavePoCommand}" IsVisible="{Binding PoEditable}" IsEnabled="{Binding !IsBusy}" />
+                </StackPanel>
+                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="A purchase order is approved by a Manager (not the person who made it). Goods can be received only against an approved order, or as a direct purchase in Goods receipt." />
+              </StackPanel>
+            </Border>
+          </ScrollViewer>
+        </Grid>
+      </TabItem>
+
+      <!-- ============================================================ GOODS RECEIPT -->
+      <TabItem Header="Goods receipt">
+        <Grid ColumnDefinitions="*,12,360" Margin="0,8,0,0">
+          <ScrollViewer>
+            <Border Classes="card">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="h2" Text="Receive goods against the vendor's invoice" />
+                <Grid ColumnDefinitions="*,8,*,8,*">
+                  <StackPanel><TextBlock Classes="label" Text="Against purchase order (optional)" />
+                    <ComboBox ItemsSource="{Binding OpenGrnPos}" SelectedItem="{Binding GrnPo}" HorizontalAlignment="Stretch" PlaceholderText="Direct purchase">
+                      <ComboBox.ItemTemplate><DataTemplate x:DataType="s:PurchaseOrderDto"><TextBlock><Run Text="{Binding PoNo, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding VendorName, Mode=OneWay}" /></TextBlock></DataTemplate></ComboBox.ItemTemplate>
+                    </ComboBox></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Vendor" />
+                    <ComboBox ItemsSource="{Binding Vendors}" SelectedItem="{Binding GrnVendor}" HorizontalAlignment="Stretch">
+                      <ComboBox.ItemTemplate><DataTemplate x:DataType="s:VendorDto"><TextBlock Text="{Binding Display}" /></DataTemplate></ComboBox.ItemTemplate>
+                    </ComboBox></StackPanel>
+                  <StackPanel Grid.Column="4"><TextBlock Classes="label" Text="Into store" />
+                    <ComboBox ItemsSource="{Binding Stores}" SelectedItem="{Binding GrnStore}" HorizontalAlignment="Stretch">
+                      <ComboBox.ItemTemplate><DataTemplate x:DataType="s:StoreDto"><TextBlock Text="{Binding Display}" /></DataTemplate></ComboBox.ItemTemplate>
+                    </ComboBox></StackPanel>
+                </Grid>
+                <Grid ColumnDefinitions="*,8,180,8,*">
+                  <StackPanel><TextBlock Classes="label" Text="Invoice no" /><TextBox Text="{Binding GrnInvoiceNo}" /></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Invoice date" /><CalendarDatePicker SelectedDate="{Binding GrnInvoiceDate}" HorizontalAlignment="Stretch" /></StackPanel>
+                  <StackPanel Grid.Column="4"><TextBlock Classes="label" Text="Remarks" /><TextBox Text="{Binding GrnRemarks}" /></StackPanel>
+                </Grid>
+                <Grid ColumnDefinitions="*,8,Auto">
+                  <StackPanel>
+                    <TextBox Text="{Binding GrnFinder.Query}" Watermark="Search medicine to add (direct purchase / extra item)" />
+                    <ListBox ItemsSource="{Binding GrnFinder.Matches}" SelectedItem="{Binding GrnFinder.Selected}" MaxHeight="100" Margin="0,4,0,0">
+                      <ListBox.ItemTemplate><DataTemplate x:DataType="s:DrugDto"><TextBlock Text="{Binding Display}" /></DataTemplate></ListBox.ItemTemplate>
+                    </ListBox>
+                  </StackPanel>
+                  <Button Grid.Column="2" VerticalAlignment="Top" Content="Add" Command="{Binding AddGrnDrugCommand}" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding GrnLines}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:GrnLine">
+                      <Border BorderBrush="#E4E7EC" BorderThickness="0,0,0,1" Padding="0,6">
+                        <StackPanel Spacing="4">
+                          <Grid ColumnDefinitions="*,Auto,8,Auto">
+                            <TextBlock Text="{Binding DrugName}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" VerticalAlignment="Center" FontWeight="SemiBold"><Run Text="₹ " /><Run Text="{Binding Total, Mode=OneWay, StringFormat='{}{0:#,##0.00}'}" /><Run Text="   margin " Foreground="Gray" /><Run Text="{Binding MarginText, Mode=OneWay}" Foreground="Gray" /></TextBlock>
+                            <Button Grid.Column="3" Content="✕" Padding="6,2" Command="{Binding $parent[UserControl].((vm:InventoryViewModel)DataContext).RemoveGrnLineCommand}" CommandParameter="{Binding}" />
+                          </Grid>
+                          <Grid ColumnDefinitions="*,6,140,6,70,6,60,6,80,6,80,6,72">
+                            <StackPanel><TextBlock Classes="label" Text="Batch" /><TextBox Text="{Binding BatchNo}" /></StackPanel>
+                            <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Expiry" /><CalendarDatePicker SelectedDate="{Binding Expiry}" HorizontalAlignment="Stretch" /></StackPanel>
+                            <StackPanel Grid.Column="4"><TextBlock Classes="label" Text="Qty" /><NumericUpDown Value="{Binding Quantity}" Minimum="0" FormatString="0.##" ShowButtonSpinner="False" /></StackPanel>
+                            <StackPanel Grid.Column="6"><TextBlock Classes="label" Text="Free" /><NumericUpDown Value="{Binding FreeQuantity}" Minimum="0" FormatString="0.##" ShowButtonSpinner="False" /></StackPanel>
+                            <StackPanel Grid.Column="8"><TextBlock Classes="label" Text="Rate ₹" /><NumericUpDown Value="{Binding Rate}" Minimum="0" FormatString="0.00" ShowButtonSpinner="False" /></StackPanel>
+                            <StackPanel Grid.Column="10"><TextBlock Classes="label" Text="MRP ₹" /><NumericUpDown Value="{Binding Mrp}" Minimum="0" FormatString="0.00" ShowButtonSpinner="False" /></StackPanel>
+                            <StackPanel Grid.Column="12"><TextBlock Classes="label" Text="GST %" /><ComboBox ItemsSource="{x:Static vm:InventoryViewModel.GstRates}" SelectedItem="{Binding GstPercent}" HorizontalAlignment="Stretch" /></StackPanel>
+                          </Grid>
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock FontWeight="SemiBold" Text="{Binding GrnTotalText}" />
+                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="Rate is per unit before GST; MRP is per unit as printed (GST included). Pick any day in the expiry month. Expired stock is refused; stock expiring within 90 days needs a Manager." />
+                <Button Classes="primary" Content="Save goods receipt" HorizontalAlignment="Right" Command="{Binding SaveGrnCommand}" IsEnabled="{Binding !IsBusy}" />
+              </StackPanel>
+            </Border>
+          </ScrollViewer>
+          <Border Grid.Column="2" Classes="card" Padding="8">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Top" Classes="h2" Text="Last 30 days" Margin="4,0,0,6" />
+              <DataGrid ItemsSource="{Binding Grns}" IsReadOnly="True">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="GRN" Binding="{Binding GrnNo, Mode=OneWay}" Width="110" />
+                  <DataGridTextColumn Header="Vendor" Binding="{Binding VendorName, Mode=OneWay}" Width="*" />
+                  <DataGridTextColumn Header="₹" Binding="{Binding TotalAmount, Mode=OneWay, StringFormat='{}{0:#,##0}'}" Width="70" />
+                </DataGrid.Columns>
+              </DataGrid>
+            </DockPanel>
+          </Border>
+        </Grid>
+      </TabItem>
+
+      <!-- ============================================================ TRANSFERS -->
+      <TabItem Header="Indents &amp; transfers">
+        <Grid ColumnDefinitions="400,12,*" Margin="0,8,0,0">
+          <Grid RowDefinitions="*,12,*">
+            <Border Classes="card" Padding="8">
+              <DockPanel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,6,Auto" Margin="4,0,0,6">
+                  <TextBlock Classes="h2" Text="Open indents" Margin="0" />
+                  <Button Grid.Column="1" Content="Reject" Command="{Binding RejectIndentCommand}" />
+                  <Button Grid.Column="3" Classes="primary" Content="Issue →" Command="{Binding IssueIndentCommand}" />
+                </Grid>
+                <DataGrid ItemsSource="{Binding Indents}" SelectedItem="{Binding SelectedIndent}" IsReadOnly="True">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="Indent" Binding="{Binding IndentNo, Mode=OneWay}" Width="116" />
+                    <DataGridTextColumn Header="Ward / store" Binding="{Binding FromStoreName, Mode=OneWay}" Width="*" />
+                    <DataGridTextColumn Header="Items" Binding="{Binding Items.Count, Mode=OneWay}" Width="66" />
+                    <DataGridTextColumn Header="Status" Binding="{Binding Status, Mode=OneWay}" Width="96" />
+                  </DataGrid.Columns>
+                </DataGrid>
+              </DockPanel>
+            </Border>
+            <Border Grid.Row="2" Classes="card" Padding="8">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Classes="h2" Text="Transfers (last 30 days)" Margin="4,0,0,6" />
+                <DataGrid ItemsSource="{Binding Transfers}" IsReadOnly="True">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="No" Binding="{Binding TransferNo, Mode=OneWay}" Width="110" />
+                    <DataGridTextColumn Header="From → To" Binding="{Binding Route, Mode=OneWay}" Width="*" />
+                    <DataGridTextColumn Header="₹" Binding="{Binding TotalValue, Mode=OneWay, StringFormat='{}{0:#,##0}'}" Width="70" />
+                  </DataGrid.Columns>
+                </DataGrid>
+              </DockPanel>
+            </Border>
+          </Grid>
+          <ScrollViewer Grid.Column="2">
+            <Border Classes="card">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="h2" Text="Send stock to another store" />
+                <Border IsVisible="{Binding HasTransferIndent}" Background="#EEF4FF" CornerRadius="6" Padding="8,4">
+                  <TextBlock Text="{Binding TransferIndentText}" />
+                </Border>
+                <Grid ColumnDefinitions="*,8,*" IsEnabled="{Binding !HasTransferIndent}">
+                  <StackPanel><TextBlock Classes="label" Text="From store" />
+                    <ComboBox ItemsSource="{Binding Stores}" SelectedItem="{Binding TransferFrom}" HorizontalAlignment="Stretch">
+                      <ComboBox.ItemTemplate><DataTemplate x:DataType="s:StoreDto"><TextBlock Text="{Binding Display}" /></DataTemplate></ComboBox.ItemTemplate>
+                    </ComboBox></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="To store / ward" />
+                    <ComboBox ItemsSource="{Binding Stores}" SelectedItem="{Binding TransferTo}" HorizontalAlignment="Stretch">
+                      <ComboBox.ItemTemplate><DataTemplate x:DataType="s:StoreDto"><TextBlock Text="{Binding Display}" /></DataTemplate></ComboBox.ItemTemplate>
+                    </ComboBox></StackPanel>
+                </Grid>
+                <Grid ColumnDefinitions="*,8,Auto" IsVisible="{Binding !HasTransferIndent}">
+                  <StackPanel>
+                    <TextBox Text="{Binding TransferFinder.Query}" Watermark="Search item to send" />
+                    <ListBox ItemsSource="{Binding TransferFinder.Matches}" SelectedItem="{Binding TransferFinder.Selected}" MaxHeight="100" Margin="0,4,0,0">
+                      <ListBox.ItemTemplate><DataTemplate x:DataType="s:DrugDto"><TextBlock Text="{Binding Display}" /></DataTemplate></ListBox.ItemTemplate>
+                    </ListBox>
+                  </StackPanel>
+                  <Button Grid.Column="2" VerticalAlignment="Top" Content="Add" Command="{Binding AddTransferDrugCommand}" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding TransferLines}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:QtyLine">
+                      <Grid ColumnDefinitions="*,110,110,40" Margin="0,2">
+                        <TextBlock Text="{Binding DrugName}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" VerticalAlignment="Center" Classes="muted" Text="{Binding Pending, StringFormat='asked {0:0.##}'}" />
+                        <NumericUpDown Grid.Column="2" Value="{Binding Quantity}" Minimum="0" FormatString="0.##" ShowButtonSpinner="False" Margin="0,0,6,0" />
+                        <Button Grid.Column="3" Content="✕" Padding="6,2" Command="{Binding $parent[UserControl].((vm:InventoryViewModel)DataContext).RemoveTransferLineCommand}" CommandParameter="{Binding}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBox Text="{Binding TransferRemarks}" Watermark="Remarks" />
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                  <Button Content="Clear" Command="{Binding ClearTransferCommand}" />
+                  <Button Classes="primary" Content="Send stock" Command="{Binding SaveTransferCommand}" IsEnabled="{Binding !IsBusy}" />
+                </StackPanel>
+                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="The earliest-expiry batches are sent first. Expired stock is not sent." />
+              </StackPanel>
+            </Border>
+          </ScrollViewer>
+        </Grid>
+      </TabItem>
+
+      <!-- ============================================================ VENDORS -->
+      <TabItem Header="Vendors">
+        <Grid ColumnDefinitions="*,12,420" Margin="0,8,0,0">
+          <Border Classes="card" Padding="8">
+            <DataGrid ItemsSource="{Binding Vendors}" SelectedItem="{Binding SelectedVendor}" IsReadOnly="True">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Code" Binding="{Binding Code, Mode=OneWay}" Width="70" />
+                <DataGridTextColumn Header="Name" Binding="{Binding Name, Mode=OneWay}" Width="*" />
+                <DataGridTextColumn Header="GSTIN" Binding="{Binding Gstin, Mode=OneWay}" Width="150" />
+                <DataGridTextColumn Header="Phone" Binding="{Binding Phone, Mode=OneWay}" Width="120" />
+                <DataGridTextColumn Header="Credit days" Binding="{Binding CreditDays, Mode=OneWay}" Width="90" />
+                <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive, Mode=OneWay}" Width="64" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </Border>
+          <Border Grid.Column="2" Classes="card">
+            <StackPanel Spacing="6" IsEnabled="{Binding CanApprove}">
+              <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="h2" Text="Vendor" /><Button Grid.Column="1" Content="+ New" Command="{Binding NewVendorCommand}" /></Grid>
+              <Grid ColumnDefinitions="100,8,*">
+                <StackPanel><TextBlock Classes="label" Text="Code" /><TextBox Text="{Binding VendorForm.Code}" /></StackPanel>
+                <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Name" /><TextBox Text="{Binding VendorForm.Name}" /></StackPanel>
+              </Grid>
+              <Grid ColumnDefinitions="*,8,*">
+                <StackPanel><TextBlock Classes="label" Text="GSTIN" /><TextBox Text="{Binding VendorForm.Gstin}" /></StackPanel>
+                <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Drug licence no" /><TextBox Text="{Binding VendorForm.DrugLicenseNo}" /></StackPanel>
+              </Grid>
+              <Grid ColumnDefinitions="*,8,*">
+                <StackPanel><TextBlock Classes="label" Text="Contact person" /><TextBox Text="{Binding VendorForm.ContactPerson}" /></StackPanel>
+                <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Phone" /><TextBox Text="{Binding VendorForm.Phone}" /></StackPanel>
+              </Grid>
+              <TextBlock Classes="label" Text="Email" /><TextBox Text="{Binding VendorForm.Email}" />
+              <TextBlock Classes="label" Text="Address" /><TextBox Text="{Binding VendorForm.Address}" AcceptsReturn="True" Height="60" TextWrapping="Wrap" />
+              <Grid ColumnDefinitions="120,8,*">
+                <StackPanel><TextBlock Classes="label" Text="Credit days" /><NumericUpDown Value="{Binding VendorForm.CreditDays}" Minimum="0" Maximum="365" FormatString="0" /></StackPanel>
+                <CheckBox Grid.Column="2" Content="Active" IsChecked="{Binding VendorForm.IsActive}" VerticalAlignment="Bottom" />
+              </Grid>
+              <Button Classes="primary" Content="Save vendor" HorizontalAlignment="Right" Command="{Binding SaveVendorCommand}" />
+              <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="Only a Manager or Admin can add or change vendors." />
+            </StackPanel>
+          </Border>
+        </Grid>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</UserControl>

@@ -40,6 +40,9 @@ public partial class MainViewModel : ViewModelBase
         Add("Appointments", "🗓", () => new AppointmentsViewModel(), Session.Can(Policies.FrontOffice));
         Add("Laboratory", "🧪", () => new LabViewModel(), Session.Can(Policies.Lab) || Session.Can(Policies.LabValidate));
         Add("Radiology", "🩻", () => new RadiologyViewModel(), Session.Can(Policies.Radiology));
+        Add("Pharmacy", "💊", () => new PharmacyViewModel(), Session.Can(Policies.Pharmacy));
+        Add("Stores & Purchase", "📦", () => new InventoryViewModel(), Session.Can(Policies.Inventory) || Session.Can(Policies.PurchaseApproval));
+        Add("Ward Stock", "🩹", () => new WardStockViewModel(), Session.Can(Policies.WardStock));
         Add("New Bill", "₹", () => new BillingViewModel(), Session.Can(Policies.Billing));
         Add("Bills & Receipts", "🧾", () => new BillsViewModel(), Session.Can(Policies.Billing) || Session.Can(Policies.Reports));
         Add("Reports", "📊", () => new ReportsViewModel(), Session.Can(Policies.Reports) || Session.Can(Policies.Billing));

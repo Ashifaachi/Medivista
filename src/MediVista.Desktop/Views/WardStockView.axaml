@@ -1,0 +1,115 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediVista.Desktop.ViewModels"
+             xmlns:s="using:MediVista.Shared"
+             xmlns:c="using:MediVista.Desktop.Views.Controls"
+             x:Class="MediVista.Desktop.Views.WardStockView"
+             x:DataType="vm:WardStockViewModel">
+  <Grid ColumnDefinitions="420,16,*">
+    <Border Classes="card" Padding="8">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="4,0,4,8">
+          <TextBlock Classes="h2" Text="Ward / OPD stock" />
+          <Grid ColumnDefinitions="*,8,Auto">
+            <ComboBox ItemsSource="{Binding Stores}" SelectedItem="{Binding Store}" HorizontalAlignment="Stretch">
+              <ComboBox.ItemTemplate><DataTemplate x:DataType="s:StoreDto"><TextBlock Text="{Binding Display}" /></DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox>
+            <Button Grid.Column="2" Content="Refresh" Command="{Binding RefreshCommand}" />
+          </Grid>
+          <TextBlock Classes="muted" FontSize="12" Text="Double-click an item to charge it to the patient." />
+        </StackPanel>
+        <DataGrid ItemsSource="{Binding Stock}" SelectedItem="{Binding SelectedStock}" IsReadOnly="True" DoubleTapped="OnStockDoubleTapped">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Item" Binding="{Binding DrugName, Mode=OneWay}" Width="*" />
+            <DataGridTextColumn Header="Stock" Binding="{Binding SaleableQuantity, Mode=OneWay, StringFormat='{}{0:0.##}'}" Width="76" />
+            <DataGridTextColumn Header="Unit" Binding="{Binding Unit, Mode=OneWay}" Width="76" />
+            <DataGridCheckBoxColumn Header="Low" Binding="{Binding BelowReorder, Mode=OneWay}" Width="72" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </DockPanel>
+    </Border>
+
+    <ScrollViewer Grid.Column="2">
+      <StackPanel Spacing="12">
+        <c:MessageBar />
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h2" Text="Charge items used on a patient" />
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBox Text="{Binding PatientQuery}" Watermark="UHID / name / phone" />
+              <Button Grid.Column="1" Content="Find" Command="{Binding SearchPatientCommand}" Margin="6,0,0,0" IsDefault="True" />
+            </Grid>
+            <ListBox ItemsSource="{Binding PatientResults}" SelectedItem="{Binding Patient}" MaxHeight="100">
+              <ListBox.ItemTemplate><DataTemplate x:DataType="s:PatientListItem"><TextBlock><Run Text="{Binding Uhid, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding FullName, Mode=OneWay}" /></TextBlock></DataTemplate></ListBox.ItemTemplate>
+            </ListBox>
+            <ItemsControl ItemsSource="{Binding IssueLines}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:QtyLine">
+                  <Grid ColumnDefinitions="*,110,110,40" Margin="0,2">
+                    <TextBlock Text="{Binding DrugName}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" VerticalAlignment="Center" Classes="muted" Text="{Binding Pending, StringFormat='in stock {0:0.##}'}" />
+                    <NumericUpDown Grid.Column="2" Value="{Binding Quantity}" Minimum="1" FormatString="0.##" ShowButtonSpinner="False" Margin="0,0,6,0" />
+                    <Button Grid.Column="3" Content="✕" Padding="6,2" Command="{Binding $parent[UserControl].((vm:WardStockViewModel)DataContext).RemoveIssueLineCommand}" CommandParameter="{Binding}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Grid ColumnDefinitions="*,8,Auto,8,Auto">
+              <TextBox Text="{Binding IssueRemarks}" Watermark="Remarks (e.g. dressing, IV fluids)" />
+              <Button Grid.Column="2" Content="🖨 Last bill" Command="{Binding PrintIssueCommand}" IsVisible="{Binding HasLastIssue}" />
+              <Button Grid.Column="4" Classes="primary" Content="Charge to patient" Command="{Binding IssueToPatientCommand}" IsEnabled="{Binding !IsBusy}" />
+            </Grid>
+            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="The items are taken from this ward's stock and put on a bill for the patient at MRP. Schedule H medicines must come from the pharmacy against a prescription." />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h2" Text="Ask for stock (indent)" />
+            <Grid ColumnDefinitions="Auto,8,*">
+              <TextBlock Text="From" VerticalAlignment="Center" />
+              <ComboBox Grid.Column="2" ItemsSource="{Binding SupplyStores}" SelectedItem="{Binding SupplyStore}" HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate><DataTemplate x:DataType="s:StoreDto"><TextBlock Text="{Binding Display}" /></DataTemplate></ComboBox.ItemTemplate>
+              </ComboBox>
+            </Grid>
+            <Grid ColumnDefinitions="*,8,Auto,8,Auto">
+              <StackPanel>
+                <TextBox Text="{Binding IndentFinder.Query}" Watermark="Search item" />
+                <ListBox ItemsSource="{Binding IndentFinder.Matches}" SelectedItem="{Binding IndentFinder.Selected}" MaxHeight="100" Margin="0,4,0,0">
+                  <ListBox.ItemTemplate><DataTemplate x:DataType="s:DrugDto"><TextBlock Text="{Binding Display}" /></DataTemplate></ListBox.ItemTemplate>
+                </ListBox>
+              </StackPanel>
+              <Button Grid.Column="2" VerticalAlignment="Top" Content="Add" Command="{Binding AddIndentItemCommand}" />
+              <Button Grid.Column="4" VerticalAlignment="Top" Content="Add low items" Command="{Binding AddLowItemsCommand}" />
+            </Grid>
+            <ItemsControl ItemsSource="{Binding IndentLines}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:QtyLine">
+                  <Grid ColumnDefinitions="*,80,110,40" Margin="0,2">
+                    <TextBlock Text="{Binding DrugName}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="{Binding Unit}" VerticalAlignment="Center" Classes="muted" />
+                    <NumericUpDown Grid.Column="2" Value="{Binding Quantity}" Minimum="1" FormatString="0.##" ShowButtonSpinner="False" Margin="0,0,6,0" />
+                    <Button Grid.Column="3" Content="✕" Padding="6,2" Command="{Binding $parent[UserControl].((vm:WardStockViewModel)DataContext).RemoveIndentLineCommand}" CommandParameter="{Binding}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Grid ColumnDefinitions="*,8,Auto">
+              <TextBox Text="{Binding IndentRemarks}" Watermark="Remarks" />
+              <Button Grid.Column="2" Classes="primary" Content="Send indent" Command="{Binding SendIndentCommand}" IsEnabled="{Binding !IsBusy}" />
+            </Grid>
+            <TextBlock Classes="label" Text="My recent indents" Margin="0,6,0,0" />
+            <DataGrid ItemsSource="{Binding MyIndents}" IsReadOnly="True" MaxHeight="220">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Indent" Binding="{Binding IndentNo, Mode=OneWay}" Width="120" />
+                <DataGridTextColumn Header="Date" Binding="{Binding CreatedAt, Mode=OneWay, StringFormat='{}{0:dd-MM HH:mm}'}" Width="90" />
+                <DataGridTextColumn Header="To" Binding="{Binding ToStoreName, Mode=OneWay}" Width="*" />
+                <DataGridTextColumn Header="Status" Binding="{Binding Status, Mode=OneWay}" Width="100" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

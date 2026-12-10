@@ -151,8 +151,14 @@ public class PharmacyController : ControllerBase
     [HttpPost("sales"), Authorize(Policy = Policies.Pharmacy)]
     public Task<BillDto> Sell(PharmacySaleRequest r) => _ph.SellAsync(r);
 
+    [HttpGet("sales/find"), Authorize(Policy = Policies.Pharmacy)]
+    public Task<BillDto> FindSale(string billNo) => _ph.FindSaleAsync(billNo);
+
     [HttpPost("sales/{billId:int}/return"), Authorize(Policy = Policies.Pharmacy)]
     public Task<BillDto> Return(int billId, PharmacyReturnRequest r) => _ph.ReturnAsync(billId, r);
+
+    [HttpGet("prescription-visits"), Authorize(Policy = Policies.Pharmacy)]
+    public Task<List<PrescriptionVisitDto>> PrescriptionVisits(int patientId) => _ph.PrescriptionVisitsAsync(patientId);
 
     [HttpGet("prescription/{opVisitId:int}"), Authorize(Policy = Policies.Pharmacy)]
     public Task<List<PrescriptionFillLine>> Prescription(int opVisitId, int storeId) => _ph.PrescriptionFillAsync(opVisitId, storeId);

@@ -103,8 +103,10 @@ public class PrintService
         var p = await _patients.GetAsync(b.PatientId);
         var rows = new StringBuilder();
         int n = 1;
+        var medicines = b.Items.Any(i => i.DrugBatchId != null);
         foreach (var i in b.Items)
-            rows.Append($"<tr><td class=c>{n++}</td><td>{E(i.Description)}{(i.ServiceCode == null ? "" : $" <small>[{E(i.ServiceCode)}]</small>")}</td>" +
+            rows.Append($"<tr><td class=c>{n++}</td><td>{E(i.Description)}{(i.ServiceCode == null ? "" : $" <small>[{E(i.ServiceCode)}]</small>")}" +
+                        $"{(i.BatchNo == null ? "" : $"<br><small>Batch {E(i.BatchNo)} · Exp {i.ExpiryDate:MM/yy}{(i.ReturnedQuantity > 0 ? $" · returned {i.ReturnedQuantity:0.##}" : "")}</small>")}</td>" +
                         $"<td class=r>{i.Quantity:0.##}</td><td class=r>{M(i.Rate)}</td><td class=r>{M(i.DiscountAmount)}</td>" +
                         $"<td class=r>{(i.TaxPercent > 0 ? $"{M(i.TaxAmount)} <small>({i.TaxPercent:0.##}%)</small>" : "-")}</td><td class=r>{M(i.Amount)}</td></tr>");
         var pays = string.Join("", b.Payments.Select(x =>
@@ -125,20 +127,23 @@ public class PrintService
               <tr><td class=l>Phone</td><td>{E(p.Phone)}</td><td class=l>Visit</td><td>{E(b.VisitNo)}</td></tr>
             </table>
             <table class="items" style="margin-top:8px">
-              <tr><th style="width:4%">#</th><th>Particulars</th><th style="width:7%">Qty</th><th style="width:11%">Rate</th><th style="width:11%">Discount</th><th style="width:12%">Tax</th><th style="width:13%">Amount</th></tr>
+              <tr><th style="width:4%">#</th><th>Particulars</th><th style="width:7%">Qty</th><th style="width:11%">{(medicines ? "MRP" : "Rate")}</th><th style="width:11%">Discount</th><th style="width:12%">{(medicines ? "GST incl." : "Tax")}</th><th style="width:13%">Amount</th></tr>
               {rows}
             </table>
             <table class="tot" style="width:45%;margin-left:auto;margin-top:6px">
               <tr><td>Gross</td><td class=r>{M(b.GrossAmount)}</td></tr>
               <tr><td>Discount</td><td class=r>- {M(b.DiscountAmount)}</td></tr>
-              <tr><td>Tax</td><td class=r>{M(b.TaxAmount)}</td></tr>
+              {(medicines ? $"<tr><td>GST (included in MRP)</td><td class=r>{M(b.TaxAmount)}</td></tr>" : $"<tr><td>Tax</td><td class=r>{M(b.TaxAmount)}</td></tr>")}
               <tr class=b style="border-top:1px solid #333"><td>Net Amount</td><td class=r>{M(b.NetAmount)}</td></tr>
+              {(b.ReturnedAmount > 0 ? $"<tr><td>Medicines returned</td><td class=r>- {M(b.ReturnedAmount)}</td></tr>" : "")}
               <tr><td>Paid</td><td class=r>{M(b.PaidAmount)}</td></tr>
               {(b.RefundedAmount > 0 ? $"<tr><td>Refunded</td><td class=r>- {M(b.RefundedAmount)}</td></tr>" : "")}
               <tr class=b><td>Balance Due</td><td class=r>{M(b.Balance)}</td></tr>
             </table>
             <div><b>Amount in words:</b> {E(AmountInWords.Rupees(b.NetAmount))}</div>
             {(string.IsNullOrEmpty(b.DiscountReason) ? "" : $"<div>Discount reason: {E(b.DiscountReason)}</div>")}
+            {(string.IsNullOrEmpty(b.PrescriberName) ? "" : $"<div>Prescribed by: {E(b.PrescriberName)}{(string.IsNullOrEmpty(b.PrescriptionRef) ? "" : $" · Rx No {E(b.PrescriptionRef)}")}</div>")}
+            {(medicines ? "<div><small>Medicines once sold are taken back only within 30 days, unopened, with this bill. Check the expiry before use.</small></div>" : "")}
             {(pays.Length == 0 ? "" : $"<h3 style='font-size:12px;margin:10px 0 4px'>Payments</h3><table class=items><tr><th>Receipt</th><th>Date</th><th>Type</th><th>Mode</th><th>Amount</th></tr>{pays}</table>")}
             <div class="sign"><div>Prepared by: {E(b.CreatedBy)}</div><div>Authorised Signatory</div></div>
             <div class="foot c">{E(h.ReceiptFooter)}</div>

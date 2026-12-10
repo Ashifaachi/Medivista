@@ -78,6 +78,28 @@ async Task Run()
         if (vm.Page is BillsViewModel b && b.Bills.Count > 0) { b.Selected = b.Bills[0]; await Settle(); }
         if (vm.Page is MastersViewModel m && m.Doctors.Count > 0) { m.SelectedDoctor = m.Doctors[0]; await Settle(); }
         if (vm.Page is AppointmentsViewModel a && a.Doctors.Count > 0) { a.Doctor = a.Doctors[0]; await Settle(); }
+        if (vm.Page is PharmacyViewModel ph)
+        {
+            ph.PatientQuery = "MV0000003"; ph.SearchPatientCommand.Execute(null); await Settle(2500);
+            if (ph.Visit != null) { ph.LoadPrescriptionCommand.Execute(null); await Settle(1500); }
+            if (ph.StockResults.Count > 0) { ph.AddStockCommand.Execute(ph.StockResults.FirstOrDefault(x => x.Schedule != DrugSchedule.None) ?? ph.StockResults[0]); await Settle(500); }
+            ph.ReturnBillNo = "PHB261200001"; ph.FindReturnBillCommand.Execute(null); await Settle(1200);
+        }
+        if (vm.Page is InventoryViewModel inv)
+        {
+            await Settle(1500);
+            if (inv.Stock.Count > 0) { inv.SelectedStock = inv.Stock[0]; await Settle(1200); }
+            if (inv.Pos.Count > 0) { inv.SelectedPo = inv.Pos[0]; await Settle(500); }
+            if (inv.Vendors.Count > 0) { inv.SelectedVendor = inv.Vendors[0]; await Settle(300); }
+            if (inv.GrnFinder.Matches.Count > 1)
+            {
+                inv.GrnInvoiceNo = "MPD/24-25/1182";
+                inv.GrnFinder.Selected = inv.GrnFinder.Matches[1]; inv.AddGrnDrugCommand.Execute(null);
+                var l = inv.GrnLines[0]; l.BatchNo = "AM2611"; l.Expiry = DateTime.Today.AddMonths(20); l.Quantity = 300; l.FreeQuantity = 30; l.Rate = 2.1m; l.Mrp = 3.36m;
+                await Settle(300);
+            }
+        }
+        if (vm.Page is WardStockViewModel ws) { await Settle(1500); if (ws.Stock.Count > 0) { ws.AddIssueItemCommand.Execute(ws.Stock[0]); await Settle(300); } }
         var file = Path.Combine(outDir, $"{i++:00}-{string.Concat(nav.Title.Where(char.IsLetterOrDigit))}.png");
         main.CaptureRenderedFrame()?.Save(file);
         Console.WriteLine($"{file}  error={vm.Page?.Error}");
@@ -85,7 +107,7 @@ async Task Run()
         {
             var tabs = main.GetVisualDescendants().OfType<Avalonia.Controls.TabControl>().FirstOrDefault();
             if (tabs != null)
-                foreach (var ti in tabs.Items.OfType<Avalonia.Controls.TabItem>().Where(t => t.Header as string is "Lab tests" or "Drugs").ToList())
+                foreach (var ti in tabs.Items.OfType<Avalonia.Controls.TabItem>().Where(t => t.Header as string is "Lab tests" or "Drugs" or "Stores").ToList())
                 {
                     tabs.SelectedItem = ti; await Settle(800);
                     if (ti.Header as string == "Lab tests" && mv.LabTests.Count > 0) { mv.SelectedLabTest = mv.LabTests.FirstOrDefault(t => t.Code == "CBC") ?? mv.LabTests[0]; await Settle(); }
@@ -93,6 +115,17 @@ async Task Run()
                     main.CaptureRenderedFrame()?.Save(file.Replace(".png", "-" + string.Concat(((string)ti.Header!).Where(char.IsLetter)) + ".png"));
                 }
             tabs!.SelectedIndex = 0; await Settle(300);
+        }
+        if (vm.Page is InventoryViewModel or PharmacyViewModel)
+        {
+            var tabs = main.GetVisualDescendants().OfType<Avalonia.Controls.TabControl>().FirstOrDefault();
+            if (tabs != null)
+                foreach (var ti in tabs.Items.OfType<Avalonia.Controls.TabItem>().Skip(1).ToList())
+                {
+                    tabs.SelectedItem = ti; await Settle(1000);
+                    main.CaptureRenderedFrame()?.Save(file.Replace(".png", "-" + string.Concat(((string)ti.Header!).Where(char.IsLetter)) + ".png"));
+                }
+            if (tabs != null) { tabs.SelectedIndex = 0; await Settle(300); }
         }
         // long right-hand panels: save a second picture scrolled to the bottom
         foreach (var sv in main.GetVisualDescendants().OfType<Avalonia.Controls.ScrollViewer>().Where(x => x.Extent.Height > x.Viewport.Height + 40 && x.Viewport.Height > 300))

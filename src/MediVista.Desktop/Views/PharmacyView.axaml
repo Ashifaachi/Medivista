@@ -1,0 +1,215 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediVista.Desktop.ViewModels"
+             xmlns:s="using:MediVista.Shared"
+             xmlns:c="using:MediVista.Desktop.Views.Controls"
+             x:Class="MediVista.Desktop.Views.PharmacyView"
+             x:DataType="vm:PharmacyViewModel">
+  <TabControl>
+    <TabItem Header="Sale">
+      <Grid ColumnDefinitions="380,16,*" Margin="0,8,0,0">
+        <Grid RowDefinitions="Auto,12,*">
+          <Border Classes="card">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="Auto,8,*">
+                <TextBlock Classes="label" Text="Store" VerticalAlignment="Center" />
+                <ComboBox Grid.Column="2" ItemsSource="{Binding Stores}" SelectedItem="{Binding Store}" HorizontalAlignment="Stretch">
+                  <ComboBox.ItemTemplate><DataTemplate x:DataType="s:StoreDto"><TextBlock Text="{Binding Display}" /></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+              </Grid>
+              <TextBlock Classes="h2" Text="Patient" />
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBox Text="{Binding PatientQuery}" Watermark="UHID / name / phone" />
+                <Button Grid.Column="1" Content="Find" Command="{Binding SearchPatientCommand}" Margin="6,0,0,0" IsDefault="True" />
+              </Grid>
+              <ListBox ItemsSource="{Binding PatientResults}" SelectedItem="{Binding SelectedPatientResult}" MaxHeight="110">
+                <ListBox.ItemTemplate><DataTemplate x:DataType="s:PatientListItem"><TextBlock><Run Text="{Binding Uhid, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding FullName, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding AgeText, Mode=OneWay}" Foreground="Gray" /></TextBlock></DataTemplate></ListBox.ItemTemplate>
+              </ListBox>
+              <StackPanel IsVisible="{Binding HasPatient}" Spacing="4">
+                <TextBlock FontWeight="SemiBold" FontSize="15" Text="{Binding Patient.FullName}" />
+                <TextBlock Classes="muted"><Run Text="{Binding Patient.Uhid, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding Patient.PatientCategoryName, Mode=OneWay}" /></TextBlock>
+                <Border IsVisible="{Binding HasAllergy}" Background="#FEF3F2" BorderBrush="#F04438" BorderThickness="1" CornerRadius="6" Padding="8,4">
+                  <TextBlock Text="{Binding AllergyText}" Foreground="#B42318" FontWeight="SemiBold" TextWrapping="Wrap" />
+                </Border>
+                <StackPanel IsVisible="{Binding HasVisits}" Spacing="6" Margin="0,4,0,0">
+                  <TextBlock Classes="label" Text="Doctor's prescription (last 7 days)" />
+                  <ComboBox ItemsSource="{Binding Visits}" SelectedItem="{Binding Visit}" HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate><DataTemplate x:DataType="s:PrescriptionVisitDto"><TextBlock Text="{Binding Display}" /></DataTemplate></ComboBox.ItemTemplate>
+                  </ComboBox>
+                  <Button Content="Add prescribed medicines" Command="{Binding LoadPrescriptionCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <Border Grid.Row="2" Classes="card">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Top" Spacing="6">
+                <TextBlock Classes="h2" Text="Medicines in stock" />
+                <TextBox Text="{Binding DrugQuery}" Watermark="Search brand or generic name" />
+              </StackPanel>
+              <ListBox ItemsSource="{Binding StockResults}" SelectedItem="{Binding SelectedStock}" Margin="0,8,0,0" DoubleTapped="OnStockDoubleTapped">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="s:StockSummaryDto">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel>
+                        <TextBlock Text="{Binding DrugName}" FontWeight="SemiBold" />
+                        <TextBlock Classes="muted" FontSize="11"><Run Text="{Binding GenericName, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding ScheduleText, Mode=OneWay}" Foreground="#B54708" /></TextBlock>
+                      </StackPanel>
+                      <StackPanel Grid.Column="1" HorizontalAlignment="Right">
+                        <TextBlock HorizontalAlignment="Right" Text="{Binding Mrp, StringFormat='₹ {0:0.00}'}" />
+                        <TextBlock HorizontalAlignment="Right" Classes="muted" FontSize="11"><Run Text="{Binding SaleableQuantity, Mode=OneWay, StringFormat='{}{0:0.##}'}" /><Run Text=" " /><Run Text="{Binding Unit, Mode=OneWay}" /></TextBlock>
+                      </StackPanel>
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </DockPanel>
+          </Border>
+        </Grid>
+
+        <ScrollViewer Grid.Column="2">
+          <StackPanel Spacing="12">
+            <c:MessageBar />
+            <Border Classes="card" IsVisible="{Binding HasResult}" Background="#F0FAF7" BorderBrush="#9FD8C8">
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel>
+                  <TextBlock FontWeight="SemiBold" Text="{Binding Result.BillNo, StringFormat='Last bill: {0}'}" />
+                  <TextBlock Classes="muted"><Run Text="Net ₹ " /><Run Text="{Binding Result.NetAmount, Mode=OneWay, StringFormat='{}{0:#,##0.00}'}" /><Run Text="  ·  Due ₹ " /><Run Text="{Binding Result.Balance, Mode=OneWay, StringFormat='{}{0:#,##0.00}'}" /></TextBlock>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                  <Button Content="New sale" Command="{Binding NewSaleCommand}" />
+                  <Button Classes="primary" Content="🖨 Print bill" Command="{Binding PrintBillCommand}" />
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <Border Classes="card">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="h2" Text="Medicines" />
+                <Grid ColumnDefinitions="*,70,90,80,70,100,40" Margin="0,0,0,2">
+                  <TextBlock Classes="label" Text="Medicine" />
+                  <TextBlock Grid.Column="1" Classes="label" Text="Stock" />
+                  <TextBlock Grid.Column="2" Classes="label" Text="Qty" />
+                  <TextBlock Grid.Column="3" Classes="label" Text="MRP ₹" />
+                  <TextBlock Grid.Column="4" Classes="label" Text="Disc %" />
+                  <TextBlock Grid.Column="5" Classes="label" Text="Amount ₹" HorizontalAlignment="Right" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding Lines}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SaleLine">
+                      <Grid ColumnDefinitions="*,70,90,80,70,100,40" Margin="0,2">
+                        <StackPanel VerticalAlignment="Center">
+                          <TextBlock><Run Text="{Binding DrugName, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding ScheduleText, Mode=OneWay}" Foreground="#B54708" FontSize="11" /></TextBlock>
+                          <TextBlock Text="{Binding Note}" Classes="muted" FontSize="11" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Available, StringFormat='{}{0:0.##}'}" Foreground="{Binding Short, Converter={x:Static vm:Converters.WarnBrush}}" />
+                        <NumericUpDown Grid.Column="2" Value="{Binding Quantity}" Minimum="0.5" Increment="1" FormatString="0.##" ShowButtonSpinner="False" Margin="0,0,6,0" />
+                        <TextBlock Grid.Column="3" VerticalAlignment="Center" Text="{Binding Mrp, StringFormat='{}{0:0.00}'}" />
+                        <NumericUpDown Grid.Column="4" Value="{Binding DiscountPercent}" Minimum="0" Maximum="100" FormatString="0.##" ShowButtonSpinner="False" Margin="0,0,6,0" />
+                        <TextBlock Grid.Column="5" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="SemiBold" Text="{Binding Amount, StringFormat='{}{0:#,##0.00}'}" />
+                        <Button Grid.Column="6" Content="✕" Padding="6,2" HorizontalAlignment="Right" Command="{Binding $parent[UserControl].((vm:PharmacyViewModel)DataContext).RemoveLineCommand}" CommandParameter="{Binding}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="Double-click a medicine on the left to add it. The earliest-expiry batch is used first; expired stock is never sold. MRP includes GST." />
+                <Border IsVisible="{Binding NeedsPrescriber}" Background="#FFF6E5" BorderBrush="#F5C26B" BorderThickness="1" CornerRadius="6" Padding="8">
+                  <StackPanel Spacing="6">
+                    <TextBlock Foreground="#93370D" TextWrapping="Wrap" Text="Schedule H / H1 / X medicine: needs a doctor's prescription. Not needed if sold against today's OP prescription above." />
+                    <Grid ColumnDefinitions="*,8,180">
+                      <TextBox Text="{Binding PrescriberName}" Watermark="Prescribing doctor (name, registration no)" />
+                      <TextBox Grid.Column="2" Text="{Binding PrescriptionRef}" Watermark="Prescription no (Sch X)" />
+                    </Grid>
+                  </StackPanel>
+                </Border>
+                <TextBlock Classes="label" Text="Discount reason (needed when you give a discount; above 20% needs Manager)" />
+                <TextBox Text="{Binding DiscountReason}" />
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+              <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="h2" Text="Payment" />
+                  <Button Grid.Column="1" Content="+ Add payment" Command="{Binding AddPaymentCommand}" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding Payments}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PaymentLine">
+                      <Grid ColumnDefinitions="150,8,140,8,*,8,40" Margin="0,2">
+                        <ComboBox ItemsSource="{x:Static vm:Lookups.PayModes}" SelectedItem="{Binding Mode}" HorizontalAlignment="Stretch" />
+                        <NumericUpDown Grid.Column="2" Value="{Binding Amount}" Minimum="0" FormatString="0.00" ShowButtonSpinner="False" />
+                        <TextBox Grid.Column="4" Text="{Binding Reference}" Watermark="Card / UPI reference" />
+                        <Button Grid.Column="6" Content="✕" Padding="6,2" Command="{Binding $parent[UserControl].((vm:PharmacyViewModel)DataContext).RemovePaymentCommand}" CommandParameter="{Binding}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock FontWeight="SemiBold" FontSize="14" Text="{Binding TotalText}" TextWrapping="Wrap" />
+                <TextBlock Classes="muted" FontSize="12" Text="Anything not paid now stays as a due on the patient's account (collect it at billing)." />
+                <Button Classes="primary" Content="Save &amp; bill" HorizontalAlignment="Right" Command="{Binding SellCommand}" IsEnabled="{Binding !IsBusy}" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+    </TabItem>
+
+    <TabItem Header="Returns">
+      <ScrollViewer Margin="0,8,0,0">
+        <StackPanel Spacing="12" MaxWidth="900" HorizontalAlignment="Left">
+          <c:MessageBar />
+          <Border Classes="card">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="h2" Text="Find the bill" />
+              <Grid ColumnDefinitions="260,8,Auto,8,Auto">
+                <TextBox Text="{Binding ReturnBillNo}" Watermark="Bill no, e.g. PHB261200012" />
+                <Button Grid.Column="2" Content="Find" Command="{Binding FindReturnBillCommand}" />
+                <Button Grid.Column="4" Content="Use last bill" Command="{Binding ReturnLastBillCommand}" IsVisible="{Binding HasResult}" />
+              </Grid>
+            </StackPanel>
+          </Border>
+          <Border Classes="card" IsVisible="{Binding HasReturnBill}">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel>
+                  <TextBlock FontWeight="SemiBold" FontSize="15"><Run Text="{Binding ReturnBill.BillNo, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding ReturnBill.PatientName, Mode=OneWay}" /></TextBlock>
+                  <TextBlock Classes="muted"><Run Text="{Binding ReturnBill.BillDate, Mode=OneWay, StringFormat='{}{0:dd-MM-yyyy hh:mm tt}'}" /><Run Text="  ·  Net ₹ " /><Run Text="{Binding ReturnBill.NetAmount, Mode=OneWay, StringFormat='{}{0:#,##0.00}'}" /><Run Text="  ·  Returned ₹ " /><Run Text="{Binding ReturnBill.ReturnedAmount, Mode=OneWay, StringFormat='{}{0:#,##0.00}'}" /><Run Text="  ·  Due ₹ " /><Run Text="{Binding ReturnBill.Balance, Mode=OneWay, StringFormat='{}{0:#,##0.00}'}" /></TextBlock>
+                </StackPanel>
+                <Button Grid.Column="1" Content="🖨 Print" Command="{Binding PrintReturnBillCommand}" />
+              </Grid>
+              <Grid ColumnDefinitions="*,110,70,90,90,110" Margin="0,6,0,2">
+                <TextBlock Classes="label" Text="Medicine" />
+                <TextBlock Grid.Column="1" Classes="label" Text="Batch" />
+                <TextBlock Grid.Column="2" Classes="label" Text="Sold" />
+                <TextBlock Grid.Column="3" Classes="label" Text="Can return" />
+                <TextBlock Grid.Column="4" Classes="label" Text="Rate ₹" />
+                <TextBlock Grid.Column="5" Classes="label" Text="Return qty" />
+              </Grid>
+              <ItemsControl ItemsSource="{Binding ReturnLines}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ReturnLine">
+                    <Grid ColumnDefinitions="*,110,70,90,90,110" Margin="0,2">
+                      <TextBlock Text="{Binding Description}" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="1" Text="{Binding BatchNo}" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="2" Text="{Binding Sold, StringFormat='{}{0:0.##}'}" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="3" Text="{Binding Returnable, StringFormat='{}{0:0.##}'}" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="4" Text="{Binding Rate, StringFormat='{}{0:0.00}'}" VerticalAlignment="Center" />
+                      <NumericUpDown Grid.Column="5" Value="{Binding ReturnQuantity}" Minimum="0" Maximum="{Binding Returnable}" FormatString="0.##" ShowButtonSpinner="False" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Grid ColumnDefinitions="*,8,170,8,Auto">
+                <TextBox Text="{Binding ReturnReason}" Watermark="Reason (e.g. course changed, wrong medicine)" />
+                <ComboBox Grid.Column="2" ItemsSource="{x:Static vm:Lookups.RefundModes}" SelectedItem="{Binding RefundMode}" HorizontalAlignment="Stretch" />
+                <Button Grid.Column="4" Classes="primary" Content="Take back" Command="{Binding SubmitReturnCommand}" IsEnabled="{Binding !IsBusy}" />
+              </Grid>
+              <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="Returns are accepted within 30 days. The medicine goes back into its batch. The value first clears any amount still due; the rest is paid back in the mode chosen." />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </TabItem>
+  </TabControl>
+</UserControl>

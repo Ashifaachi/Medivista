@@ -94,10 +94,10 @@ public class PrintController : ControllerBase
     [HttpGet("token/{visitId:int}"), Authorize(Policy = Policies.ClinicalQueue)]
     public async Task<ContentResult> Token(int visitId) => Html(await _print.TokenAsync(visitId));
 
-    [HttpGet("bill/{billId:int}"), Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Cashier},{Roles.Receptionist},{Roles.Accountant}")]
+    [HttpGet("bill/{billId:int}"), Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Cashier},{Roles.Receptionist},{Roles.Accountant},{Roles.Pharmacist},{Roles.Nurse}")]
     public async Task<ContentResult> Bill(int billId) => Html(await _print.BillAsync(billId));
 
-    [HttpGet("receipt/{paymentId:int}"), Authorize(Policy = Policies.Billing)]
+    [HttpGet("receipt/{paymentId:int}"), Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Cashier},{Roles.Receptionist},{Roles.Pharmacist}")]
     public async Task<ContentResult> Receipt(int paymentId) => Html(await _print.ReceiptAsync(paymentId));
 
     [HttpGet("prescription/{visitId:int}"), Authorize(Policy = Policies.ClinicalQueue)]

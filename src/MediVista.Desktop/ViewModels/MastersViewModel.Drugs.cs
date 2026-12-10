@@ -10,6 +10,9 @@ public partial class MastersViewModel
 {
     public ObservableCollection<DrugDto> Drugs { get; } = new();
     public string[] DrugForms { get; } = { "Tablet", "Capsule", "Syrup", "Suspension", "Injection", "Drops", "Eye drops", "Ear drops", "Ointment", "Cream", "Gel", "Inhaler", "Sachet", "Powder", "Spray", "Suppository" };
+    public DrugSchedule[] DrugSchedules { get; } = Enum.GetValues<DrugSchedule>();
+    public decimal[] GstRates { get; } = { 0, 5, 12, 18, 28 };
+    public string[] DrugUnits { get; } = { "Tablet", "Capsule", "Bottle", "Vial", "Ampoule", "Tube", "Inhaler", "Sachet", "Piece", "Pair", "Packet", "Roll", "Unit" };
     [ObservableProperty] private string _drugFilter = "";
     [ObservableProperty] private DrugDto? _selectedDrug;
     [ObservableProperty] private DrugDto _drug = new();
@@ -30,7 +33,9 @@ public partial class MastersViewModel
         {
             Id = value.Id, Name = value.Name, GenericName = value.GenericName, Form = value.Form, Strength = value.Strength,
             DefaultDose = value.DefaultDose, DefaultFrequency = value.DefaultFrequency, DefaultDuration = value.DefaultDuration,
-            Route = value.Route, IsActive = value.IsActive
+            Route = value.Route, IsActive = value.IsActive, Manufacturer = value.Manufacturer, Schedule = value.Schedule,
+            HsnCode = value.HsnCode, GstPercent = value.GstPercent, Unit = value.Unit, ReorderLevel = value.ReorderLevel,
+            IsConsumable = value.IsConsumable
         };
     }
 
@@ -38,7 +43,7 @@ public partial class MastersViewModel
     private void NewDrug()
     {
         SelectedDrug = null;
-        Drug = new DrugDto { Form = "Tablet", Route = "Oral" };
+        Drug = new DrugDto { Form = "Tablet", Route = "Oral", Unit = "Tablet", Schedule = DrugSchedule.H, GstPercent = 12 };
     }
 
     [RelayCommand]

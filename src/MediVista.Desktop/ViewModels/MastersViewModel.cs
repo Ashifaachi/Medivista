@@ -76,6 +76,7 @@ public partial class MastersViewModel : ViewModelBase
         foreach (var c in await Api.GetAsync<List<PatientCategoryDto>>("api/patient-categories")) Categories.Add(c);
         await LoadServices();
         await LoadDrugs();
+        await LoadStores();
         await LoadLabTests();
         if (CanEditUsers)
         {

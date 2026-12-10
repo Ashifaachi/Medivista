@@ -244,6 +244,7 @@
                   <DataGridTextColumn Header="Generic" Binding="{Binding GenericName, Mode=OneWay}" Width="*" />
                   <DataGridTextColumn Header="Form" Binding="{Binding Form, Mode=OneWay}" Width="90" />
                   <DataGridTextColumn Header="Strength" Binding="{Binding Strength, Mode=OneWay}" Width="100" />
+                  <DataGridTextColumn Header="Sch" Binding="{Binding Schedule, Mode=OneWay}" Width="56" />
                   <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive, Mode=OneWay}" Width="60" />
                 </DataGrid.Columns>
               </DataGrid>
@@ -266,6 +267,18 @@
                   <StackPanel Grid.Column="4"><TextBlock Classes="label" Text="Duration" /><TextBox Text="{Binding Drug.DefaultDuration}" Watermark="5 days" /></StackPanel>
                 </Grid>
                 <TextBlock Classes="label" Text="Route" /><TextBox Text="{Binding Drug.Route}" Watermark="Oral" />
+                <TextBlock Classes="h2" Text="Pharmacy" Margin="0,8,0,0" />
+                <Grid ColumnDefinitions="*,8,*,8,*">
+                  <StackPanel><TextBlock Classes="label" Text="Schedule" /><ComboBox ItemsSource="{Binding DrugSchedules}" SelectedItem="{Binding Drug.Schedule}" HorizontalAlignment="Stretch" /></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Stock unit" /><ComboBox ItemsSource="{Binding DrugUnits}" SelectedItem="{Binding Drug.Unit}" HorizontalAlignment="Stretch" /></StackPanel>
+                  <StackPanel Grid.Column="4"><TextBlock Classes="label" Text="GST %" /><ComboBox ItemsSource="{Binding GstRates}" SelectedItem="{Binding Drug.GstPercent}" HorizontalAlignment="Stretch" /></StackPanel>
+                </Grid>
+                <Grid ColumnDefinitions="*,8,*,8,*">
+                  <StackPanel><TextBlock Classes="label" Text="Manufacturer" /><TextBox Text="{Binding Drug.Manufacturer}" /></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="HSN code" /><TextBox Text="{Binding Drug.HsnCode}" Watermark="3004" /></StackPanel>
+                  <StackPanel Grid.Column="4"><TextBlock Classes="label" Text="Reorder level" /><NumericUpDown Value="{Binding Drug.ReorderLevel}" Minimum="0" FormatString="0.##" ShowButtonSpinner="False" /></StackPanel>
+                </Grid>
+                <CheckBox Content="Consumable (syringe, gloves, IV set…) — wards can charge it to patients" IsChecked="{Binding Drug.IsConsumable}" />
                 <CheckBox Content="Active" IsChecked="{Binding Drug.IsActive}" />
                 <Button Classes="primary" Content="Save drug" Command="{Binding SaveDrugCommand}" HorizontalAlignment="Right" />
                 <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" Text="Stock, batches and prices come with the Pharmacy module (Phase 3)." />
@@ -277,6 +290,31 @@
 
 
       <!-- ============ Departments ============ -->
+      <TabItem Header="Stores">
+        <Grid ColumnDefinitions="*,16,380" Margin="0,8,0,0">
+          <Border Classes="card" Padding="8">
+            <DataGrid ItemsSource="{Binding StoreList}" SelectedItem="{Binding SelectedStoreItem}" IsReadOnly="True">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Code" Binding="{Binding Code, Mode=OneWay}" Width="100" />
+                <DataGridTextColumn Header="Name" Binding="{Binding Name, Mode=OneWay}" Width="*" />
+                <DataGridTextColumn Header="Type" Binding="{Binding Type, Mode=OneWay}" Width="120" />
+                <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive, Mode=OneWay}" Width="64" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </Border>
+          <Border Grid.Column="2" Classes="card">
+            <StackPanel Spacing="6">
+              <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="h2" Text="Store" /><Button Grid.Column="1" Content="+ New" Command="{Binding NewStoreCommand}" /></Grid>
+              <TextBlock Classes="label" Text="Code" /><TextBox Text="{Binding StoreForm.Code}" Watermark="WARD-2" />
+              <TextBlock Classes="label" Text="Name" /><TextBox Text="{Binding StoreForm.Name}" Watermark="Ward 2 store" />
+              <TextBlock Classes="label" Text="Type" /><ComboBox ItemsSource="{Binding StoreTypes}" SelectedItem="{Binding StoreForm.Type}" HorizontalAlignment="Stretch" />
+              <CheckBox Content="Active" IsChecked="{Binding StoreForm.IsActive}" />
+              <Button Classes="primary" Content="Save store" HorizontalAlignment="Right" Command="{Binding SaveStoreCommand}" />
+              <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="Pharmacy: sells to patients. Central store: receives from vendors. Sub-store: a ward or department that gets stock by indent and charges consumables to patients. A store with stock cannot be closed." />
+            </StackPanel>
+          </Border>
+        </Grid>
+      </TabItem>
       <TabItem Header="Departments">
         <Grid ColumnDefinitions="*,16,380" Margin="0,10,0,0">
           <Border Classes="card">

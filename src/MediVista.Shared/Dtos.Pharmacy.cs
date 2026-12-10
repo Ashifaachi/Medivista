@@ -70,6 +70,7 @@ public class StockSummaryDto
     public decimal? Mrp { get; set; }
     public int Batches { get; set; }
     public bool BelowReorder => ReorderLevel > 0 && SaleableQuantity < ReorderLevel;
+    public string ScheduleText => Schedule == DrugSchedule.None ? "" : "Sch " + Schedule;
 }
 
 public class StockMovementDto
@@ -229,6 +230,7 @@ public class StockTransferDto
     public int ToStoreId { get; set; }
     public string ToStoreName { get; set; } = "";
     public string? IndentNo { get; set; }
+    public string Route => $"{FromStoreName} → {ToStoreName}";
     public DateTime TransferredAt { get; set; }
     public string? Remarks { get; set; }
     public decimal TotalValue { get; set; }
@@ -346,4 +348,16 @@ public class PrescriptionFillLine
     public decimal Available { get; set; }
     public decimal? Mrp { get; set; }
     public string? Note { get; set; }
+}
+
+/// <summary>A recent OP visit of the patient that has a prescription to fill.</summary>
+public class PrescriptionVisitDto
+{
+    public int OpVisitId { get; set; }
+    public string VisitNo { get; set; } = "";
+    public DateOnly VisitDate { get; set; }
+    public string DoctorName { get; set; } = "";
+    public int Medicines { get; set; }
+    public bool AlreadySold { get; set; }
+    public string Display => $"{VisitDate:dd-MM-yyyy} · Dr. {DoctorName} · {Medicines} medicine(s){(AlreadySold ? " · already sold" : "")}";
 }

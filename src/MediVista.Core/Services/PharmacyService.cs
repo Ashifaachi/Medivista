@@ -128,6 +128,15 @@ public class PharmacyService
 
     // ================================================================ return
 
+    /// <summary>A bill with medicines on it, found by its number (for returns and reprints at the pharmacy counter).</summary>
+    public async Task<BillDto> FindSaleAsync(string billNo)
+    {
+        var no = billNo?.Trim().ToUpperInvariant() ?? "";
+        var id = await _db.Bills.Where(b => b.BillNo == no && b.Items.Any(i => i.DrugBatchId != null)).Select(b => (int?)b.Id).FirstOrDefaultAsync()
+                 ?? throw new BusinessException($"No medicine bill numbered {no}.");
+        return await _billing.GetAsync(id);
+    }
+
     public Task<BillDto> ReturnAsync(int billId, PharmacyReturnRequest r) => _db.InTransactionAsync(async () =>
     {
         if (string.IsNullOrWhiteSpace(r.Reason)) throw new BusinessException("Enter the reason for the return.");
@@ -214,6 +223,25 @@ public class PharmacyService
     });
 
     // ================================================================ prescription filling
+
+    /// <summary>The patient's OP visits of the last 7 days that have a prescription.</summary>
+    public async Task<List<PrescriptionVisitDto>> PrescriptionVisitsAsync(int patientId)
+    {
+        var since = _clock.Today.AddDays(-7);
+        var visits = await _db.OpVisits.AsNoTracking().Include(v => v.Doctor)
+            .Where(v => v.PatientId == patientId && v.VisitDate >= since && v.Status != VisitStatus.Cancelled)
+            .OrderByDescending(v => v.VisitDate).ThenByDescending(v => v.Id).ToListAsync();
+        var ids = visits.Select(v => v.Id).ToList();
+        var counts = await _db.PrescriptionItems.Where(p => ids.Contains(p.OpVisitId)).GroupBy(p => p.OpVisitId)
+            .Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N);
+        var sold = await _db.Bills.Where(b => b.BillType == BillType.Pharmacy && b.Status != BillStatus.Cancelled && b.OpVisitId != null && ids.Contains(b.OpVisitId.Value))
+            .Select(b => b.OpVisitId!.Value).Distinct().ToListAsync();
+        return visits.Where(v => counts.ContainsKey(v.Id)).Select(v => new PrescriptionVisitDto
+        {
+            OpVisitId = v.Id, VisitNo = v.VisitNo, VisitDate = v.VisitDate, DoctorName = v.Doctor.FullName,
+            Medicines = counts[v.Id], AlreadySold = sold.Contains(v.Id)
+        }).ToList();
+    }
 
     public async Task<List<PrescriptionFillLine>> PrescriptionFillAsync(int opVisitId, int storeId)
     {
