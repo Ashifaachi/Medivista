@@ -77,6 +77,7 @@ public partial class MastersViewModel : ViewModelBase
         await LoadServices();
         await LoadDrugs();
         await LoadStores();
+        await LoadWards();
         await LoadLabTests();
         if (CanEditUsers)
         {

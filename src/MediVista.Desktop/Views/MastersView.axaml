@@ -315,6 +315,112 @@
           </Border>
         </Grid>
       </TabItem>
+      <TabItem Header="Wards &amp; beds">
+        <ScrollViewer Margin="0,8,0,0">
+          <StackPanel Spacing="16">
+            <Grid ColumnDefinitions="*,16,380">
+              <Border Classes="card" Padding="8">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Top" Classes="h2" Text="Bed tariff (per day)" Margin="4,0,0,6" />
+                  <DataGrid ItemsSource="{Binding BedCategoryList}" SelectedItem="{Binding SelectedBedCategory}" IsReadOnly="True" Height="220">
+                    <DataGrid.Columns>
+                      <DataGridTextColumn Header="Code" Binding="{Binding Code, Mode=OneWay}" Width="90" />
+                      <DataGridTextColumn Header="Category" Binding="{Binding Name, Mode=OneWay}" Width="*" />
+                      <DataGridTextColumn Header="Bed ₹" Binding="{Binding DailyRate, Mode=OneWay, StringFormat=N2}" Width="110" />
+                      <DataGridTextColumn Header="Nursing ₹" Binding="{Binding NursingRate, Mode=OneWay, StringFormat=N2}" Width="110" />
+                      <DataGridCheckBoxColumn Header="ICU" Binding="{Binding IsIntensive, Mode=OneWay}" Width="56" />
+                      <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive, Mode=OneWay}" Width="64" />
+                    </DataGrid.Columns>
+                  </DataGrid>
+                </DockPanel>
+              </Border>
+              <Border Grid.Column="2" Classes="card">
+                <StackPanel Spacing="6">
+                  <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="h2" Text="Bed category" /><Button Grid.Column="1" Content="+ New" Command="{Binding NewBedCategoryCommand}" /></Grid>
+                  <Grid ColumnDefinitions="110,8,*">
+                    <StackPanel><TextBlock Classes="label" Text="Code" /><TextBox Text="{Binding BedCategoryForm.Code}" Watermark="SEMI" /></StackPanel>
+                    <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Name" /><TextBox Text="{Binding BedCategoryForm.Name}" Watermark="Semi-private" /></StackPanel>
+                  </Grid>
+                  <Grid ColumnDefinitions="*,8,*">
+                    <StackPanel><TextBlock Classes="label" Text="Bed rate ₹ / day" /><NumericUpDown Value="{Binding BedCategoryForm.DailyRate}" Minimum="0" FormatString="N2" ShowButtonSpinner="False" /></StackPanel>
+                    <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Nursing ₹ / day" /><NumericUpDown Value="{Binding BedCategoryForm.NursingRate}" Minimum="0" FormatString="N2" ShowButtonSpinner="False" /></StackPanel>
+                  </Grid>
+                  <StackPanel Orientation="Horizontal" Spacing="16">
+                    <CheckBox Content="Intensive care" IsChecked="{Binding BedCategoryForm.IsIntensive}" />
+                    <CheckBox Content="Active" IsChecked="{Binding BedCategoryForm.IsActive}" />
+                  </StackPanel>
+                  <Button Classes="primary" Content="Save tariff" HorizontalAlignment="Right" Command="{Binding SaveBedCategoryCommand}" />
+                </StackPanel>
+              </Border>
+            </Grid>
+            <Grid ColumnDefinitions="*,16,380">
+              <Border Classes="card" Padding="8">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Top" Classes="h2" Text="Wards" Margin="4,0,0,6" />
+                  <DataGrid ItemsSource="{Binding WardList}" SelectedItem="{Binding SelectedWard}" IsReadOnly="True" Height="220">
+                    <DataGrid.Columns>
+                      <DataGridTextColumn Header="Code" Binding="{Binding Code, Mode=OneWay}" Width="90" />
+                      <DataGridTextColumn Header="Ward" Binding="{Binding Name, Mode=OneWay}" Width="*" />
+                      <DataGridTextColumn Header="Floor" Binding="{Binding Floor, Mode=OneWay}" Width="90" />
+                      <DataGridTextColumn Header="Store" Binding="{Binding StoreName, Mode=OneWay}" Width="150" />
+                      <DataGridTextColumn Header="Beds" Binding="{Binding Beds, Mode=OneWay}" Width="64" />
+                      <DataGridTextColumn Header="In use" Binding="{Binding Occupied, Mode=OneWay}" Width="72" />
+                      <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive, Mode=OneWay}" Width="64" />
+                    </DataGrid.Columns>
+                  </DataGrid>
+                </DockPanel>
+              </Border>
+              <Border Grid.Column="2" Classes="card">
+                <StackPanel Spacing="6">
+                  <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="h2" Text="Ward" /><Button Grid.Column="1" Content="+ New" Command="{Binding NewWardCommand}" /></Grid>
+                  <Grid ColumnDefinitions="110,8,*">
+                    <StackPanel><TextBlock Classes="label" Text="Code" /><TextBox Text="{Binding WardForm.Code}" Watermark="GW-M" /></StackPanel>
+                    <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Name" /><TextBox Text="{Binding WardForm.Name}" Watermark="General ward (male)" /></StackPanel>
+                  </Grid>
+                  <TextBlock Classes="label" Text="Floor" /><TextBox Text="{Binding WardForm.Floor}" Watermark="2nd floor" />
+                  <TextBlock Classes="label" Text="Ward store (consumables)" />
+                  <ComboBox ItemsSource="{Binding WardStoreOptions}" SelectedItem="{Binding WardFormStore}" DisplayMemberBinding="{Binding Name}" HorizontalAlignment="Stretch" />
+                  <CheckBox Content="Active" IsChecked="{Binding WardForm.IsActive}" />
+                  <Button Classes="primary" Content="Save ward" HorizontalAlignment="Right" Command="{Binding SaveWardCommand}" />
+                </StackPanel>
+              </Border>
+            </Grid>
+            <Grid ColumnDefinitions="*,16,380">
+              <Border Classes="card" Padding="8">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Top" Classes="h2" Text="Beds (select a ward above to filter)" Margin="4,0,0,6" />
+                  <DataGrid ItemsSource="{Binding BedList}" SelectedItem="{Binding SelectedBed}" IsReadOnly="True" Height="260">
+                    <DataGrid.Columns>
+                      <DataGridTextColumn Header="Ward" Binding="{Binding WardName, Mode=OneWay}" Width="*" />
+                      <DataGridTextColumn Header="Bed" Binding="{Binding BedNo, Mode=OneWay}" Width="80" />
+                      <DataGridTextColumn Header="Room" Binding="{Binding RoomNo, Mode=OneWay}" Width="80" />
+                      <DataGridTextColumn Header="Category" Binding="{Binding BedCategoryName, Mode=OneWay}" Width="150" />
+                      <DataGridTextColumn Header="Status" Binding="{Binding Status, Mode=OneWay}" Width="100" />
+                      <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive, Mode=OneWay}" Width="64" />
+                    </DataGrid.Columns>
+                  </DataGrid>
+                </DockPanel>
+              </Border>
+              <Border Grid.Column="2" Classes="card">
+                <StackPanel Spacing="6">
+                  <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="h2" Text="Bed" /><Button Grid.Column="1" Content="+ New" Command="{Binding NewBedCommand}" /></Grid>
+                  <TextBlock Classes="label" Text="Ward" />
+                  <ComboBox ItemsSource="{Binding WardList}" SelectedItem="{Binding BedFormWard}" DisplayMemberBinding="{Binding Name}" HorizontalAlignment="Stretch" />
+                  <Grid ColumnDefinitions="*,8,*">
+                    <StackPanel><TextBlock Classes="label" Text="Bed no" /><TextBox Text="{Binding BedForm.BedNo}" Watermark="M9" /></StackPanel>
+                    <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Room no" /><TextBox Text="{Binding BedForm.RoomNo}" Watermark="optional" /></StackPanel>
+                  </Grid>
+                  <TextBlock Classes="label" Text="Bed category (tariff)" />
+                  <ComboBox ItemsSource="{Binding BedCategoryList}" SelectedItem="{Binding BedFormCategory}" DisplayMemberBinding="{Binding Display}" HorizontalAlignment="Stretch" />
+                  <CheckBox Content="Active" IsChecked="{Binding BedForm.IsActive}" />
+                  <Button Classes="primary" Content="Save bed" HorizontalAlignment="Right" Command="{Binding SaveBedCommand}" />
+                  <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="An occupied bed cannot be closed or moved to another ward. Changing a bed's category changes the rate for the days still to come." />
+                </StackPanel>
+              </Border>
+            </Grid>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
       <TabItem Header="Departments">
         <Grid ColumnDefinitions="*,16,380" Margin="0,10,0,0">
           <Border Classes="card">
