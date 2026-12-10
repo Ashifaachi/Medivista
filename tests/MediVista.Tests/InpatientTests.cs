@@ -58,6 +58,9 @@ public class InpatientTests
         Assert.Equal(AdmissionStatus.Admitted, a.Status);
         Assert.Contains(bed.BedNo, a.BedText);
         Assert.Contains("already admitted", await front.Post("/api/admissions", admit).Fails());
+        var dash = await (await _app.LoginAsync("admin", "Admin@123")).GetAsync("/api/reports/dashboard").Ok<DashboardDto>();
+        Assert.True(dash.InPatients >= 1 && dash.BedsOccupied >= 1 && dash.AdmissionsToday >= 1);
+        Assert.True(dash.BedsTotal >= dash.BedsOccupied);
         var slip = await (await front.GetAsync($"/api/print/admission/{a.Id}")).EnsureSuccessStatusCode().Content.ReadAsStringAsync();
         Assert.Contains("GENERAL CONSENT", slip);
         Assert.Contains(a.IpNo, slip);

@@ -40,6 +40,10 @@ public class ReportService
         var reorder = await _db.Drugs.AsNoTracking().Where(d => d.IsActive && d.ReorderLevel > 0)
             .Select(d => new { d.Id, d.ReorderLevel }).ToListAsync();
 
+        var beds = await _db.Beds.AsNoTracking().Where(b => b.IsActive && b.Ward.IsActive).Select(b => b.Status).ToListAsync();
+        var open = await _db.Admissions.AsNoTracking()
+            .Where(a => a.Status == AdmissionStatus.Admitted || a.Status == AdmissionStatus.DischargeAdvised).Select(a => a.Status).ToListAsync();
+
         var cashIn = pays.Where(p => (p.Type is PaymentType.Receipt or PaymentType.AdvanceDeposit) && p.Mode != PaymentMode.Advance);
         var cashOut = pays.Where(p => (p.Type is PaymentType.Refund or PaymentType.AdvanceRefund) && p.Mode != PaymentMode.Advance);
         return new DashboardDto
@@ -61,6 +65,13 @@ public class ReportService
             BelowReorder = reorder.Count(d => pharmacyStock.GetValueOrDefault(d.Id) < d.ReorderLevel),
             IndentsPending = await _db.Indents.CountAsync(i => i.Status == IndentStatus.Pending || i.Status == IndentStatus.PartlyIssued),
             PurchaseOrdersToApprove = await _db.PurchaseOrders.CountAsync(p => p.Status == PurchaseOrderStatus.Draft),
+            BedsTotal = beds.Count,
+            BedsOccupied = beds.Count(b => b == BedStatus.Occupied),
+            BedsCleaning = beds.Count(b => b == BedStatus.Cleaning),
+            InPatients = open.Count,
+            DischargeAdvised = open.Count(x => x == AdmissionStatus.DischargeAdvised),
+            AdmissionsToday = await _db.Admissions.CountAsync(a => a.AdmittedAt >= f && a.AdmittedAt < t && a.Status != AdmissionStatus.Cancelled),
+            DischargesToday = await _db.Admissions.CountAsync(a => a.DischargedAt >= f && a.DischargedAt < t),
             VisitsByDepartment = visits.GroupBy(v => v.Dept).Select(g => new NameValue(g.Key, g.Count()))
                 .OrderByDescending(x => x.Value).ToList(),
             CollectionByMode = cashIn.GroupBy(p => p.Mode).Select(g => new NameValue(g.Key.ToString(), g.Sum(x => x.Amount)))

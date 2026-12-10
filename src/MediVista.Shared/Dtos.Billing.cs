@@ -171,6 +171,15 @@ public class DashboardDto
     public int BelowReorder { get; set; }
     public int IndentsPending { get; set; }
     public int PurchaseOrdersToApprove { get; set; }
+    // in-patients
+    public int BedsTotal { get; set; }
+    public int BedsOccupied { get; set; }
+    public int BedsCleaning { get; set; }
+    public int InPatients { get; set; }
+    public int AdmissionsToday { get; set; }
+    public int DischargesToday { get; set; }
+    public int DischargeAdvised { get; set; }
+    public decimal OccupancyPercent => BedsTotal == 0 ? 0 : Math.Round(BedsOccupied * 100m / BedsTotal, 0);
     public List<NameValue> VisitsByDepartment { get; set; } = new();
     public List<NameValue> CollectionByMode { get; set; } = new();
 }
