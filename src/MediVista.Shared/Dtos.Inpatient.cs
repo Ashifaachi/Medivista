@@ -449,3 +449,105 @@ public class SurgeryDto
     public string TimeText => $"{ScheduledAt:hh:mm tt} ({ExpectedMinutes} min)";
     public int? ActualMinutes => StartedAt is { } s && EndedAt is { } e ? (int)Math.Ceiling((e - s).TotalMinutes) : null;
 }
+
+// ---------------- Emergency ----------------
+
+public class ErRegisterRequest
+{
+    /// <summary>A registered patient; or leave empty and fill the quick details (unknown / unconscious patients too).</summary>
+    public int? PatientId { get; set; }
+    public string? QuickName { get; set; }
+    public Gender QuickGender { get; set; }
+    public int? QuickAge { get; set; }
+    public ArrivalMode ArrivalMode { get; set; }
+    public TriageLevel Triage { get; set; } = TriageLevel.Green;
+    public string ChiefComplaint { get; set; } = "";
+    public int? Pulse { get; set; }
+    public int? BpSystolic { get; set; }
+    public int? BpDiastolic { get; set; }
+    public int? SpO2 { get; set; }
+    public int? RespiratoryRate { get; set; }
+    public int? Gcs { get; set; }
+    public string? BroughtBy { get; set; }
+    public string? BroughtByPhone { get; set; }
+    public bool IsMlc { get; set; }
+    public string? PoliceStation { get; set; }
+    public string? InjuryDetails { get; set; }
+}
+
+public class ErUpdateRequest
+{
+    public TriageLevel Triage { get; set; }
+    public int? DoctorId { get; set; }
+    public string? Notes { get; set; }
+    public bool PoliceInformed { get; set; }
+}
+
+public class ErCloseRequest
+{
+    public ErDisposition Disposition { get; set; }
+    public string? Note { get; set; }
+    /// <summary>For "Admitted": the admission made for this patient.</summary>
+    public int? AdmissionId { get; set; }
+}
+
+public class ErMlcRequest
+{
+    public string? PoliceStation { get; set; }
+    public string? InjuryDetails { get; set; }
+}
+
+public class ErVisitDto
+{
+    public int Id { get; set; }
+    public string CasualtyNo { get; set; } = "";
+    public int PatientId { get; set; }
+    public string PatientName { get; set; } = "";
+    public string Uhid { get; set; } = "";
+    public string? AgeSex { get; set; }
+    public DateTime ArrivedAt { get; set; }
+    public ArrivalMode ArrivalMode { get; set; }
+    public TriageLevel Triage { get; set; }
+    public string ChiefComplaint { get; set; } = "";
+    public string? VitalsText { get; set; }
+    public string? BroughtBy { get; set; }
+    public string? BroughtByPhone { get; set; }
+    public bool IsMlc { get; set; }
+    public string? MlcNo { get; set; }
+    public string? PoliceStation { get; set; }
+    public string? InjuryDetails { get; set; }
+    public DateTime? PoliceInformedAt { get; set; }
+    public int? DoctorId { get; set; }
+    public string? DoctorName { get; set; }
+    public DateTime? SeenAt { get; set; }
+    public string? Notes { get; set; }
+    public ErStatus Status { get; set; }
+    public ErDisposition Disposition { get; set; }
+    public DateTime? ClosedAt { get; set; }
+    public string? DispositionNote { get; set; }
+    public int? AdmissionId { get; set; }
+    public int WaitingMinutes { get; set; }
+    public string WaitText => Status == ErStatus.Closed ? $"{Disposition}" : WaitingMinutes < 60 ? $"{WaitingMinutes} min" : $"{WaitingMinutes / 60} h {WaitingMinutes % 60} min";
+    public string TriageText => Triage switch
+    {
+        TriageLevel.Red => "RED · immediate", TriageLevel.Orange => "ORANGE · 10 min", TriageLevel.Yellow => "YELLOW · 60 min",
+        TriageLevel.Green => "GREEN · standard", _ => "BLACK"
+    };
+}
+
+public class MlcRegisterRow
+{
+    public string MlcNo { get; set; } = "";
+    public DateTime At { get; set; }
+    public string Source { get; set; } = "";
+    public string RefNo { get; set; } = "";
+    public string PatientName { get; set; } = "";
+    public string Uhid { get; set; } = "";
+    public string? AgeSex { get; set; }
+    public string? Address { get; set; }
+    public string? BroughtBy { get; set; }
+    public string? PoliceStation { get; set; }
+    public string? Details { get; set; }
+    public DateTime? PoliceInformedAt { get; set; }
+    public string? Outcome { get; set; }
+}

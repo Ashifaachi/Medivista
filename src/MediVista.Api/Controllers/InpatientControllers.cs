@@ -186,3 +186,31 @@ public class OtController : ControllerBase
     [HttpPost("surgeries/{id:int}/complete"), Authorize(Policy = Policies.DischargeAdvice)]
     public Task<SurgeryDto> Complete(int id, CompleteSurgeryRequest r) => _ot.CompleteAsync(id, r);
 }
+
+[ApiController, Route("api/emergency")]
+public class EmergencyController : ControllerBase
+{
+    private readonly EmergencyService _er;
+    public EmergencyController(EmergencyService er) => _er = er;
+
+    [HttpGet, Authorize(Policy = Policies.Emergency)]
+    public Task<List<ErVisitDto>> Board(bool open = true, DateOnly? date = null) => _er.BoardAsync(open, date);
+
+    [HttpGet("{id:int}"), Authorize(Policy = Policies.Emergency)]
+    public Task<ErVisitDto> Get(int id) => _er.GetAsync(id);
+
+    [HttpPost, Authorize(Policy = Policies.Emergency)]
+    public Task<ErVisitDto> Register(ErRegisterRequest r) => _er.RegisterAsync(r);
+
+    [HttpPut("{id:int}"), Authorize(Policy = Policies.Emergency)]
+    public Task<ErVisitDto> Update(int id, ErUpdateRequest r) => _er.UpdateAsync(id, r);
+
+    [HttpPost("{id:int}/mlc"), Authorize(Policy = Policies.Emergency)]
+    public Task<ErVisitDto> Mlc(int id, ErMlcRequest r) => _er.MarkMlcAsync(id, r);
+
+    [HttpPost("{id:int}/close"), Authorize(Policy = Policies.Emergency)]
+    public Task<ErVisitDto> Close(int id, ErCloseRequest r) => _er.CloseAsync(id, r);
+
+    [HttpGet("mlc-register"), Authorize(Roles = $"{Roles.Admin},{Roles.Manager},{Roles.Doctor}")]
+    public Task<List<MlcRegisterRow>> MlcRegister(DateOnly from, DateOnly to) => _er.MlcRegisterAsync(from, to);
+}

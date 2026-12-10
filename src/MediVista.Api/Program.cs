@@ -44,6 +44,7 @@ builder.Services.AddScoped<InpatientService>();
 builder.Services.AddScoped<DischargeSummaryService>();
 builder.Services.AddScoped<NursingService>();
 builder.Services.AddScoped<OtService>();
+builder.Services.AddScoped<EmergencyService>();
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<PrintService>();
 

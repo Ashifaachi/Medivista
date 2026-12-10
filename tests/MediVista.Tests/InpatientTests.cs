@@ -451,4 +451,68 @@ public class InpatientTests
         Assert.Equal(1500m, acc.Charges.Single(c => c.Description.StartsWith("Implant")).Amount);
         Assert.Contains("Start the surgery", await doctor.Post($"/api/ot/surgeries/{sx.Id}/complete", done).Fails());
     }
+
+    [Fact]
+    public async Task Casualty_triage_mlc_register_and_admission()
+    {
+        var front = await _app.LoginAsync("reception");
+        await (await _app.LoginAsync("cashier")).Post("/api/emergency", new ErRegisterRequest { ChiefComplaint = "x" }).Fails(HttpStatusCode.Forbidden);
+
+        // unknown road-traffic victim brought by police: quick registration + MLC number
+        var rta = new ErRegisterRequest
+        {
+            QuickGender = Gender.Male, QuickAge = 35, ArrivalMode = ArrivalMode.Police, Triage = TriageLevel.Red,
+            ChiefComplaint = "Road traffic accident, unconscious", Pulse = 120, BpSystolic = 90, BpDiastolic = 60, Gcs = 9, IsMlc = true
+        };
+        Assert.Contains("police station", await front.Post("/api/emergency", rta).Fails());
+        rta.BroughtBy = "SI Manoj, Kasaba PS"; rta.PoliceStation = "Kasaba"; rta.InjuryDetails = "Head injury, bleeding from left ear";
+        Assert.Contains("phone", await front.Post("/api/emergency", rta).Fails());
+        rta.BroughtByPhone = "9447" + Next();
+        var v = await front.Post("/api/emergency", rta).Ok<ErVisitDto>();
+        Assert.StartsWith("ER", v.CasualtyNo);
+        Assert.StartsWith("MLC/", v.MlcNo);
+        Assert.Equal("Unknown male", v.PatientName);
+
+        var minor = await front.Post("/api/emergency", new ErRegisterRequest
+        {
+            PatientId = (await NewPatient()).Id, ArrivalMode = ArrivalMode.WalkIn, Triage = TriageLevel.Green, ChiefComplaint = "Cut on finger"
+        }).Ok<ErVisitDto>();
+        Assert.Contains("already in casualty", await front.Post("/api/emergency", new ErRegisterRequest { PatientId = minor.PatientId, ChiefComplaint = "x" }).Fails());
+        var board = await front.GetAsync("/api/emergency").Ok<List<ErVisitDto>>();
+        Assert.True(board.FindIndex(x => x.Id == v.Id) < board.FindIndex(x => x.Id == minor.Id));   // red before green
+
+        // doctor sees; minor case found to be an assault → MLC now
+        var doctorId = await DoctorId(front);
+        var doctor = await _app.LoginAsync("dr.anil");
+        Assert.Contains("doctor must see", await doctor.Post($"/api/emergency/{minor.Id}/close", new ErCloseRequest { Disposition = ErDisposition.Discharged }).Fails());
+        Assert.Contains("MLC first", await doctor.Put($"/api/emergency/{minor.Id}", new ErUpdateRequest { Triage = TriageLevel.Green, PoliceInformed = true }).Fails());
+        minor = await doctor.Post($"/api/emergency/{minor.Id}/mlc", new ErMlcRequest { PoliceStation = "Town", InjuryDetails = "Knife cut, alleged assault" }).Ok<ErVisitDto>();
+        Assert.StartsWith("MLC/", minor.MlcNo);
+        Assert.NotEqual(v.MlcNo, minor.MlcNo);
+        minor = await doctor.Put($"/api/emergency/{minor.Id}", new ErUpdateRequest { Triage = TriageLevel.Yellow, DoctorId = doctorId, PoliceInformed = true, Notes = "Suturing done" }).Ok<ErVisitDto>();
+        Assert.Equal(ErStatus.InTreatment, minor.Status);
+        Assert.NotNull(minor.PoliceInformedAt);
+        minor = await doctor.Post($"/api/emergency/{minor.Id}/close", new ErCloseRequest { Disposition = ErDisposition.Discharged }).Ok<ErVisitDto>();
+        Assert.Equal(ErStatus.Closed, minor.Status);
+
+        // the RTA victim is admitted to ICU: the MLC follows to the admission
+        await doctor.Put($"/api/emergency/{v.Id}", new ErUpdateRequest { Triage = TriageLevel.Red, DoctorId = doctorId }).Ok<ErVisitDto>();
+        Assert.Contains("Admit the patient first", await doctor.Post($"/api/emergency/{v.Id}/close", new ErCloseRequest { Disposition = ErDisposition.Admitted }).Fails());
+        var adm = await front.Post("/api/admissions", new AdmitRequest
+        {
+            PatientId = v.PatientId, BedId = (await FreeBed(front, "ICU")).Id, DoctorId = doctorId, Type = AdmissionType.Emergency,
+            AttendantName = "Police", AttendantPhone = rta.BroughtByPhone
+        }).Ok<AdmissionDto>();
+        v = await doctor.Post($"/api/emergency/{v.Id}/close", new ErCloseRequest { Disposition = ErDisposition.Admitted }).Ok<ErVisitDto>();
+        Assert.Equal(adm.Id, v.AdmissionId);
+        adm = await front.GetAsync($"/api/admissions/{adm.Id}").Ok<AdmissionDto>();
+        Assert.True(adm.IsMlc);
+        Assert.Equal(v.MlcNo, adm.MlcNo);
+
+        var today = _app.Clock.Today.ToString("yyyy-MM-dd");
+        await front.GetAsync($"/api/emergency/mlc-register?from={today}&to={today}").Fails(HttpStatusCode.Forbidden);
+        var reg = await doctor.GetAsync($"/api/emergency/mlc-register?from={today}&to={today}").Ok<List<MlcRegisterRow>>();
+        Assert.Single(reg, r => r.MlcNo == v.MlcNo);   // counted once, not again from the admission
+        Assert.Contains(reg, r => r.MlcNo == minor.MlcNo && r.PoliceInformedAt != null);
+    }
 }

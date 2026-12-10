@@ -69,6 +69,7 @@ public class AppDbContext : DbContext
     public DbSet<IpMedicationDose> IpMedicationDoses => Set<IpMedicationDose>();
     public DbSet<OperationTheatre> OperationTheatres => Set<OperationTheatre>();
     public DbSet<Surgery> Surgeries => Set<Surgery>();
+    public DbSet<EmergencyVisit> EmergencyVisits => Set<EmergencyVisit>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
@@ -240,6 +241,12 @@ public class AppDbContext : DbContext
         m.Entity<Surgery>().HasOne(x => x.Anaesthetist).WithMany().OnDelete(DeleteBehavior.Restrict);
         m.Entity<Surgery>().HasMany(x => x.Implants).WithOne().HasForeignKey(x => x.SurgeryId).OnDelete(DeleteBehavior.Cascade);
         m.Entity<SurgeryImplant>().Property(x => x.Quantity).HasPrecision(14, 3);
+        m.Entity<EmergencyVisit>().HasIndex(x => x.CasualtyNo).IsUnique();
+        m.Entity<EmergencyVisit>().HasIndex(x => x.MlcNo).IsUnique().HasFilter("\"MlcNo\" IS NOT NULL");
+        m.Entity<EmergencyVisit>().HasIndex(x => new { x.Status, x.ArrivedAt });
+        m.Entity<EmergencyVisit>().HasOne(x => x.Patient).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<EmergencyVisit>().HasOne(x => x.Doctor).WithMany().OnDelete(DeleteBehavior.Restrict);
+        m.Entity<EmergencyVisit>().HasOne<Admission>().WithMany().HasForeignKey(x => x.AdmissionId).OnDelete(DeleteBehavior.Restrict);
         m.Entity<PurchaseReturn>().HasOne(x => x.Vendor).WithMany().OnDelete(DeleteBehavior.Restrict);
         m.Entity<PurchaseReturn>().HasOne(x => x.Store).WithMany().OnDelete(DeleteBehavior.Restrict);
         m.Entity<PurchaseReturn>().HasMany(x => x.Items).WithOne().HasForeignKey(x => x.PurchaseReturnId).OnDelete(DeleteBehavior.Cascade);

@@ -992,3 +992,39 @@ public class SurgeryImplant : Entity
     public decimal Quantity { get; set; } = 1;
     public decimal Rate { get; set; }
 }
+
+// ---------------- emergency / casualty ----------------
+
+public class EmergencyVisit : Entity
+{
+    [MaxLength(20)] public string CasualtyNo { get; set; } = "";
+    public int PatientId { get; set; }
+    public Patient Patient { get; set; } = null!;
+    public DateTime ArrivedAt { get; set; }
+    public ArrivalMode ArrivalMode { get; set; }
+    public TriageLevel Triage { get; set; }
+    [MaxLength(500)] public string ChiefComplaint { get; set; } = "";
+    public int? Pulse { get; set; }
+    public int? BpSystolic { get; set; }
+    public int? BpDiastolic { get; set; }
+    public int? SpO2 { get; set; }
+    public int? RespiratoryRate { get; set; }
+    public int? Gcs { get; set; }
+    [MaxLength(120)] public string? BroughtBy { get; set; }
+    [MaxLength(20)] public string? BroughtByPhone { get; set; }
+    public bool IsMlc { get; set; }
+    [MaxLength(30)] public string? MlcNo { get; set; }
+    [MaxLength(120)] public string? PoliceStation { get; set; }
+    [MaxLength(300)] public string? InjuryDetails { get; set; }
+    public DateTime? PoliceInformedAt { get; set; }
+    public int? DoctorId { get; set; }
+    public Doctor? Doctor { get; set; }
+    public DateTime? SeenAt { get; set; }
+    [MaxLength(4000)] public string? Notes { get; set; }
+    public ErStatus Status { get; set; }
+    public ErDisposition Disposition { get; set; }
+    public DateTime? ClosedAt { get; set; }
+    [MaxLength(300)] public string? DispositionNote { get; set; }
+    public int? AdmissionId { get; set; }
+    [Timestamp] public uint Version { get; set; }
+}

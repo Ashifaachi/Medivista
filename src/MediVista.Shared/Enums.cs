@@ -88,7 +88,8 @@ public static class Policies
     public const string InpatientView = "InpatientView"; // bed board, admitted patients, running bill
     public const string Admission = "Admission";       // admit, transfer bed, discharge, bed status
     public const string IpCharges = "IpCharges";       // post services / procedures to an in-patient's account
-    public const string OtSchedule = "OtSchedule";     // book / cancel operation theatre slots
+    public const string OtSchedule = "OtSchedule";
+    public const string Emergency = "Emergency";       // casualty registration, triage, disposition, MLC register     // book / cancel operation theatre slots
     public const string DischargeAdvice = "DischargeAdvice"; // doctor advises discharge // pharmacy sales / GST, purchase register, stock value, H1 register
 
     public static readonly Dictionary<string, string[]> Map = new()
@@ -116,6 +117,7 @@ public static class Policies
         [Admission] = new[] { Roles.Admin, Roles.Manager, Roles.Receptionist },
         [IpCharges] = new[] { Roles.Admin, Roles.Manager, Roles.Receptionist, Roles.Nurse, Roles.Cashier },
         [DischargeAdvice] = new[] { Roles.Admin, Roles.Doctor },
+        [Emergency] = new[] { Roles.Admin, Roles.Manager, Roles.Receptionist, Roles.Doctor, Roles.Nurse },
         [OtSchedule] = new[] { Roles.Admin, Roles.Manager, Roles.Receptionist, Roles.Doctor, Roles.Nurse },
         [PharmacyReports] = new[] { Roles.Admin, Roles.Manager, Roles.Accountant, Roles.Pharmacist },
         [WardStock] = new[] { Roles.Admin, Roles.Manager, Roles.Nurse, Roles.Pharmacist, Roles.StoreKeeper },
@@ -157,3 +159,8 @@ public enum MedOrderStatus { Active, Stopped, Completed }
 public enum DoseStatus { Given, Held, Refused, NotAvailable }
 public enum SurgeryStatus { Scheduled, InProgress, Completed, Cancelled }
 public enum AnaesthesiaType { General, Spinal, Epidural, RegionalBlock, Local, Sedation }
+/// <summary>Casualty triage: Red immediate, Orange very urgent (10 min), Yellow urgent (60 min), Green standard, Black dead on arrival.</summary>
+public enum TriageLevel { Red, Orange, Yellow, Green, Black }
+public enum ArrivalMode { WalkIn, Ambulance, Police, Referred }
+public enum ErStatus { Waiting, InTreatment, Closed }
+public enum ErDisposition { None, Discharged, Admitted, Referred, LAMA, Death, Absconded }
