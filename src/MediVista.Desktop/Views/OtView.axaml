@@ -1,0 +1,118 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediVista.Desktop.ViewModels"
+             xmlns:s="using:MediVista.Shared"
+             xmlns:c="using:MediVista.Desktop.Views.Controls"
+             x:Class="MediVista.Desktop.Views.OtView"
+             x:DataType="vm:OtViewModel">
+  <DockPanel>
+    <c:MessageBar DockPanel.Dock="Top" Margin="0,0,0,6" />
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+      <CalendarDatePicker SelectedDate="{Binding Date}" Width="150" />
+      <Button Content="⟳ Refresh" Command="{Binding RefreshCommand}" />
+      <Button Classes="primary" Content="+ New booking" Command="{Binding NewBookingCommand}" IsVisible="{Binding CanSchedule}" />
+    </StackPanel>
+    <Grid ColumnDefinitions="*,12,460">
+      <Border Classes="card" Padding="8">
+        <DataGrid ItemsSource="{Binding Surgeries}" SelectedItem="{Binding Selected}" IsReadOnly="True">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Time" Binding="{Binding TimeText, Mode=OneWay}" Width="136" />
+            <DataGridTextColumn Header="Theatre" Binding="{Binding TheatreName, Mode=OneWay}" Width="100" />
+            <DataGridTextColumn Header="Patient" Binding="{Binding PatientName, Mode=OneWay}" Width="*" MinWidth="120" />
+            <DataGridTextColumn Header="Procedure" Binding="{Binding ProcedureName, Mode=OneWay}" Width="1.4*" />
+            <DataGridTextColumn Header="Surgeon" Binding="{Binding SurgeonName, Mode=OneWay}" Width="130" />
+            <DataGridTextColumn Header="Status" Binding="{Binding Status, Mode=OneWay}" Width="110" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </Border>
+
+      <Border Grid.Column="2" Classes="card">
+        <ScrollViewer>
+          <StackPanel Spacing="6">
+            <!-- new booking -->
+            <StackPanel Spacing="6" IsVisible="{Binding IsNew}">
+              <TextBlock Classes="h2" Text="Book the theatre" />
+              <StackPanel Spacing="6" IsEnabled="{Binding CanSchedule}">
+                <TextBlock Classes="label" Text="In-patient" />
+                <ComboBox ItemsSource="{Binding Patients}" SelectedItem="{Binding FPatient}" HorizontalAlignment="Stretch" PlaceholderText="Choose the admitted patient">
+                  <ComboBox.ItemTemplate><DataTemplate x:DataType="s:AdmissionDto">
+                    <TextBlock><Run Text="{Binding PatientName}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding IpNo}" /><Run Text=" · " /><Run Text="{Binding BedText}" /></TextBlock>
+                  </DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+                <TextBlock Classes="label" Text="Procedure (from the tariff, or type below)" />
+                <ComboBox ItemsSource="{Binding Procedures}" SelectedItem="{Binding FProcedure}" DisplayMemberBinding="{Binding Name}" HorizontalAlignment="Stretch" PlaceholderText="Choose a listed procedure" />
+                <TextBox Text="{Binding FProcedureName}" Watermark="Procedure name" />
+                <Grid ColumnDefinitions="*,8,*">
+                  <StackPanel><TextBlock Classes="label" Text="Theatre" /><ComboBox ItemsSource="{Binding Theatres}" SelectedItem="{Binding FTheatre}" DisplayMemberBinding="{Binding Name}" HorizontalAlignment="Stretch" /></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Time / minutes" />
+                    <Grid ColumnDefinitions="*,6,70"><TimePicker SelectedTime="{Binding FTime}" MinuteIncrement="15" HorizontalAlignment="Stretch" />
+                      <NumericUpDown Grid.Column="2" Value="{Binding FMinutes}" Minimum="10" Maximum="720" Increment="15" FormatString="0" ShowButtonSpinner="False" /></Grid></StackPanel>
+                </Grid>
+                <Grid ColumnDefinitions="*,8,*">
+                  <StackPanel><TextBlock Classes="label" Text="Surgeon" /><ComboBox ItemsSource="{Binding Doctors}" SelectedItem="{Binding FSurgeon}" DisplayMemberBinding="{Binding FullName}" HorizontalAlignment="Stretch" /></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Assistant" /><TextBox Text="{Binding FAssistant}" /></StackPanel>
+                </Grid>
+                <Grid ColumnDefinitions="*,8,*">
+                  <StackPanel><TextBlock Classes="label" Text="Anaesthesia" /><ComboBox ItemsSource="{Binding AnaesthesiaTypes}" SelectedItem="{Binding FType}" HorizontalAlignment="Stretch" /></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Anaesthetist" /><ComboBox ItemsSource="{Binding Doctors}" SelectedItem="{Binding FAnaesthetist}" DisplayMemberBinding="{Binding FullName}" HorizontalAlignment="Stretch" /></StackPanel>
+                </Grid>
+                <TextBlock Classes="label" Text="Pre-op diagnosis" />
+                <TextBox Text="{Binding FDiagnosis}" />
+                <Button Classes="primary" Content="Book" HorizontalAlignment="Right" Command="{Binding BookCommand}" />
+                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="The same theatre or surgeon cannot be double-booked. Charges for the surgery, anaesthesia, OT time and implants go on the IP account when the surgery is completed." />
+              </StackPanel>
+            </StackPanel>
+
+            <!-- selected surgery -->
+            <StackPanel Spacing="8" IsVisible="{Binding HasSelected}">
+              <TextBlock Classes="h2" Text="{Binding SelectedTitle}" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding SelectedInfo}" TextWrapping="Wrap" LineHeight="20" />
+
+              <Border IsVisible="{Binding ShowStart}" Background="#F0F9FF" BorderBrush="#7CD4FD" BorderThickness="1" CornerRadius="6" Padding="10">
+                <StackPanel Spacing="6">
+                  <TextBlock FontWeight="SemiBold" Text="Before the incision (sign-in)" />
+                  <CheckBox Content="Signed consent for surgery and anaesthesia" IsChecked="{Binding Consent}" />
+                  <CheckBox IsChecked="{Binding Checklist}">
+                    <TextBlock TextWrapping="Wrap" Text="Checklist done: identity and site confirmed, site marked, fasting, allergies checked, blood arranged" />
+                  </CheckBox>
+                  <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                    <Button Content="Cancel surgery" Command="{Binding CancelSurgeryCommand}" IsVisible="{Binding ShowCancel}" />
+                    <Button Classes="primary" Content="Start surgery" Command="{Binding StartSurgeryCommand}" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+              <Button Content="Cancel surgery" Command="{Binding CancelSurgeryCommand}" IsVisible="{Binding ShowCancelOnly}" HorizontalAlignment="Right" />
+
+              <StackPanel Spacing="6" IsVisible="{Binding ShowComplete}">
+                <TextBlock Classes="label" Text="Operative notes *" />
+                <TextBox Text="{Binding OpNotes}" AcceptsReturn="True" TextWrapping="Wrap" Height="120" Watermark="Findings, procedure done, closure, specimen sent…" />
+                <TextBlock Classes="label" Text="Anaesthesia notes" />
+                <TextBox Text="{Binding AnaesNotes}" AcceptsReturn="True" TextWrapping="Wrap" Height="56" />
+                <TextBlock Classes="label" Text="Complications" />
+                <TextBox Text="{Binding Complications}" Watermark="None" />
+                <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="h2" Text="Implants used" VerticalAlignment="Center" /><Button Grid.Column="1" Content="+ Implant" Command="{Binding AddImplantCommand}" /></Grid>
+                <ItemsControl ItemsSource="{Binding Implants}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="s:ImplantDto">
+                      <Grid ColumnDefinitions="2*,4,*,4,*,4,50,4,70,4,Auto" Margin="0,2">
+                        <TextBox Text="{Binding Name}" Watermark="Implant" />
+                        <TextBox Grid.Column="2" Text="{Binding Manufacturer}" Watermark="Make" />
+                        <TextBox Grid.Column="4" Text="{Binding SerialNo}" Watermark="Serial / lot" />
+                        <NumericUpDown Grid.Column="6" Value="{Binding Quantity}" Minimum="1" FormatString="0" ShowButtonSpinner="False" />
+                        <NumericUpDown Grid.Column="8" Value="{Binding Rate}" Minimum="0" FormatString="0" ShowButtonSpinner="False" />
+                        <Button Grid.Column="10" Content="✕" Padding="6,2" Command="{Binding $parent[UserControl].((vm:OtViewModel)DataContext).RemoveImplantCommand}" CommandParameter="{Binding .}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Classes="primary" Content="Complete surgery" HorizontalAlignment="Right" Command="{Binding CompleteSurgeryCommand}" />
+              </StackPanel>
+
+              <TextBlock Text="{Binding CompletedNotes}" TextWrapping="Wrap" IsVisible="{Binding ShowNotes}" Margin="0,6,0,0" />
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+  </DockPanel>
+</UserControl>

@@ -39,6 +39,7 @@ public partial class MainViewModel : ViewModelBase
         Add(Session.IsDoctor ? "My Patients" : "OP Queue", "☰", () => new OpQueueViewModel(), Session.Can(Policies.ClinicalQueue));
         Add("Appointments", "🗓", () => new AppointmentsViewModel(), Session.Can(Policies.FrontOffice));
         Add("In-Patients", "🛏", () => new InpatientViewModel(), Session.Can(Policies.InpatientView));
+        Add("Operation Theatre", "✚", () => new OtViewModel(), Session.Can(Policies.InpatientView));
         Add("Laboratory", "🧪", () => new LabViewModel(), Session.Can(Policies.Lab) || Session.Can(Policies.LabValidate));
         Add("Radiology", "🩻", () => new RadiologyViewModel(), Session.Can(Policies.Radiology));
         Add("Pharmacy", "💊", () => new PharmacyViewModel(), Session.Can(Policies.Pharmacy));

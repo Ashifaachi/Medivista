@@ -174,4 +174,25 @@ public static partial class DataSeeder
                 db.ServiceItems.Add(new ServiceItem { Code = x.Code, Name = x.Name, Category = ServiceCategory.Procedure, Rate = x.Rate, CreatedBy = "system", IsActive = true });
         await db.SaveChangesAsync();
     }
+
+    /// <summary>Demo: a surgery booked for today for an admitted diabetic patient.</summary>
+    public static async Task SeedDemoOtAsync(AppDbContext db)
+    {
+        if (await db.Surgeries.AnyAsync()) return;
+        var a = await db.Admissions.Where(x => x.Status == AdmissionStatus.Admitted && x.ProvisionalDiagnosis!.Contains("diabetes")).FirstOrDefaultAsync();
+        var ot = await db.OperationTheatres.FirstOrDefaultAsync(t => t.Code == "OT-1");
+        var svc = await db.ServiceItems.FirstOrDefaultAsync(x => x.Code == "SX-DEBR");
+        var doctors = await db.Doctors.Where(d => d.IsActive).OrderBy(d => d.Id).Take(2).ToListAsync();
+        if (a == null || ot == null || svc == null || doctors.Count < 2) return;
+        var ist = DateTime.UtcNow.AddHours(5.5).Date;   // today 3 PM IST
+        var yy = DateTime.UtcNow.AddHours(5.5).ToString("yy");
+        db.Surgeries.Add(new Surgery
+        {
+            SurgeryNo = $"OT{yy}{await new Infrastructure.NumberingService(db).NextAsync($"OT-{yy}"):D5}", AdmissionId = a.Id, TheatreId = ot.Id,
+            ProcedureServiceId = svc.Id, ProcedureName = "Wound debridement — left foot", SurgeonId = doctors[0].Id, AnaesthetistId = doctors[1].Id,
+            AnaesthesiaType = AnaesthesiaType.Spinal, ScheduledAt = ist.AddHours(15 - 5.5), ExpectedMinutes = 45, Status = SurgeryStatus.Scheduled,
+            PreOpDiagnosis = "Diabetic foot ulcer, left", AssistantName = "Dr. Resident", CreatedBy = "reception"
+        });
+        await db.SaveChangesAsync();
+    }
 }
