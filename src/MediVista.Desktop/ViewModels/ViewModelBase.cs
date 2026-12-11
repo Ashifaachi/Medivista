@@ -31,4 +31,7 @@ public abstract partial class ViewModelBase : ObservableObject
 
     /// <summary>Called when the page is opened.</summary>
     public virtual Task LoadAsync() => Task.CompletedTask;
+
+    /// <summary>Called when the user moves to another page (stop timers here).</summary>
+    public virtual void OnLeave() { }
 }

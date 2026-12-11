@@ -71,6 +71,7 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>Opens a page from another page (e.g. "Bill this patient").</summary>
     public void Show(ViewModelBase page, string title)
     {
+        Page?.OnLeave();
         Page = page;
         PageTitle = title;
         _ = page.LoadAsync();

@@ -55,6 +55,26 @@ async Task Run()
     var main = new MainWindow { Width = 1440, Height = 900, WindowState = Avalonia.Controls.WindowState.Normal };
     main.Show();
     var vm = (MainViewModel)main.DataContext!;
+    if (Environment.GetEnvironmentVariable("CHECK_OPQUEUE") == "1")
+    {
+        // regression check: the 30-second queue refresh must not wipe what the doctor is typing
+        vm.NavigateCommand.Execute(vm.Nav.First(n => n.Title is "OP Queue" or "My Patients"));
+        await Settle();
+        var q = (OpQueueViewModel)vm.Page!;
+        if (q.Visits.Count == 0) throw new Exception("no OP visits today to check with");
+        q.Selected = q.Visits[0];
+        await Settle();
+        q.Consult.Diagnosis = "TYPED-DIAGNOSIS";
+        q.Rx.Add(new RxLine { DrugName = "TYPED-DRUG" });
+        q.RefreshCommand.Execute(null);
+        await Settle(2500);
+        main.CaptureRenderedFrame()?.Save(Path.Combine(outDir, "check-opqueue.png"));
+        var ok = q.Selected?.Id != null && q.Consult.Diagnosis == "TYPED-DIAGNOSIS" && q.Rx.Any(r => r.DrugName == "TYPED-DRUG");
+        Console.WriteLine($"CHECK_OPQUEUE {(ok ? "PASS" : "FAIL")}: selected={q.Selected?.Id} diagnosis={q.Consult.Diagnosis} rx={string.Join("|", q.Rx.Select(r => r.DrugName))}");
+        vm.NavigateCommand.Execute(vm.Nav[0]);
+        await Settle(300);
+        return;
+    }
     int i = 1;
     foreach (var nav in vm.Nav.ToList())
     {

@@ -48,7 +48,12 @@ public partial class OpQueueViewModel : ViewModelBase
 
     public OpQueueViewModel()
     {
-        _timer.Tick += async (_, _) => { if (!IsBusy) await Refresh(); };
+        // quiet background refresh: no busy flag, and messages on the screen stay
+        _timer.Tick += async (_, _) =>
+        {
+            if (IsBusy) return;
+            try { await LoadVisits(); } catch { /* try again on the next tick */ }
+        };
         Rx.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasRx));
     }
 
@@ -137,35 +142,45 @@ public partial class OpQueueViewModel : ViewModelBase
     partial void OnDoctorChanged(DoctorDto? value) => _ = Refresh();
     partial void OnStatusFilterChanged(string value) => _ = Refresh();
 
+    public override void OnLeave() => _timer.Stop();
+
     [RelayCommand]
-    private Task Refresh() => RunAsync(async () =>
+    private Task Refresh() => RunAsync(LoadVisits);
+
+    private async Task LoadVisits()
     {
         var url = $"api/op-visits?date={(Date ?? DateTime.Today):yyyy-MM-dd}";
         if (Doctor is { Id: > 0 } d) url += $"&doctorId={d.Id}";
         if (StatusFilter is not ("Active" or "All")) url += $"&status={StatusFilter}";
         var list = await Api.GetAsync<List<OpVisitDto>>(url);
         if (StatusFilter == "Active") list = list.Where(v => v.Status is not (VisitStatus.Completed or VisitStatus.Cancelled)).ToList();
-        var keep = Selected?.Id;
-        Visits.Clear();
-        foreach (var v in list) Visits.Add(v);
         Summary = $"{list.Count} patient(s)  ·  waiting {list.Count(v => v.Status == VisitStatus.Waiting)}  ·  vitals done {list.Count(v => v.Status == VisitStatus.VitalsDone)}  ·  with doctor {list.Count(v => v.Status == VisitStatus.InConsultation)}";
-        if (keep != null)
+        // Keep what the user is typing for the selected patient. Clearing the list makes the grid drop its
+        // selection for a moment; that must not reset the vitals / consultation / prescription being typed.
+        var keep = Selected;
+        _keepEdits = true;
+        try
         {
-            // background refresh: keep what the user is typing for the same patient
-            _keepEdits = true;
-            try { Selected = Visits.FirstOrDefault(v => v.Id == keep); }
-            finally { _keepEdits = false; }
+            Visits.Clear();
+            foreach (var v in list) Visits.Add(v);
+            if (keep != null)
+            {
+                var row = Visits.FirstOrDefault(v => v.Id == keep.Id);
+                if (row == null) { row = keep; Visits.Insert(0, row); }   // e.g. filtered out meanwhile: stay on it until the user moves on
+                Selected = row;
+            }
         }
-    });
+        finally { _keepEdits = false; }
+    }
 
     private bool _keepEdits;
     private int? _shownVisitId;
 
     partial void OnSelectedChanged(OpVisitDto? value)
     {
-        if (_keepEdits && value != null && value.Id == _shownVisitId)
+        if (_keepEdits)
         {
-            _ = LoadVisitTests();
+            if (value != null && value.Id == _shownVisitId) _ = LoadVisitTests();
             return;
         }
         _shownVisitId = value?.Id;
